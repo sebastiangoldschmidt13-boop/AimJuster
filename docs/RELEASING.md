@@ -1,0 +1,51 @@
+# Releasing a new version
+
+Everything is built, tested and packaged by GitHub Actions
+([`.github/workflows/build.yml`](../.github/workflows/build.yml)). A release is a version number, a
+notes file and a tag.
+
+## What every push does
+
+| Job | Runs on | Steps | Artifacts |
+|---|---|---|---|
+| Windows x64 | `windows-latest`, GNU Rust + MSYS2 MinGW (same as the local build) | unit tests, release build, `--selftest`, package | `AimJuster-vX-windows-x64.exe` (one-click), `.zip` |
+| Linux x64 | `ubuntu-22.04` (old glibc, so it runs on older distributions) | unit tests, release build, `--selftest`, screenshot tour on a virtual screen, package, install the `.deb` and run it | `aimjuster_X_amd64.deb` (one-click), `.tar.gz` with `install.sh`, tour pictures |
+| macOS | `macos-latest`, both architectures | unit tests, both builds, `--selftest`, screenshot tour, universal `.app` (lipo, icon set, ad-hoc signature) | `AimJuster-vX-macos-universal.dmg` (one-click), `.zip`, tour pictures |
+| Draft release | only for `v*` tags, after all three pass | checks the tag matches `Cargo.toml`, writes `SHA256SUMS.txt`, creates a **draft** release with the notes file | the release page |
+
+## Steps for a new version (example: 1.1.0)
+
+1. Change `version` in `Cargo.toml` to `1.1.0`.
+2. Add a `## v1.1.0 (date)` section at the top of `CHANGELOG.md`: one `- **Title**: what it does.`
+   line per change. The app shows it on the About page and as "What's new" after the update.
+3. Write `docs/RELEASE_NOTES_v1.1.0.md` (copy the previous one; the banner link and download names
+   change with the version).
+4. Optional: run the tour on Windows to refresh `docs/screenshots/` and the banner
+   (`aimjuster --tour <folder>`, then crop `22_release_banner.png` to `docs/banner.png`).
+5. Commit and push to `main`. Wait until the Actions run is green on all three systems.
+6. Tag and push the tag:
+   ```
+   git tag -a v1.1.0 -m "AimJuster v1.1.0"
+   git push origin v1.1.0
+   ```
+7. When the run finishes, open **Releases**, check the draft (six downloads + `SHA256SUMS.txt`,
+   the notes, the banner) and press **Publish release**.
+8. Installed copies see the new version through **About → Check for updates** (GitHub's
+   `releases/latest`).
+
+## Privacy rules for this repository
+
+- Commits use the GitHub no-reply address (set in this repository's git config), never a private
+  email.
+- The app shows the home folder as `%USERPROFILE%` / `~`, so screenshots carry no account name.
+  Check new screenshots for paths before committing them anyway.
+- Never commit tokens, `dist/`, `target/`, tour output or the local `data/` folder (all in
+  `.gitignore`).
+
+## Not automated (needs money or accounts)
+
+- **Windows code signing**: without it SmartScreen shows "Windows protected your PC" until the
+  download has enough reputation. A code-signing certificate removes that.
+- **macOS notarization**: needs a paid Apple developer account; until then users open the app the
+  first time with right-click → Open.
+- **AimJuster Driver**: needs a Microsoft (EV + attestation) signature before it can ship.

@@ -26,6 +26,8 @@ triggerbots, no recoil control, no gameplay macros. Changes that cross that line
 - Start new source files with `// SPDX-License-Identifier: MIT`.
 - Fill in the pull request checklist.
 
+Releasing a version (tag, CI, draft, publish) is described step by step in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Reporting bugs
 
 Use the bug report form. The output of **Settings → Check everything** helps a lot.

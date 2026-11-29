@@ -160,7 +160,8 @@ target/release/aimjuster --selftest
 
 `scripts/release.ps1` runs the tests and the self-test, builds the driver, and packages `dist/` on
 Windows. `.github/workflows/build.yml` builds, tests and packages all three systems on every push;
-a version tag (`v1.0.0`) also makes a draft release with the three downloads.
+a version tag (`v1.0.0`) also makes a draft release with every download. The whole release process is in
+[docs/RELEASING.md](docs/RELEASING.md).
 `aimjuster --help` lists the command-line checks (`--check-everything`, `--keyboard-check`,
 `--rawaccel-check`, `--pad-check`, `--stats-check` and more).
 
