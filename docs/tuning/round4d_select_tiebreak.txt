@@ -1,0 +1,8 @@
+select 1.5 --seed 51: median primary error   none 10.83%  AimJuster 10.05%  perfect 10.05% | players made worse     0 (largest change +0.17% error) | false corrections      0 of 12 unbiased players (largest 0.00)
+select 1.5 --seed 52 --mode quick: median primary error   none 11.05%  AimJuster 9.84%  perfect 9.72% | players made worse     2 (largest change +1.85% error) | false corrections      0 of 16 unbiased players (largest 0.00)
+select 1.5 --seed 53 --noise 1.4: median primary error   none 13.43%  AimJuster 12.95%  perfect 12.76% | players made worse     0 (largest change +0.02% error) | false corrections      0 of 19 unbiased players (largest 0.00)
+select 1.5 --seed 54 --unbiased 0.5: median primary error   none 9.68%  AimJuster 9.62%  perfect 9.62% | players made worse     1 (largest change +1.40% error) | false corrections      0 of 31 unbiased players (largest 0.00)
+select 2.0 --seed 51: median primary error   none 10.83%  AimJuster 10.05%  perfect 10.05% | players made worse     0 (largest change +0.00% error) | false corrections      0 of 12 unbiased players (largest 0.00)
+select 2.0 --seed 52 --mode quick: median primary error   none 11.05%  AimJuster 9.89%  perfect 9.72% | players made worse     1 (largest change +0.40% error) | false corrections      0 of 16 unbiased players (largest 0.00)
+select 2.0 --seed 53 --noise 1.4: median primary error   none 13.43%  AimJuster 12.95%  perfect 12.76% | players made worse     0 (largest change +0.12% error) | false corrections      0 of 19 unbiased players (largest 0.00)
+select 2.0 --seed 54 --unbiased 0.5: median primary error   none 9.68%  AimJuster 9.62%  perfect 9.62% | players made worse     2 (largest change +1.40% error) | false corrections      0 of 31 unbiased players (largest 0.00)

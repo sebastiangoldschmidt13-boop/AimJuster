@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AimJuster
+Comment=Measure your aim and find your best mouse settings
+Exec=aimjuster
+Icon=aimjuster
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=aimjuster

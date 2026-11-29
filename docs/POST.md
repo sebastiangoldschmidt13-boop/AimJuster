@@ -1,0 +1,73 @@
+# Post texts for AimJuster v1.0.0
+
+Ready to copy. Replace the link if the GitHub page ends up under a different name.
+Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
+
+Images to attach: `docs/banner.png` (release banner), `assets/icon-256.png` (icon), and from
+`docs/screenshots/`: `01_home.jpg`, `23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `20_key_layout.jpg`.
+
+---
+
+## Short (Discord, X, TikTok caption)
+
+AimJuster v1.0.0 is out 🎯 Free, open-source aim tool for Windows (Linux and macOS preview too): measures where your flicks land
+in every direction, finds your best sensitivity, builds your own flick curve and puts it into your
+mouse driver so it works in every game. 3D flick test, key layout, controller check, overlays for
+OBS. No cheats, never touches a game. Made by FrDevSpeefe.
+https://github.com/sebastiangoldschmidt13-boop/AimJuster
+Support: https://4fund.com/z/FrDevSpeefe · Socials: https://linktr.ee/FrSpeefe
+
+---
+
+## Medium (Reddit, forum)
+
+**AimJuster v1.0.0: measure your aim, fix your mouse, everywhere (free, open source)**
+
+I made AimJuster, a free and open-source (MIT) aim tool for Windows 10 / 11, with preview builds for Linux and macOS (calibration, sensitivity finder, 3D test and the numbers to set).
+
+What it does:
+- **Calibrates your aim by direction**: ~100 flicks, reads raw mouse counts and finds your steady
+  overshoot (vertical, left, up, rotation). Only changes that win on flicks it never saw are kept.
+- **Finds your best sensitivity**: one 60-target round mixes five sensitivities and fits the one
+  you aim best with, capped by your mousepad size.
+- **Your own flick curve** (acceleration) with presets, a strength slider, or a drag-point curve
+  editor, and a hand test that proves the driver really applies it.
+- **3D flick test** at your exact game sensitivity.
+- **Key layout** for any keyboard and mouse (remaps, per-game binds, shortcuts), **controller**
+  drift / deadzone check, **input and stats overlays** (polling rate, ping, CPU / GPU / RAM,
+  temperatures) for OBS.
+
+It installs Raw Accel (free, Microsoft-signed) for you, so your settings work in every game and on
+the desktop.
+
+Fair play: it never reads or changes a game. No aim assist toward targets, no triggerbot, no
+recoil control, no gameplay macros, nothing in kernel anti-cheat games.
+
+Download, screenshots and source: https://github.com/sebastiangoldschmidt13-boop/AimJuster
+Bug reports and ideas welcome on the Issues page. It's free; if it helps you, support it here:
+https://4fund.com/z/FrDevSpeefe · more from me: https://linktr.ee/FrSpeefe
+
+---
+
+## Long (YouTube description, project page)
+
+AimJuster v1.0.0 by FrDevSpeefe: a free, open-source (MIT) aim tool for Windows 10 / 11, with preview builds for Linux and macOS.
+
+1. Calibrate: flick to about 100 targets in 16 directions. AimJuster reads raw mouse counts and
+   finds your steady overshoot per direction, checked on flicks it never saw.
+2. Find my best sensitivity: five sensitivities mixed in one round, the best one fitted for you,
+   within what your mousepad allows.
+3. Flick curve and AimJuster Curve: calmer slow movement, faster flicks, or drag your own curve.
+4. Hand tests: prove with your own hand that the driver applies your settings.
+5. 3D flick test, Coach drills, blind A/B check.
+6. Mousepad measuring and true-DPI check.
+7. Key layout for any keyboard and mouse, last-input-wins (off in CS2), switch chatter test.
+8. Controller page: Xbox and PlayStation drift, range, deadzone advice, battery.
+9. Input overlay and stats overlay (polling rate, monitor Hz, ping, CPU / GPU / RAM, temperatures),
+   on screen or for OBS.
+10. Game mode, tray, start with Windows, update check, update log.
+
+No cheats: AimJuster never reads or changes a game.
+Download: https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
+Support AimJuster: https://4fund.com/z/FrDevSpeefe
+Socials: https://linktr.ee/FrSpeefe

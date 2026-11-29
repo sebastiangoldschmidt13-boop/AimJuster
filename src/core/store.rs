@@ -1,0 +1,612 @@
+// SPDX-License-Identifier: MIT
+//! Settings, presets, saved calibration sessions and share codes. Everything is plain JSON in
+//! `%APPDATA%\AimJuster` (or `data\` next to the exe when a `portable.txt` file sits beside it).
+
+use crate::core::analysis::TrialRecord;
+use crate::core::calibrate::{CalibrationResult, Mode};
+use crate::core::games::Game;
+use crate::core::profile::Profile;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+pub fn data_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("AIMJUSTER_HOME") {
+        return PathBuf::from(p);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("portable.txt").exists() {
+                return dir.join("data");
+            }
+        }
+    }
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("AimJuster")
+}
+
+fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Write via a temporary file and rename, so a crash never leaves half a file.
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("Couldn't save {}: {e}", path.display()))
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub dpi: f64,
+    pub game_id: String,
+    pub game_sens: f64,
+    /// Used when the game has no known yaw (or "Any game").
+    pub cm360: f64,
+    pub fov_h: f64,
+    pub mode: Mode,
+    pub target_size: f64,
+    /// Correction strength 0..1 applied to fitted profiles.
+    pub strength: f64,
+    /// Also change overall sensitivity (otherwise only the direction balance changes).
+    pub include_overall: bool,
+    pub dpi_step: f64,
+    pub vertical_now: f64,
+    pub rawaccel_dir: String,
+    pub rawaccel_profile: usize,
+    /// The player's own Raw Accel acceleration, saved the first time AimJuster writes to Raw Accel,
+    /// so a preset without a speed curve puts it back instead of leaving AimJuster's curve in.
+    pub rawaccel_own_accel: Option<serde_json::Value>,
+    /// Mousepad (measured or typed in, cm; 0 = not known) and the mouse's own width.
+    pub pad_width_cm: f64,
+    pub pad_height_cm: f64,
+    pub mouse_width_cm: f64,
+    /// Input overlay: on, corner (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right), size,
+    /// opacity, style (0 movement keys + mouse, 1 full keyboard + mouse).
+    pub overlay_on: bool,
+    pub overlay_corner: u8,
+    pub overlay_scale: f32,
+    pub overlay_opacity: f32,
+    pub overlay_style: u8,
+    /// Overlay for OBS: a normal window (OBS Window Capture) instead of the see-through one on top;
+    /// background 0 transparent, 1 green (OBS Chroma Key), 2 dark; what it shows.
+    pub overlay_obs: bool,
+    pub overlay_bg: u8,
+    pub overlay_keys: bool,
+    pub overlay_mouse: bool,
+    pub overlay_trail: bool,
+    pub overlay_stats: bool,
+    /// Overlay position: a corner, or a custom spot you dragged it to (screen pixels); the
+    /// controller part; colour (0 = the app's accent, 1.. = theme colours).
+    pub overlay_custom_pos: bool,
+    pub overlay_x: f32,
+    pub overlay_y: f32,
+    pub overlay_pad: bool,
+    pub overlay_color: u8,
+    /// Interface zoom (0.8 - 1.5) and fewer animations.
+    pub ui_zoom: f32,
+    /// Stats overlay: on, what it shows (bits), ping server, position, size, one line or list,
+    /// background (0 transparent, 2 dark, 3 soft panel).
+    pub stats_on: bool,
+    pub stats_items: u32,
+    pub ping_host: String,
+    pub stats_x: f32,
+    pub stats_y: f32,
+    pub stats_scale: f32,
+    pub stats_row: bool,
+    pub stats_bg: u8,
+    /// The version whose update log was last shown (\"What's new\" appears once per update).
+    pub last_seen_version: String,
+    /// Ask GitHub for a newer version when AimJuster starts (off: only the button checks).
+    pub check_updates_on_start: bool,
+    /// Set by the setup screen's "Also install Raw Accel": the installed copy starts that install.
+    pub rawaccel_after_setup: bool,
+    pub reduce_motion: bool,
+    pub accent: [u8; 3],
+    pub show_trails: bool,
+    pub sound: bool,
+    pub seen_intro: bool,
+    pub active_preset: String,
+    pub method: crate::core::methods::Method,
+    pub tutorial_done: bool,
+    /// The last profile AimJuster sent to AimJuster Driver (None = neutral / never).
+    pub ajdrv_last: Option<Profile>,
+    /// Use the automatic distance correction when it helps on held-out flicks.
+    pub distance_correction: bool,
+    /// Game mode: while AimJuster is open, switch the driver to each game's preset.
+    pub live_enabled: bool,
+    /// Game mode rules (program -> preset). Empty = one rule per known game, no preset yet.
+    pub live_rules: Vec<crate::core::switcher::Rule>,
+    /// Preset for everything that isn't a game in the rules ("" = leave the driver alone).
+    pub live_desktop_preset: String,
+    /// Global hotkeys (Ctrl+Alt+F9 on/off, Ctrl+Alt+F10 next preset).
+    pub live_hotkeys: bool,
+    /// Presets the "next preset" hotkey steps through.
+    pub live_cycle: Vec<String>,
+    /// Auto-tune: refine the active profile from practice and drill rounds.
+    pub auto_tune: bool,
+    /// Auto-tune also applies the improved profile to the driver at once (game mode backend).
+    pub auto_tune_apply: bool,
+    /// Game mode learns from your flicks in games (mouse reports and clicks only, stays local).
+    pub learn_in_game: bool,
+    /// Keep running in the tray when the window is closed (game mode and learning keep working).
+    pub run_in_background: bool,
+    /// Start with Windows, hidden in the tray.
+    pub start_with_windows: bool,
+    /// The setup screen was answered (installed, or "just run it").
+    pub setup_done: bool,
+    /// Keyboard: remapping, last-input-wins, macros.
+    pub keys: crate::core::keys::KeyConfig,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            dpi: 800.0,
+            game_id: "any".into(),
+            game_sens: 1.0,
+            cm360: 40.0,
+            fov_h: 103.0,
+            mode: Mode::Standard,
+            target_size: 1.0,
+            strength: 1.0,
+            include_overall: false,
+            dpi_step: 50.0,
+            vertical_now: 1.0,
+            rawaccel_dir: String::new(),
+            rawaccel_profile: 0,
+            rawaccel_own_accel: None,
+            pad_width_cm: 0.0,
+            pad_height_cm: 0.0,
+            mouse_width_cm: crate::core::mousepad::DEFAULT_MOUSE_WIDTH_CM,
+            overlay_on: false,
+            overlay_corner: 2,
+            overlay_scale: 1.0,
+            overlay_opacity: 0.9,
+            overlay_style: 0,
+            overlay_obs: false,
+            overlay_bg: 0,
+            overlay_keys: true,
+            overlay_mouse: true,
+            overlay_trail: true,
+            overlay_stats: false,
+            overlay_custom_pos: false,
+            overlay_x: 40.0,
+            overlay_y: 40.0,
+            overlay_pad: false,
+            overlay_color: 0,
+            ui_zoom: 1.0,
+            stats_on: false,
+            stats_items: 379,
+            ping_host: "1.1.1.1".into(),
+            stats_x: 40.0,
+            stats_y: 320.0,
+            stats_scale: 1.0,
+            stats_row: false,
+            stats_bg: 3,
+            last_seen_version: String::new(),
+            check_updates_on_start: false,
+            rawaccel_after_setup: false,
+            reduce_motion: false,
+            accent: [64, 224, 208],
+            show_trails: true,
+            sound: false,
+            seen_intro: false,
+            active_preset: String::new(),
+            method: crate::core::methods::Method::Robust,
+            tutorial_done: false,
+            ajdrv_last: None,
+            distance_correction: true,
+            live_enabled: false,
+            live_rules: Vec::new(),
+            live_desktop_preset: String::new(),
+            live_hotkeys: true,
+            live_cycle: Vec::new(),
+            auto_tune: true,
+            auto_tune_apply: true,
+            learn_in_game: true,
+            run_in_background: true,
+            start_with_windows: false,
+            setup_done: false,
+            keys: crate::core::keys::KeyConfig::default(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn load(dir: &Path) -> Settings {
+        read_json(&dir.join("settings.json")).unwrap_or_default()
+    }
+    pub fn save(&self, dir: &Path) -> Result<(), String> {
+        write_json(&dir.join("settings.json"), self)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Preset {
+    pub name: String,
+    pub profile: Profile,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub game_id: String,
+    #[serde(default)]
+    pub created: String,
+    /// "built-in", "calibration", "manual" or "imported".
+    #[serde(default)]
+    pub source: String,
+    /// For calibrations: the driver profile (Raw Accel or AimJuster Driver) that was active while
+    /// the flicks were recorded. Applying writes `profile ∘ measured_on`, so applying twice gives
+    /// the same result as once, and a recalibration on top of an applied profile refines it.
+    #[serde(default)]
+    pub measured_on: Option<Profile>,
+    /// Automatic distance correction (speed curve), if this profile uses one.
+    #[serde(default)]
+    pub curve: Option<crate::core::curve::SpeedCurve>,
+    /// Flick curve (slow / normal / fast sensitivity by speed), if this profile uses one.
+    #[serde(default)]
+    pub flick: Option<crate::core::flick::FlickCurve>,
+    /// Straight lines: movements within this many degrees of horizontal/vertical are snapped onto
+    /// the axis (0 = off). Raw Accel's "Degrees of angle snapping".
+    #[serde(default)]
+    pub angle_snap: f64,
+}
+
+impl Preset {
+    /// Everything speed-dependent this preset puts into the driver.
+    pub fn gain(&self) -> crate::core::flick::Gain {
+        crate::core::flick::Gain::new(self.curve, self.flick)
+    }
+}
+
+pub fn builtin_presets() -> Vec<Preset> {
+    let mk = |name: &str, p: Profile, notes: &str| Preset { name: name.into(), profile: p, notes: notes.into(), game_id: String::new(), created: String::new(), source: "built-in".into(), measured_on: None, curve: None, flick: None, angle_snap: 0.0 };
+    vec![
+        mk("Neutral", Profile::IDENTITY, "No change. Use it to undo a profile."),
+        mk("Calmer vertical (-5%)", Profile { yx: 0.95, ..Profile::IDENTITY }, "Starting point for players who pull too far up and down."),
+        mk("Calmer vertical (-10%)", Profile { yx: 0.90, ..Profile::IDENTITY }, "A stronger version; common with tactical shooters' small heads."),
+        mk("Faster vertical (+5%)", Profile { yx: 1.05, ..Profile::IDENTITY }, "For players who fall short on vertical flicks."),
+    ]
+}
+
+fn slug(name: &str) -> String {
+    let s: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+    let s = s.trim_matches('-').to_string();
+    if s.is_empty() {
+        "preset".into()
+    } else {
+        s.chars().take(60).collect()
+    }
+}
+
+pub fn presets_dir(dir: &Path) -> PathBuf {
+    dir.join("presets")
+}
+
+pub fn load_presets(dir: &Path) -> Vec<Preset> {
+    let mut v: Vec<Preset> = std::fs::read_dir(presets_dir(dir))
+        .map(|rd| rd.filter_map(|e| e.ok()).filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false)).filter_map(|e| read_json::<Preset>(&e.path())).filter(|p| p.profile.is_finite()).collect())
+        .unwrap_or_default();
+    v.sort_by(|a, b| b.created.cmp(&a.created).then(a.name.cmp(&b.name)));
+    v
+}
+
+pub fn save_preset(dir: &Path, p: &Preset) -> Result<PathBuf, String> {
+    if !p.profile.is_finite() {
+        return Err("Preset has invalid numbers.".into());
+    }
+    let path = presets_dir(dir).join(format!("{}.json", slug(&p.name)));
+    write_json(&path, p)?;
+    Ok(path)
+}
+
+pub fn delete_preset(dir: &Path, name: &str) -> Result<(), String> {
+    let path = presets_dir(dir).join(format!("{}.json", slug(name)));
+    std::fs::remove_file(&path).map_err(|e| e.to_string())
+}
+
+/// A saved calibration: raw trials (so it can be re-analysed later) plus the result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Session {
+    pub app_version: String,
+    pub created: String,
+    pub dpi: f64,
+    pub game_id: String,
+    pub deg_per_count: f64,
+    pub fov_h: f64,
+    pub trials: Vec<TrialRecord>,
+    pub result: Option<CalibrationResult>,
+    /// Driver profile active while these flicks were recorded (None = nothing active).
+    #[serde(default)]
+    pub measured_on: Option<Profile>,
+}
+
+pub fn sessions_dir(dir: &Path) -> PathBuf {
+    dir.join("sessions")
+}
+
+pub fn save_session(dir: &Path, s: &Session) -> Result<PathBuf, String> {
+    let name = format!("{}.json", s.created.replace([':', ' '], "-"));
+    let path = sessions_dir(dir).join(name);
+    write_json(&path, s)?;
+    Ok(path)
+}
+
+pub fn list_sessions(dir: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(sessions_dir(dir)).map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "json").unwrap_or(false)).collect()).unwrap_or_default();
+    v.sort();
+    v.reverse();
+    v
+}
+
+pub fn load_session(path: &Path) -> Option<Session> {
+    read_json(path)
+}
+
+pub fn delete_session(path: &Path) -> Result<(), String> {
+    std::fs::remove_file(path).map_err(|e| e.to_string())
+}
+
+/// Everything AimJuster stores, in one file: settings, presets, custom games and all sessions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Backup {
+    pub app: String,
+    pub app_version: String,
+    pub created: String,
+    pub settings: Settings,
+    pub presets: Vec<Preset>,
+    pub custom_games: Vec<Game>,
+    pub sessions: Vec<Session>,
+}
+
+pub fn make_backup(dir: &Path) -> Backup {
+    Backup {
+        app: "AimJuster".into(),
+        app_version: crate::APP_VERSION.into(),
+        created: now_stamp(),
+        settings: Settings::load(dir),
+        presets: load_presets(dir),
+        custom_games: load_custom_games(dir),
+        sessions: list_sessions(dir).iter().filter_map(|p| load_session(p)).collect(),
+    }
+}
+
+/// Restore a backup. Presets, games and sessions are merged (same names are replaced); settings
+/// are replaced only when `with_settings` is true. Returns a short report.
+pub fn restore_backup(dir: &Path, b: &Backup, with_settings: bool) -> Result<String, String> {
+    if b.app != "AimJuster" {
+        return Err("That file isn't an AimJuster backup.".into());
+    }
+    let mut n_p = 0;
+    for p in &b.presets {
+        if p.profile.is_finite() {
+            save_preset(dir, p)?;
+            n_p += 1;
+        }
+    }
+    let mut games = load_custom_games(dir);
+    for g in &b.custom_games {
+        games.retain(|x| x.id != g.id);
+        games.push(g.clone());
+    }
+    save_custom_games(dir, &games)?;
+    for s in &b.sessions {
+        save_session(dir, s)?;
+    }
+    if with_settings {
+        b.settings.save(dir)?;
+    }
+    Ok(format!("Restored {} presets, {} custom games and {} sessions{}.", n_p, b.custom_games.len(), b.sessions.len(), if with_settings { " plus settings" } else { "" }))
+}
+
+pub fn load_backup(path: &Path) -> Result<Backup, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&text).map_err(|_| "That file isn't an AimJuster backup.".to_string())
+}
+
+pub fn load_custom_games(dir: &Path) -> Vec<Game> {
+    read_json(&dir.join("games.json")).unwrap_or_default()
+}
+
+pub fn save_custom_games(dir: &Path, games: &[Game]) -> Result<(), String> {
+    write_json(&dir.join("games.json"), &games.to_vec())
+}
+
+// ------------------------------------------------------------------ share codes
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+fn b64_encode(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len() * 4 / 3 + 4);
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        let chars = chunk.len() + 1;
+        for i in 0..chars {
+            out.push(B64[((n >> (18 - 6 * i)) & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+fn b64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut vals = Vec::with_capacity(s.len());
+    for c in s.bytes() {
+        vals.push(B64.iter().position(|x| *x == c)? as u32);
+    }
+    let mut out = Vec::with_capacity(vals.len() * 3 / 4);
+    for chunk in vals.chunks(4) {
+        if chunk.len() < 2 {
+            return None;
+        }
+        let mut n = 0u32;
+        for (i, v) in chunk.iter().enumerate() {
+            n |= v << (18 - 6 * i);
+        }
+        for i in 0..chunk.len() - 1 {
+            out.push(((n >> (16 - 8 * i)) & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// A short text code that carries a preset, e.g. to paste in Discord.
+pub fn share_code(p: &Preset) -> String {
+    let compact = serde_json::json!({
+        "n": p.name,
+        "p": [p.profile.sens, p.profile.yx, p.profile.left, p.profile.up, p.profile.rotation],
+        "g": p.game_id,
+    });
+    format!("AJ1-{}", b64_encode(compact.to_string().as_bytes()))
+}
+
+pub fn parse_share_code(code: &str) -> Result<Preset, String> {
+    let body = code.trim().strip_prefix("AJ1-").ok_or("Share codes start with AJ1-")?;
+    let bytes = b64_decode(body).ok_or("The code is damaged (bad characters).")?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| "The code is damaged.")?;
+    let arr = v["p"].as_array().ok_or("The code has no profile.")?;
+    let get = |i: usize| arr.get(i).and_then(|x| x.as_f64()).ok_or("The code has a broken number.");
+    let profile = Profile { sens: get(0)?, yx: get(1)?, left: get(2)?, up: get(3)?, rotation: get(4)? };
+    if !profile.is_finite() {
+        return Err("The code has invalid numbers.".into());
+    }
+    let profile = profile.clamped(&crate::core::profile::Limits::default());
+    Ok(Preset {
+        name: v["n"].as_str().unwrap_or("Imported").chars().take(60).collect(),
+        profile,
+        notes: "Imported from a share code.".into(),
+        game_id: v["g"].as_str().unwrap_or("").into(),
+        created: now_stamp(),
+        source: "imported".into(),
+        measured_on: None,
+        curve: None,
+        flick: None,
+        angle_snap: 0.0,
+    })
+}
+
+// ------------------------------------------------------------------ time
+
+#[cfg(windows)]
+#[repr(C)]
+struct SystemTime16 {
+    year: u16,
+    month: u16,
+    dow: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    ms: u16,
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetLocalTime(st: *mut SystemTime16);
+}
+
+/// Local time as "YYYY-MM-DD HH:MM:SS".
+pub fn now_stamp() -> String {
+    #[cfg(windows)]
+    {
+        let mut st = SystemTime16 { year: 0, month: 0, dow: 0, day: 0, hour: 0, minute: 0, second: 0, ms: 0 };
+        // SAFETY: GetLocalTime only writes the SYSTEMTIME struct we pass.
+        unsafe { GetLocalTime(&mut st) };
+        if st.year > 0 {
+            return format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", st.year, st.month, st.day, st.hour, st.minute, st.second);
+        }
+    }
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", y, m, d, rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn share_code_round_trip() {
+        let p = Preset { name: "My flicks ✓".into(), profile: Profile { sens: 0.97, yx: 0.93, left: 1.04, up: 0.98, rotation: -1.2 }, notes: String::new(), game_id: "cs2".into(), created: String::new(), source: "calibration".into(), measured_on: None, curve: None, flick: None, angle_snap: 0.0 };
+        let code = share_code(&p);
+        assert!(code.starts_with("AJ1-"));
+        let back = parse_share_code(&code).unwrap();
+        assert_eq!(back.name, p.name);
+        assert_eq!(back.game_id, "cs2");
+        assert!((back.profile.left - 1.04).abs() < 1e-12 && (back.profile.rotation + 1.2).abs() < 1e-12);
+        assert!(parse_share_code("AJ1-%%%").is_err());
+        assert!(parse_share_code("hello").is_err());
+    }
+
+    #[test]
+    fn b64_all_lengths() {
+        for n in 0..40u8 {
+            let data: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37).wrapping_add(n)).collect();
+            assert_eq!(b64_decode(&b64_encode(&data)).unwrap_or_default(), data, "len {n}");
+        }
+    }
+
+    #[test]
+    fn presets_and_settings_persist() {
+        let dir = std::env::temp_dir().join(format!("aimjuster-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut s = Settings::default();
+        s.dpi = 1600.0;
+        s.save(&dir).unwrap();
+        assert_eq!(Settings::load(&dir).dpi, 1600.0);
+        let p = Preset { name: "Test A".into(), profile: Profile { yx: 0.9, ..Profile::IDENTITY }, notes: "n".into(), game_id: String::new(), created: now_stamp(), source: "manual".into(), measured_on: None, curve: None, flick: None, angle_snap: 0.0 };
+        save_preset(&dir, &p).unwrap();
+        let all = load_presets(&dir);
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0], p);
+        delete_preset(&dir, "Test A").unwrap();
+        assert!(load_presets(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backup_round_trip() {
+        let a = std::env::temp_dir().join(format!("aimjuster-bk-a-{}", std::process::id()));
+        let b = std::env::temp_dir().join(format!("aimjuster-bk-b-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
+        let mut s = Settings::default();
+        s.dpi = 1234.0;
+        s.save(&a).unwrap();
+        save_preset(&a, &Preset { name: "Mine".into(), profile: Profile { up: 0.95, ..Profile::IDENTITY }, notes: String::new(), game_id: String::new(), created: now_stamp(), source: "manual".into(), measured_on: None, curve: None, flick: None, angle_snap: 0.0 }).unwrap();
+        save_session(&a, &Session { app_version: "1".into(), created: "2026-11-28 10:00:00".into(), dpi: 800.0, game_id: "any".into(), deg_per_count: 0.03, fov_h: 103.0, trials: Vec::new(), result: None, measured_on: None }).unwrap();
+        let bk = make_backup(&a);
+        let file = a.join("backup.json");
+        write_json(&file, &bk).unwrap();
+        let report = restore_backup(&b, &load_backup(&file).unwrap(), true).unwrap();
+        assert!(report.contains("1 presets") && report.contains("1 sessions"), "{report}");
+        assert_eq!(Settings::load(&b).dpi, 1234.0);
+        assert_eq!(load_presets(&b)[0].name, "Mine");
+        assert_eq!(list_sessions(&b).len(), 1);
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn stamp_looks_right() {
+        let s = now_stamp();
+        assert_eq!(s.len(), 19, "{s}");
+        assert!(s.starts_with("20"));
+    }
+}

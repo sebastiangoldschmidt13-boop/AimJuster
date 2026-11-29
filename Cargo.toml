@@ -1,0 +1,43 @@
+[package]
+name = "aimjuster"
+version = "1.0.0"
+edition = "2021"
+description = "AimJuster - measures how your aim overshoots in each direction and builds a directional sensitivity profile that runs without any background app."
+authors = ["FrDevSpeefe"]
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/sebastiangoldschmidt13-boop/AimJuster"
+keywords = ["mouse", "sensitivity", "aim", "calibration", "rawaccel"]
+categories = ["games"]
+build = "build.rs"
+
+# Standalone crate: never join a Cargo workspace from a parent folder.
+[workspace]
+
+[lib]
+name = "aimjuster"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aimjuster"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.29"
+egui = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+dirs = "5"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,26 @@
+name: Feature request
+description: An idea that would make AimJuster better.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AimJuster only works with your own mouse, keyboard and controller input. Ideas that read or
+        change a game (aim assist toward targets, triggerbots, recoil control, gameplay macros) can't
+        be accepted: they're cheats and get players banned.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help you?
+      placeholder: "I play ... and when I ... I'd like ..."
+  - type: textarea
+    id: extra
+    attributes:
+      label: Examples, pictures, other tools that do it

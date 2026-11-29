@@ -1,0 +1,14 @@
+/target
+/dist/*.zip
+*.tmp
+*.swp
+.idea
+.vscode
+.DS_Store
+# Tour output and local data never belong in the repository.
+/tour
+/data
+portable.txt
+# Build outputs (release files go to GitHub Releases, not the repo)
+/dist
+/driver/build

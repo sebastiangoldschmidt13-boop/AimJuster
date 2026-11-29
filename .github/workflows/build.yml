@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: MIT
+# Builds, tests and packages AimJuster for Windows, Linux and macOS on every push to main.
+# A tag like v1.0.0 also creates a draft GitHub release with the three downloads attached.
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: MinGW tools (windres for the exe icon, like the local build)
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+      - name: Rust (GNU toolchain)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+          "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Unit tests
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: End-to-end self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process target\release\aimjuster.exe -ArgumentList "--selftest" -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = (Select-String Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = "out\AimJuster-v$v-windows-x64"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item target\release\aimjuster.exe "$d\AimJuster.exe"
+          Copy-Item LICENSE "$d\LICENSE.txt"
+          Copy-Item README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md $d
+          Compress-Archive -Path "$d\*" -DestinationPath "out\AimJuster-v$v-windows-x64.zip"
+          # The one-click download: start it, press Install.
+          Copy-Item target\release\aimjuster.exe "out\AimJuster-v$v-windows-x64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-windows
+          path: |
+            out/*.zip
+            out/*.exe
+
+  linux:
+    name: Linux x64
+    # The oldest supported Ubuntu, so the binary runs on older distributions too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build packages (from eframe's README) and a virtual screen for the tour
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev xvfb libgl1-mesa-dri libxkbcommon-x11-0
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Unit tests
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: End-to-end self-test
+        run: ./target/release/aimjuster --selftest
+      - name: Screenshot tour (simulated player, virtual screen)
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1200x24" perl -e 'alarm shift; exec @ARGV' 420 ./target/release/aimjuster --tour tour-linux || echo "tour ended with $?"
+          tail -n 3 tour-linux/tour_log.txt || true
+      - name: Package
+        run: bash scripts/package-linux.sh "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+      - name: Check the .deb installs and runs
+        run: |
+          sudo apt-get install -y ./out/*.deb
+          aimjuster --selftest
+          test -f /usr/share/applications/aimjuster.desktop
+          sudo apt-get remove -y aimjuster
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-linux
+          path: |
+            out/*.tar.gz
+            out/*.deb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-linux
+          path: tour-linux/
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS (Apple Silicon + Intel)
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Unit tests
+        run: cargo test --release
+      - name: Build both architectures
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+      - name: End-to-end self-test
+        run: ./target/aarch64-apple-darwin/release/aimjuster --selftest
+      - name: Screenshot tour (simulated player)
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 420 ./target/aarch64-apple-darwin/release/aimjuster --tour tour-macos || echo "tour ended with $?"
+          tail -n 3 tour-macos/tour_log.txt || true
+      - name: Package (universal .app)
+        run: bash scripts/package-macos.sh "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-macos
+          path: |
+            out/*.dmg
+            out/*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour-macos
+          path: tour-macos/
+          if-no-files-found: ignore
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: dist
+          merge-multiple: true
+      - name: Check the tag matches the version
+        run: |
+          v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          test "$GITHUB_REF_NAME" = "v$v" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $v"; exit 1; }
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "AimJuster $GITHUB_REF_NAME" --notes-file "$notes"

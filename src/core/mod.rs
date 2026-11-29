@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT
+//! The AimJuster engine. No UI code lives here, so all of it is unit-testable.
+
+pub mod ajdriver;
+pub mod analysis;
+pub mod bench;
+pub mod calibrate;
+pub mod coach;
+pub mod curve;
+pub mod fit;
+pub mod flick;
+pub mod games;
+pub mod ingame;
+pub mod keys;
+pub mod icon;
+pub mod linalg;
+pub mod methods;
+pub mod mousepad;
+pub mod pad;
+pub mod png;
+pub mod profile;
+pub mod rawaccel;
+pub mod rng;
+pub mod sensfind;
+pub mod sim;
+pub mod store;
+pub mod switcher;
+pub mod tune;
+pub mod verify;

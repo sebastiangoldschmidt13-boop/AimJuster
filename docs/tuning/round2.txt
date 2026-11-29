@@ -1,0 +1,90 @@
+﻿### ci 0.80 seed 11  (--seed 11 --ci 0.80)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   97% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.21%  left 1.48%  up 1.12%  rotation 0.08°
+(6.8 s)
+
+### ci 0.80 seed 12  (--seed 12 --ci 0.80)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.20%  left 1.40%  up 1.22%  rotation 0.07°
+(7.6 s)
+
+### ci 0.90 seed 11  (--seed 11 --ci 0.90)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   97% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.23%  left 1.48%  up 1.09%  rotation 0.08°
+(6.7 s)
+
+### ci 0.90 seed 12  (--seed 12 --ci 0.90)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.28%  left 1.38%  up 1.16%  rotation 0.07°
+(7.5 s)
+
+### ci 0.95 seed 11  (--seed 11 --ci 0.95)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   96% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.29%  left 1.48%  up 1.09%  rotation 0.08°
+(6.7 s)
+
+### ci 0.95 seed 12  (--seed 12 --ci 0.95)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.32%  left 1.42%  up 1.18%  rotation 0.07°
+(7.5 s)
+
+### min effect 0.005 seed 11  (--seed 11 --mineff 0.005)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   97% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.23%  left 1.48%  up 1.09%  rotation 0.08°
+(6.7 s)
+
+### min effect 0.015 seed 11  (--seed 11 --mineff 0.015)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   97% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.23%  left 1.48%  up 1.09%  rotation 0.08°
+(6.8 s)
+
+### min effect 0.02 seed 11  (--seed 11 --mineff 0.02)
+players 60 (failed 0), usable flicks 98%
+median primary error   none 11.19%  AimJuster 8.35%  perfect 8.23%
+mean |overshoot|       none 10.98%  AimJuster 7.79%  perfect 7.68%
+improvement captured   97% of what a perfect profile gets
+players made worse     1 (largest change +2.15% error)
+false corrections      0 of 10 unbiased players (largest 0.00)
+parameter error        vertical 1.23%  left 1.48%  up 1.09%  rotation 0.08°
+(6.6 s)
+

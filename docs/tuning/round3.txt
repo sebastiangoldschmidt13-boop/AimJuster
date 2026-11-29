@@ -1,0 +1,70 @@
+﻿### tau 0.05 seed 12  (--seed 12 --tau 0.05)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.37%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.84%  perfect 7.74%
+improvement captured   97% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.27%  left 1.15%  up 1.17%  rotation 0.07°
+(8.1 s)
+
+### tau 0.10 seed 12  (--seed 12 --tau 0.10)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.85%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.25%  left 1.33%  up 1.10%  rotation 0.07°
+(7.7 s)
+
+### tau 0.15 seed 12  (--seed 12 --tau 0.15)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.28%  left 1.38%  up 1.16%  rotation 0.07°
+(7.5 s)
+
+### tau 0.30 seed 12  (--seed 12 --tau 0.30)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.29%  left 1.38%  up 1.17%  rotation 0.07°
+(7.5 s)
+
+### biweight 3.5 seed 12  (--seed 12 --biweight 3.5)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.39%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.87%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.32%  left 1.27%  up 1.29%  rotation 0.09°
+(7.8 s)
+
+### biweight 4.685 seed 12  (--seed 12 --biweight 4.685)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.41%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.28%  left 1.38%  up 1.16%  rotation 0.07°
+(8.5 s)
+
+### biweight 6.0 seed 12  (--seed 12 --biweight 6.0)
+players 60 (failed 0), usable flicks 97%
+median primary error   none 10.92%  AimJuster 8.40%  perfect 8.24%
+mean |overshoot|       none 10.76%  AimJuster 7.86%  perfect 7.74%
+improvement captured   96% of what a perfect profile gets
+players made worse     0 (largest change +0.00% error)
+false corrections      0 of 5 unbiased players (largest 0.00)
+parameter error        vertical 1.32%  left 1.49%  up 1.26%  rotation 0.07°
+(7.8 s)
+

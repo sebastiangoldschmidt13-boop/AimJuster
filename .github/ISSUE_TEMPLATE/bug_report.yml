@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in AimJuster doesn't work as it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! The more of this you fill in, the faster it gets fixed.
+        Tip: **Settings → Check everything** gives a pass/fail list you can paste below.
+  - type: input
+    id: version
+    attributes:
+      label: AimJuster version
+      description: Shown on the About page (for example 1.0.0).
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Calibrate / Results / Verify / Coach
+        - Find my best sensitivity / 3D flick test
+        - Flick curve / AimJuster Curve / straight lines
+        - Extra tools (Raw Accel install, hand tests)
+        - Game mode / learning while you play
+        - Key layout / keyboard and mouse features
+        - Controller
+        - Input overlay / stats overlay
+        - Setup, tray, updates
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: "When I ... AimJuster ... but I expected ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. ...
+  - type: textarea
+    id: checks
+    attributes:
+      label: Check everything result (optional)
+      description: Settings → Check everything, then copy the list here.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System and mouse driver
+      placeholder: "Windows 11 24H2, Raw Accel 1.7.1 / Ubuntu 24.04 Wayland / macOS 15 on M2"
+  - type: input
+    id: devices
+    attributes:
+      label: Mouse / keyboard / controller (if it matters)
+      placeholder: "Logitech G Pro X Superlight, 1000 Hz, 800 DPI"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else

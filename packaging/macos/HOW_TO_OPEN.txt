@@ -1,0 +1,20 @@
+AimJuster for macOS (preview)
+
+1. Open the .dmg and drag AimJuster onto the Applications folder next to it.
+2. The app isn't notarized by Apple (that needs a paid Apple developer account), so the first
+   time macOS says it can't check it. Open it once like this:
+   - Right-click (or Control-click) AimJuster.app > Open > Open.
+   - On macOS 15 and newer: try to open it once, then go to System Settings > Privacy & Security,
+     scroll down and press "Open Anyway".
+3. When you start your first round, macOS asks to allow Input Monitoring. Allow it (System
+   Settings > Privacy & Security > Input Monitoring > AimJuster), then restart AimJuster.
+   This lets AimJuster read your mouse's exact counts before macOS pointer acceleration.
+   Without it, AimJuster uses the window's own movement, which includes acceleration: turn off
+   "Pointer acceleration" in System Settings > Mouse in that case.
+
+On macOS, AimJuster measures your aim and gives you the numbers to set: your game's sensitivity
+and vertical setting, or your mouse's X/Y DPI. The Raw Accel driver, key layout, overlays and
+controller tools are Windows-only.
+
+This build was made and unit-tested by GitHub's macOS machines; it hasn't been tried by hand on a
+Mac yet. Please report anything that looks wrong on the project's Issues page.

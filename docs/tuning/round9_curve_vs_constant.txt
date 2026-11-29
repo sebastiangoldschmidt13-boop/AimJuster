@@ -1,0 +1,6 @@
+﻿--seed 301 --curve :: median primary error   none 10.76%  AimJuster 8.62%  perfect 8.50% | players made worse     5 (largest change +3.75% error) | distance curve used    4 players
+--seed 302 --range -0.2 --curve :: median primary error   none 12.35%  AimJuster 9.42%  perfect 9.81% | players made worse     2 (largest change +6.73% error) | distance curve used    27 players
+--seed 303 --range 0.0 --curve :: median primary error   none 10.96%  AimJuster 8.28%  perfect 8.09% | players made worse     1 (largest change +4.85% error) | distance curve used    1 players
+--seed 304 --unbiased 1.0 --curve :: median primary error   none 8.74%  AimJuster 8.02%  perfect 7.87% | players made worse     2 (largest change +3.59% error) | distance curve used    10 players
+--seed 301 --curve --balanced :: median primary error   none 10.76%  AimJuster 10.32%  perfect 10.26% | players made worse     6 (largest change +3.75% error) | distance curve used    4 players
+--seed 302 --range -0.2 --curve --balanced :: median primary error   none 12.35%  AimJuster 10.06%  perfect 10.53% | players made worse     2 (largest change +6.73% error) | distance curve used    27 players
