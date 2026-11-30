@@ -202,7 +202,9 @@ mod tests {
         let s = super::latest_section();
         assert!(s.starts_with("## v"), "{}", &s[..20.min(s.len())]);
         assert!(!s[3..].contains("\n## "));
-        assert!(super::count_changes(s) >= 10);
+        // The newest section is this build's version and lists its changes (the updater shows it).
+        assert!(s.starts_with(&format!("## v{} ", aimjuster::APP_VERSION)), "update log has no section for v{}", aimjuster::APP_VERSION);
+        assert!(super::count_changes(s) >= 1);
     }
 
     #[test]
