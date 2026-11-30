@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="AimJuster v1.1.0 by FrDevSpeefe" width="100%">
+  <img src="docs/banners/v1.1.0.png" alt="AimJuster v1.1.0 by FrDevSpeefe" width="100%">
 </p>
 
 <h1 align="center">

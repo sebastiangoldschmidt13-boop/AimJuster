@@ -24,8 +24,10 @@ notes file and a tag.
    release keeps its own banner and log after newer versions come out.
 4. Change the version in the README's download buttons and links (`…/latest/download/<file>`)
    and in `docs/POST.md`.
-5. Optional: run the tour on Windows to refresh `docs/screenshots/` and the banner
-   (`aimjuster --tour <folder>`, then crop `22_release_banner.png` to `docs/banner.png`).
+5. Run the tour on Windows to refresh `docs/screenshots/` and the banner
+   (`aimjuster --tour <folder>`, then crop `22_release_banner.png` to `docs/banner.png`). Save the
+   banner a second time as `docs/banners/v1.1.0.png` and point the README's top image at that file:
+   every version has its own banner file, so no browser or GitHub cache can show an older one.
 6. Commit and push to `main`. Wait until the Actions run is green on all three systems.
 7. Tag and push the tag:
    ```
