@@ -18,8 +18,10 @@ notes file and a tag.
 1. Change `version` in `Cargo.toml` to `1.1.0`.
 2. Add a `## v1.1.0 (date)` section at the top of `CHANGELOG.md`: one `- **Title**: what it does.`
    line per change. The app shows it on the About page and as "What's new" after the update.
-3. Write `docs/RELEASE_NOTES_v1.1.0.md` (copy the previous one; the banner link and download names
-   change with the version).
+3. Write `docs/RELEASE_NOTES_v1.1.0.md` (copy the previous one). Every link in it points at the
+   version's own tag, never at `main`: the banner `…/AimJuster/v1.1.0/docs/banner.png`, the update
+   log `…/blob/v1.1.0/CHANGELOG.md`, downloads `…/releases/download/v1.1.0/…`. That way each
+   release keeps its own banner and log after newer versions come out.
 4. Change the version in the README's download buttons and links (`…/latest/download/<file>`)
    and in `docs/POST.md`.
 5. Optional: run the tour on Windows to refresh `docs/screenshots/` and the banner
@@ -30,7 +32,9 @@ notes file and a tag.
    git tag -a v1.1.0 -m "AimJuster v1.1.0"
    git push origin v1.1.0
    ```
-8. When the run finishes, open **Releases**, check the draft (six downloads + `SHA256SUMS.txt`,
+8. When the run finishes, open **Releases** and edit the draft from its own Edit button (its address
+   is `…/releases/edit/untagged-…`; `…/releases/edit/v1.1.0` would start a new, empty release).
+   Check the draft (six downloads + `SHA256SUMS.txt`,
    the notes, the banner) and press **Publish release**.
 9. Installed copies find the new version by themselves (at start and every 12 hours, GitHub's
    `releases/latest`), show the Update button with the new version's update log (read from that

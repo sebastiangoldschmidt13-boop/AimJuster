@@ -1,6 +1,6 @@
 # AimJuster v1.1.0
 
-![AimJuster v1.1.0](https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/main/docs/banner.png)
+![AimJuster v1.1.0](https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/v1.1.0/docs/banner.png)
 
 **The design update.** Make AimJuster look the way you like, and build your own crosshair for your
 games. Free and open source (MIT), by **FrDevSpeefe**. Already have AimJuster? It shows an
@@ -58,7 +58,7 @@ Checksums of every download are in `SHA256SUMS.txt`.
 
 Everything from 1.0 is still there: calibration by direction, the sensitivity finder, 3D flick
 test, flick curve, Raw Accel install, key layout, overlays, controller page and automatic updates.
-The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/main/CHANGELOG.md).
+The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/v1.1.0/CHANGELOG.md).
 
 ## Fair play
 

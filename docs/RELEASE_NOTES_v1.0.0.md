@@ -1,6 +1,6 @@
 # AimJuster v1.0.0
 
-![AimJuster v1.0.0](https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/main/docs/banner.png)
+![AimJuster v1.0.0](https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/v1.0.0/docs/banner.png)
 
 The first public release of **AimJuster** by **FrDevSpeefe**: measure your aim, fix your mouse,
 everywhere. Free and open source (MIT), for Windows 10 and 11, with preview builds for Linux and macOS.
@@ -61,7 +61,7 @@ Checksums of every download are in `SHA256SUMS.txt`.
 12. **Safe saving**: a crash, forced exit or power cut never loses your settings.
 13. **AimJuster Driver** in the Windows `.zip` for testers, **game mode**, tray, start with Windows.
 
-The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/main/CHANGELOG.md).
+The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/v1.0.0/CHANGELOG.md).
 
 ## Fair play
 
