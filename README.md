@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="AimJuster v1.0.0 by FrDevSpeefe" width="100%">
+  <img src="docs/banner.png" alt="AimJuster v1.1.0 by FrDevSpeefe" width="100%">
 </p>
 
 <h1 align="center">
@@ -23,9 +23,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.0.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -54,9 +54,9 @@ with checksums in `SHA256SUMS.txt`.
 
 | System | One click | Also there |
 |:--|:--|:--|
-| **Windows 10 / 11** | [`AimJuster-v1.0.0-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
-| **Linux** x64 · *preview* | [`aimjuster_1.0.0_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.0.0_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
-| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.0.0-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-macos-universal.dmg) | `.zip` |
+| **Windows 10 / 11** | [`AimJuster-v1.1.0-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
+| **Linux** x64 · *preview* | [`aimjuster_1.1.0_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
+| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.1.0-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg) | `.zip` |
 
 <details open>
 <summary><b>Windows</b></summary>
@@ -76,7 +76,7 @@ with checksums in `SHA256SUMS.txt`.
 <summary><b>Linux</b> (preview)</summary>
 
 1. Double-click the `.deb` and press **Install** in your software centre, or
-   `sudo apt install ./aimjuster_1.0.0_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
+   `sudo apt install ./aimjuster_1.1.0_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
    `install.sh` (app menu entry, no sudo), or run `./aimjuster` directly.
 2. For exact mouse counts AimJuster reads `/dev/input`, which needs the `input` group
    (`sudo usermod -aG input $USER`, then log out and in). That lets programs you run read input
@@ -138,6 +138,13 @@ with checksums in `SHA256SUMS.txt`.
 </td>
 <td valign="top">
 
+### 🎨 Design and crosshair *(new in 1.1)*
+- **Seven designs**: Classic, Glass, Aurora, Carbon, Terminal, Paper, Clay, each animated its own way.
+- **Own background and accent colour**: colour wheel, hex / RGB / HSV numbers, key pad.
+- **Crosshair editor** with lines, dot and outline, or **paint your own** pixel by pixel.
+- **Import and export**: VALORANT and CS2 codes, CS2 console, Minecraft resource pack,
+  Overwatch 2 values, PNG, AimJuster code.
+
 ### 📺 Overlays and app
 - **Input overlay** in one click: keyboard and mouse, keyboard only, mouse only, or cursor
   movement only; see-through on screen or a window for OBS.
@@ -160,6 +167,8 @@ The complete numbered list is in the **[update log](CHANGELOG.md)**.
 | ![Flick curve](docs/screenshots/15_flick_curve.jpg) **Flick curve** | ![AimJuster Curve](docs/screenshots/16b_aimjuster_curve.jpg) **AimJuster Curve** |
 | ![Key layout](docs/screenshots/20_key_layout.jpg) **Key layout and overlays** | ![Controller](docs/screenshots/21_controller.jpg) **Controller** |
 | ![Extra tools](docs/screenshots/19_extra_tools.jpg) **Raw Accel and hand tests** | ![Coach](docs/screenshots/12_coach.jpg) **Coach** |
+| ![Design](docs/screenshots/26_design.jpg) **Design: seven looks, your colours** | ![Crosshair](docs/screenshots/27_design_crosshair.jpg) **Crosshair editor** |
+| ![Paint your own](docs/screenshots/28_design_paint.jpg) **Paint your own crosshair** | ![Glass design](docs/screenshots/30_look_glass.jpg) **Glass design** |
 | ![Update available](docs/screenshots/25_update_available.jpg) **Update with its update log** | ![About and update log](docs/screenshots/24_about_update_log.jpg) **Update log** |
 
 ## What works where
@@ -173,6 +182,7 @@ The complete numbered list is in the **[update log](CHANGELOG.md)**.
 | Profile in the mouse driver (every game) | ✅ Raw Accel | — | — |
 | Flick curve, AimJuster Curve, game mode | ✅ | — | — |
 | Key layout, overlays, controller page | ✅ | — | — |
+| Designs, colours, crosshair editor and game codes | ✅ | ✅ | ✅ |
 | One-click update | ✅ in the app | Download button | Download button |
 
 Linux and macOS have no driver like Raw Accel that corrects each direction separately, so there

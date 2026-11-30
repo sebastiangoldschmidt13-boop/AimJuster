@@ -101,7 +101,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         .collapsible(false)
         .anchor(Align2::RIGHT_BOTTOM, egui::vec2(-24.0, -24.0))
         .fixed_size(egui::vec2(400.0, 0.0))
-        .frame(egui::Frame::window(&ctx.style()).fill(CARD_HI).stroke(egui::Stroke::new(1.0, acc.linear_multiply(0.6))).inner_margin(egui::Margin::same(18.0)))
+        .frame(egui::Frame::window(&ctx.style()).fill(CARD_HI()).stroke(egui::Stroke::new(1.0, acc.linear_multiply(0.6))).inner_margin(egui::Margin::same(18.0)))
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 pill(ui, &format!("Tutorial {}/{}", i + 1, STEPS.len()), acc);
@@ -112,8 +112,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 });
             });
             ui.add_space(4.0);
-            ui.label(RichText::new(step.title).font(strong_font(17.0)).color(TEXT));
-            ui.label(RichText::new(step.body).color(DIM));
+            ui.label(RichText::new(step.title).font(strong_font(17.0)).color(TEXT()));
+            ui.label(RichText::new(step.body).color(DIM()));
             ui.add_space(8.0);
             if let Some((label, a)) = step.action {
                 if primary(ui, label, acc).clicked() {

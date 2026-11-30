@@ -159,6 +159,8 @@ pub struct Settings {
     pub setup_done: bool,
     /// Keyboard: remapping, last-input-wins, macros.
     pub keys: crate::core::keys::KeyConfig,
+    /// Design page: look, own background colour, your crosshair.
+    pub design: crate::core::design::DesignSettings,
 }
 
 impl Default for Settings {
@@ -233,6 +235,7 @@ impl Default for Settings {
             start_with_windows: false,
             setup_done: false,
             keys: crate::core::keys::KeyConfig::default(),
+            design: crate::core::design::DesignSettings::default(),
         }
     }
 }

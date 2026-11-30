@@ -310,7 +310,7 @@ impl App {
             ui.label(RichText::new(m).size(12.5).color(WARN));
         }
         if cfg!(windows) {
-            ui.label(RichText::new("Downloads the new version from GitHub, checks it against the release's checksums, replaces this copy and starts it again. Your settings, presets and sessions stay.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Downloads the new version from GitHub, checks it against the release's checksums, replaces this copy and starts it again. Your settings, presets and sessions stay.").size(12.0).color(FAINT()));
         }
     }
 
@@ -350,7 +350,7 @@ impl App {
             .default_width(760.0)
             .show(ctx, |ui| {
                 super::changelog_ui::banner(ui, 140.0, &rel.version, super::changelog_ui::count_changes(&rel.notes), acc, self.icon.as_ref());
-                ui.label(RichText::new(format!("You have {}. What's new:", aimjuster::APP_VERSION)).color(DIM));
+                ui.label(RichText::new(format!("You have {}. What's new:", aimjuster::APP_VERSION)).color(DIM()));
                 egui::ScrollArea::vertical().id_salt("update-notes").max_height(500.0).show(ui, |ui| super::changelog_ui::render(ui, &rel.notes, acc));
                 ui.add_space(8.0);
                 self.update_actions(ui, &rel);
@@ -359,7 +359,7 @@ impl App {
                     if ui.link("Later").clicked() {
                         later = true;
                     }
-                    ui.label(RichText::new("·").color(FAINT));
+                    ui.label(RichText::new("·").color(FAINT()));
                     if ui.link("Skip this version").clicked() {
                         skip = true;
                     }
@@ -378,7 +378,7 @@ impl App {
         let acc = self.acc();
         card(ui, "Updates", |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("You have AimJuster {}", aimjuster::APP_VERSION)).font(strong_font(15.0)).color(TEXT));
+                ui.label(RichText::new(format!("You have AimJuster {}", aimjuster::APP_VERSION)).font(strong_font(15.0)).color(TEXT()));
                 ui.add_space(10.0);
                 let busy = self.update_rx.is_some();
                 if primary(ui, if busy { "Checking…" } else { "Check for updates" }, acc).clicked() && !busy {
@@ -403,7 +403,7 @@ impl App {
                     ui.label(RichText::new(format!("✔ You're up to date (newest release: {version}).")).color(GOOD));
                 }
                 Some(Ok(UpdateState::NoRelease)) => {
-                    ui.label(RichText::new("No release has been published on the project page yet.").color(DIM));
+                    ui.label(RichText::new("No release has been published on the project page yet.").color(DIM()));
                 }
                 Some(Err(e)) => {
                     ui.label(RichText::new(e).color(WARN));
@@ -413,7 +413,7 @@ impl App {
             if ui.checkbox(&mut self.settings.auto_update_check, "Check for updates automatically (at start and every 12 hours)").changed() {
                 self.save_settings();
             }
-            ui.label(RichText::new(format!("The check asks GitHub ({}) for the newest release and its update log; nothing about you is sent.", aimjuster::REPO_URL)).size(12.0).color(FAINT));
+            ui.label(RichText::new(format!("The check asks GitHub ({}) for the newest release and its update log; nothing about you is sent.", aimjuster::REPO_URL)).size(12.0).color(FAINT()));
         });
     }
 }

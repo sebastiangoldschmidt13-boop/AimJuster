@@ -794,7 +794,7 @@ impl App {
         let busy = self.tools_job.is_some();
 
         card(ui, "Raw Accel (free, recommended)", |ui| {
-            ui.label(RichText::new("A free, open-source mouse driver signed by Microsoft. AimJuster writes your direction profile, flick curve and straight lines into it, and it applies them to every game and the desktop, including games with anti-cheat (its makers report it working in FACEIT and VALORANT).").size(12.5).color(DIM));
+            ui.label(RichText::new("A free, open-source mouse driver signed by Microsoft. AimJuster writes your direction profile, flick curve and straight lines into it, and it applies them to every game and the desktop, including games with anti-cheat (its makers report it working in FACEIT and VALORANT).").size(12.5).color(DIM()));
             let status = self.ra.status;
             let dir = PathBuf::from(self.ra.dir.trim());
             let has = !self.ra.dir.trim().is_empty() && dir.join("writer.exe").is_file();
@@ -802,8 +802,8 @@ impl App {
                 let (t, c) = match status {
                     DriverStatus::Running => ("Driver running", GOOD),
                     DriverStatus::Installed => ("Installed: restart Windows to start it", WARN),
-                    DriverStatus::Missing => ("Not installed", DIM),
-                    DriverStatus::Unknown => ("Status unknown", DIM),
+                    DriverStatus::Missing => ("Not installed", DIM()),
+                    DriverStatus::Unknown => ("Status unknown", DIM()),
                 };
                 pill(ui, t, c);
                 if ui.small_button("Refresh").clicked() {
@@ -817,7 +817,7 @@ impl App {
                 }
             });
             if has {
-                ui.label(RichText::new(format!("Folder: {}", show_path(&dir))).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("Folder: {}", show_path(&dir))).size(12.0).color(FAINT()));
             }
             ui.horizontal_wrapped(|ui| {
                 let label = if status == DriverStatus::Missing { "Install Raw Accel" } else { "Reinstall / update" };
@@ -841,7 +841,7 @@ impl App {
                     self.tools_job = Some(Job::Uninstall(rx));
                 }
             });
-            ui.label(RichText::new("Install downloads the latest release from Raw Accel's official GitHub, checks it against GitHub's checksum and checks the driver's Microsoft signature before anything runs. It needs the Visual C++ 2019 runtime and .NET Framework 4.7.2, which Windows 11 normally has.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Install downloads the latest release from Raw Accel's official GitHub, checks it against GitHub's checksum and checks the driver's Microsoft signature before anything runs. It needs the Visual C++ 2019 runtime and .NET Framework 4.7.2, which Windows 11 normally has.").size(12.0).color(FAINT()));
             ui.add_space(4.0);
             let autostart = self.settings.start_with_windows;
             ui.label(RichText::new(format!("{}  Raw Accel's driver forgets its settings when Windows restarts. AimJuster puts them back each time it starts{}.", if autostart { "✔" } else { "●" }, if autostart { " (it starts with Windows)" } else { ", but it doesn't start with Windows yet" })).size(12.5).color(if autostart { GOOD } else { WARN }));
@@ -859,7 +859,7 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Test the driver and the flick curve: do they really change your mouse?", |ui| {
-            ui.label(RichText::new(format!("For about 13 seconds, move your mouse in big, steady circles. AimJuster measures your normal movement, then makes vertical movement x{TEST_FACTOR} through Raw Accel, then horizontal movement x{TABLE_FACTOR} through the same speed table your flick curve uses, and puts your settings back. If both really change, every game gets your corrections and your flick curve too (games read the same mouse data). Only your real mouse counts.")).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("For about 13 seconds, move your mouse in big, steady circles. AimJuster measures your normal movement, then makes vertical movement x{TEST_FACTOR} through Raw Accel, then horizontal movement x{TABLE_FACTOR} through the same speed table your flick curve uses, and puts your settings back. If both really change, every game gets your corrections and your flick curve too (games read the same mouse data). Only your real mouse counts.")).size(12.5).color(DIM()));
             let dir = PathBuf::from(self.ra.dir.trim());
             let ready = self.ra.status == DriverStatus::Running && dir.join("settings.json").is_file();
             if let Some(test) = self.driver_test.as_mut() {
@@ -902,7 +902,7 @@ impl App {
 
         card(ui, "Test your flick curve on your hand", |ui| {
             let g = self.active.gain();
-            ui.label(RichText::new(format!("Proves, speed by speed, what the driver really does with \"{}\"'s curve. About 15 s: move in circles, mixing big slow ones and fast small ones, the same way twice. First without the curve, then with it on horizontal movement only (vertical stays as it is, so the two can be compared). Your settings come back afterwards.", self.active.name)).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("Proves, speed by speed, what the driver really does with \"{}\"'s curve. About 15 s: move in circles, mixing big slow ones and fast small ones, the same way twice. First without the curve, then with it on horizontal movement only (vertical stays as it is, so the two can be compared). Your settings come back afterwards.", self.active.name)).size(12.5).color(DIM()));
             let dir = PathBuf::from(self.ra.dir.trim());
             let ready = self.ra.status == DriverStatus::Running && dir.join("settings.json").is_file();
             if let Some(test) = self.curve_test.as_mut() {
@@ -931,7 +931,7 @@ impl App {
             let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
             let table = |ui: &mut egui::Ui, pts: &[(f64, f64, f64)]| {
                 for (v, m, e) in pts {
-                    ui.label(RichText::new(format!("at {:.0} cm/s of hand speed: measured x{m:.2}, your curve x{e:.2}", cms(*v))).color(DIM));
+                    ui.label(RichText::new(format!("at {:.0} cm/s of hand speed: measured x{m:.2}, your curve x{e:.2}", cms(*v))).color(DIM()));
                 }
             };
             match &self.curve_result {
@@ -939,7 +939,7 @@ impl App {
                     ui.label(RichText::new("✔ The driver applies your curve: slow and fast movements get the multipliers the curve says, so every game gets them too.").color(GOOD));
                     table(ui, p);
                     if p.iter().all(|(_, _, e)| (e - 1.0).abs() < 0.2) {
-                        ui.label(RichText::new("Your curve is gentle (all within ±20%), so in games it can feel like a small sensitivity change. For a clearer feel, try the Flick preset or raise the fast multiplier.").size(12.0).color(FAINT));
+                        ui.label(RichText::new("Your curve is gentle (all within ±20%), so in games it can feel like a small sensitivity change. For a clearer feel, try the Flick preset or raise the fast multiplier.").size(12.0).color(FAINT()));
                     }
                 }
                 Some(CurveOutcome::NoEffect(p)) => {
@@ -961,15 +961,15 @@ impl App {
         card(ui, "AimJuster Driver (our own)", |ui| {
             let (t, c) = match self.aj_status {
                 aimjuster::core::ajdriver::Status::Running => ("Running", GOOD),
-                _ => ("Not loaded", DIM),
+                _ => ("Not loaded", DIM()),
             };
             pill(ui, t, c);
-            ui.label(RichText::new("Our own Rust/C driver: same corrections, about 10 ns per mouse report. Windows only loads it with test signing (Secure Boot off) until it has a Microsoft signature, so Raw Accel is the way today. Use one driver at a time.").size(12.5).color(DIM));
+            ui.label(RichText::new("Our own Rust/C driver: same corrections, about 10 ns per mouse report. Windows only loads it with test signing (Secure Boot off) until it has a Microsoft signature, so Raw Accel is the way today. Use one driver at a time.").size(12.5).color(DIM()));
         });
         ui.add_space(12.0);
 
         card(ui, "Custom Curve (paid, another acceleration tool)", |ui| {
-            ui.label(RichText::new("A paid program (you buy a key) with its own Microsoft-signed driver and a spline curve editor. Its makers say to run it alone, not next to another mouse driver, so don't install it next to Raw Accel. AimJuster can't write into it; its flick curve covers the same idea for free.").size(12.5).color(DIM));
+            ui.label(RichText::new("A paid program (you buy a key) with its own Microsoft-signed driver and a spline curve editor. Its makers say to run it alone, not next to another mouse driver, so don't install it next to Raw Accel. AimJuster can't write into it; its flick curve covers the same idea for free.").size(12.5).color(DIM()));
             if secondary(ui, "Open its website").clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(CUSTOM_CURVE_SITE));
             }
@@ -982,7 +982,7 @@ impl App {
                 "Raw Accel's \"Output DPI\" multiplies every movement: it feels exactly like changing DPI for sensitivity, without touching the sensor. AimJuster's overall sensitivity goes there.",
                 "Set the DPI you use in AimJuster (Settings) to your mouse's real value, so cm per 360° and the flick-curve speeds are right.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
         });
     }

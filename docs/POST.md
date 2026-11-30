@@ -1,4 +1,4 @@
-# Post texts for AimJuster v1.0.0
+# Post texts for AimJuster v1.1.0
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
@@ -7,15 +7,29 @@ Images to attach: `docs/banner.png` (release banner), `docs/social-preview.png` 
 Discord link cards), `assets/icon-256.png` (icon), and from `docs/screenshots/`: `01_home.jpg`,
 `23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `25_update_available.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.0.0_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg
+
+---
+
+## Update post (v1.1.0, the design update)
+
+AimJuster 1.1.0 is out 🎨 The design update: 7 looks (Glass, Aurora, Carbon, Terminal, Paper,
+Clay and Classic), each animated its own way, your own background and accent colour with a colour
+wheel, and a crosshair editor: build it from lines or paint your own pixel by pixel, then export it
+to VALORANT, CS2, Minecraft (one-click resource pack), Overwatch 2 or a PNG, or import your game's
+code. Already installed? Press the Update button in the app. Free and open source, by FrDevSpeefe.
+https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
+
+Images: `docs/screenshots/26_design.jpg`, `27_design_crosshair.jpg`, `28_design_paint.jpg`,
+`30_look_glass.jpg`.
 
 ---
 
 ## Short (Discord, X, TikTok caption)
 
-AimJuster v1.0.0 is out 🎯 Free, open-source aim tool for Windows (Linux and macOS preview too): measures where your flicks land
+AimJuster v1.1.0 is out 🎯 Free, open-source aim tool for Windows (Linux and macOS preview too): measures where your flicks land
 in every direction, finds your best sensitivity, builds your own flick curve and puts it into your
 mouse driver so it works in every game. 3D flick test, key layout, controller check, keyboard /
 mouse / cursor overlays for OBS, one-click install and automatic updates. No cheats, never touches a
@@ -27,7 +41,7 @@ Support: https://4fund.com/z/FrDevSpeefe · Socials: https://linktr.ee/FrSpeefe
 
 ## Medium (Reddit, forum)
 
-**AimJuster v1.0.0: measure your aim, fix your mouse, everywhere (free, open source)**
+**AimJuster v1.1.0: measure your aim, fix your mouse, everywhere (free, open source)**
 
 I made AimJuster, a free and open-source (MIT) aim tool for Windows 10 / 11, with preview builds for Linux and macOS (calibration, sensitivity finder, 3D test and the numbers to set).
 
@@ -59,7 +73,7 @@ https://4fund.com/z/FrDevSpeefe · more from me: https://linktr.ee/FrSpeefe
 
 ## Long (YouTube description, project page)
 
-AimJuster v1.0.0 by FrDevSpeefe: a free, open-source (MIT) aim tool for Windows 10 / 11, with preview builds for Linux and macOS.
+AimJuster v1.1.0 by FrDevSpeefe: a free, open-source (MIT) aim tool for Windows 10 / 11, with preview builds for Linux and macOS.
 
 1. Calibrate: flick to about 100 targets in 16 directions. AimJuster reads raw mouse counts and
    finds your steady overshoot per direction, checked on flicks it never saw.

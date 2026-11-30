@@ -108,11 +108,11 @@ impl App {
         let acc = self.acc();
         let mut changed = false;
         card(ui, "Input overlay", |ui| {
-            ui.label(RichText::new("Your keys, mouse, movement and controller on screen while you play: for streams, videos, or to watch your own inputs. It only shows your input and never reads a game. Games in exclusive full screen draw over it; borderless / windowed full screen shows it.").size(12.5).color(DIM));
+            ui.label(RichText::new("Your keys, mouse, movement and controller on screen while you play: for streams, videos, or to watch your own inputs. It only shows your input and never reads a game. Games in exclusive full screen draw over it; borderless / windowed full screen shows it.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 changed |= ui.checkbox(&mut self.settings.overlay_on, RichText::new("Show the overlay").size(15.0)).changed();
                 ui.add_space(12.0);
-                ui.label(RichText::new("For").color(DIM));
+                ui.label(RichText::new("For").color(DIM()));
                 changed |= ui.selectable_value(&mut self.settings.overlay_obs, false, "My screen (see-through, click-through)").changed();
                 changed |= ui.selectable_value(&mut self.settings.overlay_obs, true, "OBS (a window to capture)").changed();
             });
@@ -120,7 +120,7 @@ impl App {
             // One click for the common setups: keyboard and mouse, only one of them, or only where
             // the mouse / cursor goes (the movement trail).
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Show").font(strong_font(15.0)).color(TEXT));
+                ui.label(RichText::new("Show").font(strong_font(15.0)).color(TEXT()));
                 ui.add_space(6.0);
                 let s = &self.settings;
                 let now = (s.overlay_keys, s.overlay_mouse, s.overlay_trail);
@@ -131,7 +131,7 @@ impl App {
                     ("Cursor movement only", false, false, true),
                 ] {
                     let on = now == (keys, mouse, trail);
-                    let b = egui::Button::new(RichText::new(label).size(14.0).color(if on { egui::Color32::from_rgb(10, 14, 20) } else { TEXT })).fill(if on { acc } else { CARD_HI }).rounding(8.0).min_size(egui::vec2(0.0, 32.0));
+                    let b = egui::Button::new(RichText::new(label).size(14.0).color(if on { egui::Color32::from_rgb(10, 14, 20) } else { TEXT() })).fill(if on { acc } else { CARD_HI() }).rounding(8.0).min_size(egui::vec2(0.0, 32.0));
                     if ui.add(b).clicked() {
                         self.settings.overlay_keys = keys;
                         self.settings.overlay_mouse = mouse;
@@ -143,7 +143,7 @@ impl App {
             });
             ui.add_space(8.0);
             egui::Grid::new("overlay-settings").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                ui.label(RichText::new("Keys").color(DIM));
+                ui.label(RichText::new("Keys").color(DIM()));
                 ui.horizontal_wrapped(|ui| {
                     let mut keys = if !self.settings.overlay_keys { 3 } else { match self.settings.overlay_style { 2 => 0, 1 => 2, _ => 1 } };
                     let before = keys;
@@ -157,7 +157,7 @@ impl App {
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Also show").color(DIM));
+                ui.label(RichText::new("Also show").color(DIM()));
                 ui.horizontal_wrapped(|ui| {
                     changed |= ui.checkbox(&mut self.settings.overlay_mouse, "Mouse buttons").changed();
                     changed |= ui.checkbox(&mut self.settings.overlay_trail, "Movement trail").changed();
@@ -165,7 +165,7 @@ impl App {
                     changed |= ui.checkbox(&mut self.settings.overlay_pad, "Controller (when connected)").changed();
                 });
                 ui.end_row();
-                ui.label(RichText::new("Position").color(DIM));
+                ui.label(RichText::new("Position").color(DIM()));
                 ui.horizontal_wrapped(|ui| {
                     for (i, s) in ["Top left", "Top right", "Bottom left", "Bottom right"].iter().enumerate() {
                         if ui.selectable_label(!self.settings.overlay_custom_pos && self.settings.overlay_corner == i as u8, *s).clicked() {
@@ -197,20 +197,20 @@ impl App {
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Size").color(DIM));
+                ui.label(RichText::new("Size").color(DIM()));
                 changed |= ui.add(egui::Slider::new(&mut self.settings.overlay_scale, 0.5..=2.0).fixed_decimals(2).suffix("x")).changed();
                 ui.end_row();
-                ui.label(RichText::new("Opacity").color(DIM));
+                ui.label(RichText::new("Opacity").color(DIM()));
                 changed |= ui.add(egui::Slider::new(&mut self.settings.overlay_opacity, 0.3..=1.0).fixed_decimals(2)).changed();
                 ui.end_row();
-                ui.label(RichText::new("Background").color(DIM));
+                ui.label(RichText::new("Background").color(DIM()));
                 ui.horizontal_wrapped(|ui| {
                     for (v, s) in [(0u8, "Transparent (only keys)"), (3, "Soft panel"), (1, "Green (OBS Chroma Key)"), (2, "Dark")] {
                         changed |= ui.selectable_value(&mut self.settings.overlay_bg, v, s).changed();
                     }
                 });
                 ui.end_row();
-                ui.label(RichText::new("Colour").color(DIM));
+                ui.label(RichText::new("Colour").color(DIM()));
                 ui.horizontal_wrapped(|ui| {
                     changed |= ui.selectable_value(&mut self.settings.overlay_color, 0, "App colour").changed();
                     for (i, (rgb, name)) in ACCENTS.iter().enumerate() {
@@ -221,12 +221,12 @@ impl App {
                 ui.end_row();
             });
             if self.settings.overlay_obs {
-                ui.label(RichText::new("In OBS: Sources → + → Window Capture → window \"[AimJuster.exe]: AimJuster overlay\", Capture Method \"Windows 10 (1903 and up)\" (works even when other windows cover it). With the green background add Filters → Chroma Key (Green). Put the window anywhere, also on a second screen.").size(12.0).color(DIM));
+                ui.label(RichText::new("In OBS: Sources → + → Window Capture → window \"[AimJuster.exe]: AimJuster overlay\", Capture Method \"Windows 10 (1903 and up)\" (works even when other windows cover it). With the green background add Filters → Chroma Key (Green). Put the window anywhere, also on a second screen.").size(12.0).color(DIM()));
                 if self.settings.overlay_bg == 0 {
                     ui.label(RichText::new("OBS can't see transparency in a window capture: pick Green (with Chroma Key) or Dark.").size(12.0).color(WARN));
                 }
             } else {
-                ui.label(RichText::new("It keeps running while AimJuster sits in the tray.").size(12.0).color(FAINT));
+                ui.label(RichText::new("It keeps running while AimJuster sits in the tray.").size(12.0).color(FAINT()));
             }
         });
         if changed {
@@ -371,7 +371,7 @@ impl App {
                                 p.rect_filled(r, 5.0 * s, key_fill(g));
                                 p.rect_stroke(r, 5.0 * s, egui::Stroke::new(1.0, alpha(Color32::from_rgb(70, 80, 100), 0.9)));
                                 let size = if label.chars().count() > 3 { 10.0 * s.max(0.8) } else { 13.0 * s.max(0.8) };
-                                p.text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(size.min(ku * 0.4)), if g > 0.5 { Color32::from_rgb(10, 14, 20) } else { alpha(TEXT, 1.0) });
+                                p.text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(size.min(ku * 0.4)), if g > 0.5 { Color32::from_rgb(10, 14, 20) } else { alpha(TEXT(), 1.0) });
                             }
                             x += wpx;
                         }

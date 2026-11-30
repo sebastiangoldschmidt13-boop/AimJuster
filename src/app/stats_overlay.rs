@@ -41,7 +41,7 @@ impl App {
         let acc = self.acc();
         let mut changed = false;
         card(ui, "Stats overlay (put it anywhere)", |ui| {
-            ui.label(RichText::new("A second small window with your numbers: mouse polling rate, monitor refresh rate, ping, CPU / GPU / RAM, temperatures, time. See-through and click-through; drag it where you want once. A game's own FPS can't be read without hooking into the game (which anti-cheats flag): use the game's FPS counter for that.").size(12.5).color(DIM));
+            ui.label(RichText::new("A second small window with your numbers: mouse polling rate, monitor refresh rate, ping, CPU / GPU / RAM, temperatures, time. See-through and click-through; drag it where you want once. A game's own FPS can't be read without hooking into the game (which anti-cheats flag): use the game's FPS counter for that.").size(12.5).color(DIM()));
             changed |= ui.checkbox(&mut self.settings.stats_on, RichText::new("Show the stats overlay").size(15.0)).changed();
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -55,9 +55,9 @@ impl App {
             });
             if self.settings.stats_items & (1 << 2) != 0 {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Ping to").color(DIM));
+                    ui.label(RichText::new("Ping to").color(DIM()));
                     changed |= ui.add(egui::TextEdit::singleline(&mut self.settings.ping_host).desired_width(220.0).hint_text("server address, e.g. 1.1.1.1")).changed();
-                    ui.label(RichText::new("(a game server's address shows your real game ping; 1.1.1.1 is a fast public server)").size(12.0).color(FAINT));
+                    ui.label(RichText::new("(a game server's address shows your real game ping; 1.1.1.1 is a fast public server)").size(12.0).color(FAINT()));
                 });
             }
             ui.horizontal(|ui| {
@@ -72,15 +72,15 @@ impl App {
                     changed = true;
                 }
                 ui.add_space(12.0);
-                ui.label(RichText::new("Size").color(DIM));
+                ui.label(RichText::new("Size").color(DIM()));
                 changed |= ui.add(egui::Slider::new(&mut self.settings.stats_scale, 0.6..=2.0).fixed_decimals(2).suffix("x")).changed();
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Layout").color(DIM));
+                ui.label(RichText::new("Layout").color(DIM()));
                 changed |= ui.selectable_value(&mut self.settings.stats_row, false, "List").changed();
                 changed |= ui.selectable_value(&mut self.settings.stats_row, true, "One line").changed();
                 ui.add_space(12.0);
-                ui.label(RichText::new("Background").color(DIM));
+                ui.label(RichText::new("Background").color(DIM()));
                 for (v, s) in [(0u8, "Transparent"), (3, "Soft panel"), (2, "Dark")] {
                     changed |= ui.selectable_value(&mut self.settings.stats_bg, v, s).changed();
                 }
@@ -88,9 +88,9 @@ impl App {
             let st = self.sys_stats.as_ref().map(|s| s.now());
             if let Some(s) = st {
                 let hz = self.mouse_hz().map(|h| format!("{h:.0} Hz")).unwrap_or_else(|| "move the mouse".into());
-                ui.label(RichText::new(format!("Now: mouse {hz} · display {} · CPU {} · GPU {} · RAM {} · GPU {} · CPU area {}", s.display_hz.map(|h| format!("{h} Hz")).unwrap_or("?".into()), s.cpu.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.gpu.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.ram.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.gpu_temp.map(|v| format!("{v} °C")).unwrap_or("n/a".into()), s.cpu_temp.map(|v| format!("{v:.0} °C")).unwrap_or("n/a".into()))).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("Now: mouse {hz} · display {} · CPU {} · GPU {} · RAM {} · GPU {} · CPU area {}", s.display_hz.map(|h| format!("{h} Hz")).unwrap_or("?".into()), s.cpu.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.gpu.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.ram.map(|v| format!("{v:.0}%")).unwrap_or("?".into()), s.gpu_temp.map(|v| format!("{v} °C")).unwrap_or("n/a".into()), s.cpu_temp.map(|v| format!("{v:.0} °C")).unwrap_or("n/a".into()))).size(12.0).color(FAINT()));
             }
-            ui.label(RichText::new("GPU temperature works on NVIDIA cards (through the NVIDIA driver). The CPU-area value is Windows' ACPI thermal zone where the PC has one: exact CPU core temperatures need a kernel driver that anti-cheats flag, so AimJuster doesn't use one.").size(12.0).color(FAINT));
+            ui.label(RichText::new("GPU temperature works on NVIDIA cards (through the NVIDIA driver). The CPU-area value is Windows' ACPI thermal zone where the PC has one: exact CPU core temperatures need a kernel driver that anti-cheats flag, so AimJuster doesn't use one.").size(12.0).color(FAINT()));
         });
         if changed {
             self.save_settings();

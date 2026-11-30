@@ -16,7 +16,7 @@ use std::path::PathBuf;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Native Windows file / folder dialog through PowerShell (no extra dependencies).
-fn dialog(kind: &str, filter: &str, name: &str) -> Option<PathBuf> {
+pub(super) fn dialog(kind: &str, filter: &str, name: &str) -> Option<PathBuf> {
     let q = |s: &str| s.replace('\'', "''");
     let script = match kind {
         "folder" => "Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $d = New-Object System.Windows.Forms.FolderBrowserDialog; if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }".to_string(),
@@ -74,19 +74,19 @@ fn run_elevated(args: &[String]) -> Result<String, String> {
     }
 }
 
-fn open_in_explorer(path: &std::path::Path) {
+pub(super) fn open_in_explorer(path: &std::path::Path) {
     let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     let _ = std::process::Command::new(opener).arg(path).spawn();
 }
 
 fn copy_row(ui: &mut egui::Ui, label: &str, value: &str) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(label).color(DIM));
+        ui.label(RichText::new(label).color(DIM()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button("Copy").clicked() {
                 ui.ctx().copy_text(value.to_string());
             }
-            ui.label(RichText::new(value).font(strong_font(15.0)).color(TEXT));
+            ui.label(RichText::new(value).font(strong_font(15.0)).color(TEXT()));
         });
     });
 }
@@ -95,7 +95,7 @@ fn pct_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, max_dev: f64) -> bool
     let mut p = (*v - 1.0) * 100.0;
     let r = ui
         .horizontal(|ui| {
-            ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new(label).color(DIM)));
+            ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new(label).color(DIM())));
             ui.add(egui::Slider::new(&mut p, -max_dev * 100.0..=max_dev * 100.0).step_by(0.1).custom_formatter(|x, _| format!("{x:+.1}%")).custom_parser(|s| s.trim_end_matches('%').trim().parse().ok()))
         })
         .inner;
@@ -108,15 +108,15 @@ fn pct_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, max_dev: f64) -> bool
 fn profile_chart(ui: &mut egui::Ui, size: f32, p: &Profile, label: &str, acc: Color32) {
     let f = |a: f64| p.gain_at(a);
     let one = |_a: f64| 1.0;
-    charts::polar(ui, size, &[Layer { label: "No change", color: FAINT, dashed: true, f: &one }, Layer { label, color: acc, dashed: false, f: &f }], None, acc);
+    charts::polar(ui, size, &[Layer { label: "No change", color: FAINT(), dashed: true, f: &one }, Layer { label, color: acc, dashed: false, f: &f }], None, acc);
 }
 
 fn status_text(s: DriverStatus) -> (&'static str, Color32) {
     match s {
         DriverStatus::Running => ("Raw Accel driver running", GOOD),
         DriverStatus::Installed => ("Raw Accel installed (restart may be needed)", WARN),
-        DriverStatus::Missing => ("Raw Accel not installed", DIM),
-        DriverStatus::Unknown => ("Raw Accel status unknown", DIM),
+        DriverStatus::Missing => ("Raw Accel not installed", DIM()),
+        DriverStatus::Unknown => ("Raw Accel status unknown", DIM()),
     }
 }
 
@@ -167,7 +167,7 @@ impl App {
         ui.columns(2, |cols| {
             card(&mut cols[0], "Active profile", |ui| {
                 ui.label(RichText::new(&self.active.name).font(strong_font(18.0)).color(acc));
-                ui.label(RichText::new(self.active.profile.summary()).size(12.5).color(DIM));
+                ui.label(RichText::new(self.active.profile.summary()).size(12.5).color(DIM()));
                 ui.add_space(4.0);
                 let p = self.active.profile;
                 profile_chart(ui, 330.0, &p, "Gain by direction", acc);
@@ -191,10 +191,10 @@ impl App {
                     (applied, "Apply", "Raw Accel, mouse DPI or game.", Page::Apply),
                 ] {
                     ui.horizontal(|ui| {
-                        pill(ui, if done { "done" } else { "to do" }, if done { GOOD } else { FAINT });
+                        pill(ui, if done { "done" } else { "to do" }, if done { GOOD } else { FAINT() });
                         ui.vertical(|ui| {
                             ui.label(RichText::new(title).font(strong_font(15.0)));
-                            ui.label(RichText::new(sub).size(12.0).color(DIM));
+                            ui.label(RichText::new(sub).size(12.0).color(DIM()));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button("Open").clicked() {
@@ -221,7 +221,7 @@ impl App {
                 ui.add_space(10.0);
                 card(ui, "Last calibration", |ui| {
                     ui.label(format!("{} clean flicks of {}.", r.n_valid, r.n_trials));
-                    ui.label(RichText::new(format!("First-flick error {:.1}% → {:.1}% on unseen flicks.", r.driver.cv_error_before * 100.0, r.driver.cv_error_after * 100.0)).color(DIM));
+                    ui.label(RichText::new(format!("First-flick error {:.1}% → {:.1}% on unseen flicks.", r.driver.cv_error_before * 100.0, r.driver.cv_error_after * 100.0)).color(DIM()));
                     if ui.link("See results").clicked() {
                         self.page = Page::Results;
                     }
@@ -236,7 +236,7 @@ impl App {
         let mut changed = false;
         let games = self.games();
         egui::Grid::new("setup").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-            ui.label(RichText::new("Game").color(DIM));
+            ui.label(RichText::new("Game").color(DIM()));
             let cur = self.game();
             egui::ComboBox::from_id_salt("game").selected_text(&cur.name).width(260.0).show_ui(ui, |ui| {
                 for g in &games {
@@ -247,26 +247,26 @@ impl App {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Mouse DPI").color(DIM));
+            ui.label(RichText::new("Mouse DPI").color(DIM()));
             changed |= ui.add(egui::DragValue::new(&mut self.settings.dpi).range(50.0..=32000.0).speed(10.0)).changed();
             ui.end_row();
             let g = self.game();
             if g.yaw.is_some() {
-                ui.label(RichText::new(format!("In-game {}", g.sens_label)).color(DIM));
+                ui.label(RichText::new(format!("In-game {}", g.sens_label)).color(DIM()));
                 changed |= ui.add(egui::DragValue::new(&mut self.settings.game_sens).range(0.001..=100.0).speed(0.005).max_decimals(4)).changed();
             } else {
-                ui.label(RichText::new("cm per 360° turn").color(DIM));
+                ui.label(RichText::new("cm per 360° turn").color(DIM()));
                 changed |= ui.add(egui::DragValue::new(&mut self.settings.cm360).range(5.0..=200.0).speed(0.1).max_decimals(2)).changed();
             }
             ui.end_row();
-            ui.label(RichText::new("Horizontal FOV").color(DIM));
+            ui.label(RichText::new("Horizontal FOV").color(DIM()));
             changed |= ui.add(egui::Slider::new(&mut self.settings.fov_h, 60.0..=130.0).step_by(1.0).suffix("°")).changed();
             ui.end_row();
-            ui.label(RichText::new("Result").color(DIM));
+            ui.label(RichText::new("Result").color(DIM()));
             ui.label(RichText::new(format!("{:.1} cm/360°  ·  {:.4}° per count", self.cm360(), self.deg_per_count())).color(self.acc()));
             ui.end_row();
         });
-        ui.label(RichText::new(self.game().note).size(12.0).color(FAINT));
+        ui.label(RichText::new(self.game().note).size(12.0).color(FAINT()));
         if changed {
             self.save_settings();
         }
@@ -295,10 +295,10 @@ impl App {
                         self.save_settings();
                     }
                 }
-                ui.label(RichText::new("Standard is the sweet spot. Precision narrows the intervals for players with very steady aim.").size(12.0).color(FAINT));
+                ui.label(RichText::new("Standard is the sweet spot. Precision narrows the intervals for players with very steady aim.").size(12.0).color(FAINT()));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Target size").color(DIM));
+                    ui.label(RichText::new("Target size").color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.target_size, 0.6..=1.8).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
@@ -312,15 +312,15 @@ impl App {
                     "Don't slow down to be perfect — your natural first flick is what gets measured.",
                     "Esc pauses. Switching windows pauses too.",
                 ] {
-                    ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                    ui.label(RichText::new(format!("•  {t}")).color(DIM()));
                 }
                 if !cfg!(windows) {
                     let note = super::rawinput::input_note();
                     ui.add_space(4.0);
                     if note.is_empty() {
-                        ui.label(RichText::new(if cfg!(target_os = "macos") { "macOS asks once to allow Input Monitoring so AimJuster can read exact mouse counts." } else { "AimJuster reads exact mouse counts from /dev/input (needs the input group) or falls back to the window's movement." }).size(12.0).color(FAINT));
+                        ui.label(RichText::new(if cfg!(target_os = "macos") { "macOS asks once to allow Input Monitoring so AimJuster can read exact mouse counts." } else { "AimJuster reads exact mouse counts from /dev/input (needs the input group) or falls back to the window's movement." }).size(12.0).color(FAINT()));
                     } else {
-                        ui.label(RichText::new(format!("Mouse reading: {note}")).size(12.0).color(if note.starts_with("Window") { WARN } else { FAINT }));
+                        ui.label(RichText::new(format!("Mouse reading: {note}")).size(12.0).color(if note.starts_with("Window") { WARN } else { FAINT() }));
                     }
                 }
             });
@@ -335,7 +335,7 @@ impl App {
                 self.start_trainer(Kind::Practice, Profile::IDENTITY);
             }
             if !self.session_trials.is_empty() {
-                ui.label(RichText::new(format!("This session has {} flicks.", self.session_trials.len())).color(DIM));
+                ui.label(RichText::new(format!("This session has {} flicks.", self.session_trials.len())).color(DIM()));
                 if ui.link("Start a fresh session").clicked() {
                     self.new_session();
                 }
@@ -359,7 +359,7 @@ impl App {
         }
         let Some(r) = self.result.clone() else {
             card(ui, "No calibration yet", |ui| {
-                ui.label(RichText::new("Run a calibration to see where your flicks land.").color(DIM));
+                ui.label(RichText::new("Run a calibration to see where your flicks land.").color(DIM()));
                 if primary(ui, "Go to Calibrate", acc).clicked() {
                     self.page = Page::Calibrate;
                 }
@@ -389,16 +389,16 @@ impl App {
         });
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
-            stat(ui, "Clean flicks", &format!("{} / {}", r.n_valid, r.n_trials), "misfires are ignored", TEXT);
-            stat(ui, "Flick spread", &format!("{:.1}%", r.sigma_along * 100.0), "lower = steadier aim", TEXT);
-            stat(ui, "Corrections", &format!("{:.2}", r.mean_corrections), "extra movements per flick", TEXT);
-            stat(ui, "Hit rate", &format!("{:.0}%", r.hit_rate * 100.0), "clicks on target", TEXT);
-            stat(ui, "Reaction", &format!("{:.0} ms", r.mean_reaction * 1000.0), "target to first move", TEXT);
+            stat(ui, "Clean flicks", &format!("{} / {}", r.n_valid, r.n_trials), "misfires are ignored", TEXT());
+            stat(ui, "Flick spread", &format!("{:.1}%", r.sigma_along * 100.0), "lower = steadier aim", TEXT());
+            stat(ui, "Corrections", &format!("{:.2}", r.mean_corrections), "extra movements per flick", TEXT());
+            stat(ui, "Hit rate", &format!("{:.0}%", r.hit_rate * 100.0), "clicks on target", TEXT());
+            stat(ui, "Reaction", &format!("{:.0} ms", r.mean_reaction * 1000.0), "target to first move", TEXT());
         });
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Where your first flick lands", |ui| {
-                ui.label(RichText::new("Outside the white ring = overshoot in that direction, inside = undershoot. Bars show your middle 50%.").size(12.0).color(DIM));
+                ui.label(RichText::new("Outside the white ring = overshoot in that direction, inside = undershoot. Bars show your middle 50%.").size(12.0).color(DIM()));
                 let model = r.driver.profile;
                 let fit_line = |a: f64| {
                     let u = V2::from_angle_deg(a);
@@ -407,14 +407,14 @@ impl App {
                 charts::polar(ui, 380.0, &[Layer { label: "Fitted", color: VIOLET, dashed: false, f: &fit_line }], Some(&r.bins), acc);
             });
             card(&mut cols[1], "Your profile", |ui| {
-                ui.label(RichText::new("How much each direction gets scaled once applied.").size(12.0).color(DIM));
+                ui.label(RichText::new("How much each direction gets scaled once applied.").size(12.0).color(DIM()));
                 profile_chart(ui, 380.0, &rec, "Recommended", acc);
             });
         });
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Expected effect", |ui| {
-                ui.label(RichText::new("Measured on flicks the fit never saw (cross-validation), at full strength.").size(12.0).color(DIM));
+                ui.label(RichText::new("Measured on flicks the fit never saw (cross-validation), at full strength.").size(12.0).color(DIM()));
                 ui.add_space(4.0);
                 charts::before_after(ui, "Distance from target after the first flick (median)", r.driver.cv_error_before, r.driver.cv_error_after, acc);
                 ui.add_space(6.0);
@@ -428,7 +428,7 @@ impl App {
                 let fitted = r.driver.profile;
                 egui::Grid::new("params").num_columns(4).spacing([18.0, 6.0]).striped(false).show(ui, |ui| {
                     for h in ["", "Recommended", "90% range", ""] {
-                        ui.label(RichText::new(h).size(12.0).color(FAINT));
+                        ui.label(RichText::new(h).size(12.0).color(FAINT()));
                     }
                     ui.end_row();
                     let rows: [(&str, f64, f64, f64, bool, bool); 5] = [
@@ -442,24 +442,24 @@ impl App {
                     // is only the factor that keeps the direction balance neutral on average.
                     let overall_balanced = !self.settings.include_overall || self.recommended_curve().is_some();
                     for (name, v, lo, hi, kept, deg) in rows {
-                        ui.label(RichText::new(name).color(DIM));
+                        ui.label(RichText::new(name).color(DIM()));
                         if name == "Overall" && overall_balanced {
-                            ui.label(RichText::new(pct(v)).font(strong_font(14.5)).color(FAINT));
-                            ui.label(RichText::new(format!("fitted {} … {}", pct(lo), pct(hi))).size(12.5).color(FAINT));
-                            ui.label(RichText::new(if self.recommended_curve().is_some() { "set by the curve" } else { "balance only" }).size(12.0).color(FAINT));
+                            ui.label(RichText::new(pct(v)).font(strong_font(14.5)).color(FAINT()));
+                            ui.label(RichText::new(format!("fitted {} … {}", pct(lo), pct(hi))).size(12.5).color(FAINT()));
+                            ui.label(RichText::new(if self.recommended_curve().is_some() { "set by the curve" } else { "balance only" }).size(12.0).color(FAINT()));
                             ui.end_row();
                             continue;
                         }
-                        ui.label(RichText::new(if deg { format!("{v:+.1}°") } else { pct(v) }).font(strong_font(14.5)).color(if kept { TEXT } else { FAINT }));
-                        ui.label(RichText::new(if !kept { "—".into() } else if deg { format!("{lo:+.1}° … {hi:+.1}°") } else { format!("{} … {}", pct(lo), pct(hi)) }).size(12.5).color(DIM));
-                        ui.label(RichText::new(if kept { "kept" } else { "not supported" }).size(12.0).color(if kept { GOOD } else { FAINT }));
+                        ui.label(RichText::new(if deg { format!("{v:+.1}°") } else { pct(v) }).font(strong_font(14.5)).color(if kept { TEXT() } else { FAINT() }));
+                        ui.label(RichText::new(if !kept { "—".into() } else if deg { format!("{lo:+.1}° … {hi:+.1}°") } else { format!("{} … {}", pct(lo), pct(hi)) }).size(12.5).color(DIM()));
+                        ui.label(RichText::new(if kept { "kept" } else { "not supported" }).size(12.0).color(if kept { GOOD } else { FAINT() }));
                         ui.end_row();
                     }
                 });
                 let _ = fitted;
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Strength").color(DIM));
+                    ui.label(RichText::new("Strength").color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.strength, 0.0..=1.0).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
@@ -468,27 +468,27 @@ impl App {
                     self.save_settings();
                 }
                 if self.settings.include_overall {
-                    ui.label(RichText::new(format!("Your flicks overshoot by {:.1}% overall; this would correct it.", (1.0 / r.driver.profile.sens - 1.0) * 100.0)).size(12.0).color(FAINT));
+                    ui.label(RichText::new(format!("Your flicks overshoot by {:.1}% overall; this would correct it.", (1.0 / r.driver.profile.sens - 1.0) * 100.0)).size(12.0).color(FAINT()));
                 }
             });
         });
         if let Some(cf) = r.curve.clone() {
             ui.add_space(12.0);
             card(ui, "Automatic distance correction", |ui| {
-                ui.label(RichText::new("Corrects flicks that go too far or fall short depending on their size, by giving fast (long) flicks a little more gain and slow (short) ones a little less. It works on the mouse signal only, like any acceleration curve, in every game.").size(12.5).color(DIM));
+                ui.label(RichText::new("Corrects flicks that go too far or fall short depending on their size, by giving fast (long) flicks a little more gain and slow (short) ones a little less. It works on the mouse signal only, like any acceleration curve, in every game.").size(12.5).color(DIM()));
                 ui.add_space(4.0);
                 match cf.curve {
                     Some(c) => {
                         ui.label(format!("Your flicks: {} per doubling of distance. Curve exponent {:.3} (floor {:.2}x, cap {:.2}x).", if cf.distance_slope < 0.0 { format!("{:+.1}% shorter", ((2f64).powf(cf.distance_slope) - 1.0) * 100.0) } else { format!("{:+.1}% longer", ((2f64).powf(cf.distance_slope) - 1.0) * 100.0) }, c.exponent, c.floor, c.cap));
                         charts::before_after(ui, "Distance error of the first flick on unseen flicks (median)", cf.cv_before, cf.cv_after, acc);
                         if cf.cv_constant > 0.0 {
-                            ui.label(RichText::new(format!("A plain sensitivity change instead: {:.1}%. The curve is only used when it beats both.", cf.cv_constant * 100.0)).size(12.0).color(DIM));
+                            ui.label(RichText::new(format!("A plain sensitivity change instead: {:.1}%. The curve is only used when it beats both.", cf.cv_constant * 100.0)).size(12.0).color(DIM()));
                         }
                         if cf.helps {
                             pill(ui, "Helps on flicks it never saw", GOOD);
                         } else if cf.cv_after < cf.cv_before * aimjuster::core::methods::HELP_MARGIN {
                             pill(ui, "A plain sensitivity change does as well: curve not used", WARN);
-                            ui.label(RichText::new("Your flicks are mostly too fast or too slow overall, not different by distance. Turn on \"Also change overall sensitivity\" above to correct that.").size(12.0).color(DIM));
+                            ui.label(RichText::new("Your flicks are mostly too fast or too slow overall, not different by distance. Turn on \"Also change overall sensitivity\" above to correct that.").size(12.0).color(DIM()));
                         } else {
                             pill(ui, "Wouldn't help on unseen flicks: not used", WARN);
                         }
@@ -505,13 +505,13 @@ impl App {
         if !r.methods.is_empty() {
             ui.add_space(12.0);
             card(ui, "Calculation method", |ui| {
-                ui.label(RichText::new("Same flicks, different maths. Each method is scored on flicks it never saw (lower is better).").size(12.5).color(DIM));
+                ui.label(RichText::new("Same flicks, different maths. Each method is scored on flicks it never saw (lower is better).").size(12.5).color(DIM()));
                 ui.add_space(4.0);
                 let auto = aimjuster::core::methods::auto_pick(&r.methods).map(|m| m.method);
                 let best = r.methods.iter().min_by(|a, b| a.cv_error.partial_cmp(&b.cv_error).unwrap_or(std::cmp::Ordering::Equal)).map(|m| m.method);
                 egui::Grid::new("methods").num_columns(8).spacing([16.0, 6.0]).show(ui, |ui| {
                     for h in ["", "Method", "Overall", "Vertical", "Left", "Up", "Rotation", "Unseen-flick error"] {
-                        ui.label(RichText::new(h).size(12.0).color(FAINT));
+                        ui.label(RichText::new(h).size(12.0).color(FAINT()));
                     }
                     ui.end_row();
                     for m in aimjuster::core::methods::Method::ALL {
@@ -523,12 +523,12 @@ impl App {
                             self.save_settings();
                         }
                         let name = if m == aimjuster::core::methods::Method::Auto { format!("Auto → {}", row.method.short()) } else { m.label().to_string() };
-                        ui.label(RichText::new(name).color(if sel { acc } else { TEXT })).on_hover_text(m.description());
+                        ui.label(RichText::new(name).color(if sel { acc } else { TEXT() })).on_hover_text(m.description());
                         let p = row.profile;
                         for v in [p.sens, p.yx, p.left, p.up] {
-                            ui.label(RichText::new(pct(v)).size(13.0).color(DIM));
+                            ui.label(RichText::new(pct(v)).size(13.0).color(DIM()));
                         }
-                        ui.label(RichText::new(format!("{:+.1}°", if p.rotation.abs() < 0.05 { 0.0 } else { p.rotation })).size(13.0).color(DIM));
+                        ui.label(RichText::new(format!("{:+.1}°", if p.rotation.abs() < 0.05 { 0.0 } else { p.rotation })).size(13.0).color(DIM()));
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(format!("{:.2}%", row.cv_error * 100.0)).font(strong_font(13.5)));
                             if !row.helps {
@@ -542,8 +542,8 @@ impl App {
                 });
                 let _ = auto;
                 ui.add_space(4.0);
-                ui.label(RichText::new(self.settings.method.description()).size(12.0).color(FAINT));
-                ui.label(RichText::new("In held-out testing on simulated players with known biases, Robust had the lowest error on mixed players and by far the fewest false corrections, so it is the default.").size(12.0).color(FAINT));
+                ui.label(RichText::new(self.settings.method.description()).size(12.0).color(FAINT()));
+                ui.label(RichText::new("In held-out testing on simulated players with known biases, Robust had the lowest error on mixed players and by far the fewest false corrections, so it is the default.").size(12.0).color(FAINT()));
             });
         }
         ui.add_space(12.0);
@@ -577,7 +577,7 @@ impl App {
                     ui.label(RichText::new(format!("•  {w}")).color(WARN));
                 }
                 if r.distance_slope.abs() > 0.03 {
-                    ui.label(RichText::new(format!("•  Distance effect: {:+.1}% overshoot change per doubling of distance.", ((2f64).powf(r.distance_slope) - 1.0) * 100.0)).color(DIM));
+                    ui.label(RichText::new(format!("•  Distance effect: {:+.1}% overshoot change per doubling of distance.", ((2f64).powf(r.distance_slope) - 1.0) * 100.0)).color(DIM()));
                 }
                 self.rejects_list(ui, &r);
             });
@@ -588,7 +588,7 @@ impl App {
 
     fn rejects_list(&self, ui: &mut egui::Ui, r: &aimjuster::core::calibrate::CalibrationResult) {
         for (why, n) in &r.rejects {
-            ui.label(RichText::new(format!("•  {n} flick(s) skipped: {why}")).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("•  {n} flick(s) skipped: {why}")).size(12.5).color(DIM()));
         }
     }
 
@@ -597,7 +597,7 @@ impl App {
             return;
         }
         card(ui, "Calibration history", |ui| {
-            ui.label(RichText::new("Every calibration is saved on this PC with all raw flicks, so it can be re-analysed later.").size(12.5).color(DIM));
+            ui.label(RichText::new("Every calibration is saved on this PC with all raw flicks, so it can be re-analysed later.").size(12.5).color(DIM()));
             let mut load: Option<PathBuf> = None;
             let mut delete: Option<PathBuf> = None;
             for (path, line) in self.session_summaries.iter().take(12) {
@@ -608,7 +608,7 @@ impl App {
                     if ui.small_button(RichText::new("Delete").color(BAD)).clicked() {
                         delete = Some(path.clone());
                     }
-                    ui.label(RichText::new(line).size(12.5).color(DIM));
+                    ui.label(RichText::new(line).size(12.5).color(DIM()));
                 });
             }
             if let Some(p) = load {
@@ -627,7 +627,7 @@ impl App {
                 match store::delete_session(&p) {
                     Ok(()) => {
                         self.refresh_sessions();
-                        self.toast("Session deleted.", DIM);
+                        self.toast("Session deleted.", DIM());
                     }
                     Err(e) => self.toast(e, BAD),
                 }
@@ -647,14 +647,14 @@ impl App {
         let p = self.active.profile;
         card(ui, "Profile under test", |ui| {
             ui.label(RichText::new(&self.active.name).font(strong_font(16.0)).color(acc));
-            ui.label(RichText::new(p.summary()).size(12.5).color(DIM));
+            ui.label(RichText::new(p.summary()).size(12.5).color(DIM()));
             ui.add_space(6.0);
             if p == Profile::IDENTITY && self.active.curve.is_none() {
                 ui.label(RichText::new("The active profile is Neutral — pick or create one first (Results or Presets).").color(WARN));
             } else if primary(ui, "Start blind check", acc).clicked() {
                 self.start_trainer(Kind::Verify, p);
             }
-            ui.label(RichText::new("The first flicks with a new profile feel different; the check measures that first-day effect honestly.").size(12.0).color(FAINT));
+            ui.label(RichText::new("The first flicks with a new profile feel different; the check measures that first-day effect honestly.").size(12.0).color(FAINT()));
         });
         if let Some(rep) = self.verify.clone() {
             ui.add_space(12.0);
@@ -678,7 +678,7 @@ impl App {
                     show(&mut c[1], "With profile", &rep.profile);
                 });
                 ui.add_space(6.0);
-                ui.label(RichText::new(format!("Difference {:+.1} points (90% range {:+.1} … {:+.1}).", rep.diff * 100.0, rep.diff_lo * 100.0, rep.diff_hi * 100.0)).size(12.5).color(DIM));
+                ui.label(RichText::new(format!("Difference {:+.1} points (90% range {:+.1} … {:+.1}).", rep.diff * 100.0, rep.diff_lo * 100.0, rep.diff_hi * 100.0)).size(12.5).color(DIM()));
             });
         }
     }
@@ -691,15 +691,15 @@ impl App {
         let prof = self.active.profile;
         let axes = self.active_axes();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Applying").color(DIM));
+            ui.label(RichText::new("Applying").color(DIM()));
             ui.label(RichText::new(&self.active.name).font(strong_font(15.0)).color(acc));
-            ui.label(RichText::new(prof.summary()).size(12.5).color(FAINT));
+            ui.label(RichText::new(prof.summary()).size(12.5).color(FAINT()));
             if self.active.curve.is_some() {
                 ui.label(RichText::new("+ automatic distance correction").size(12.5).color(acc));
             }
         });
         if self.active.curve.is_some() {
-            ui.label(RichText::new("The distance correction goes in with the profile through AimJuster Driver or Raw Accel. Mouse onboard memory and in-game settings can't carry it.").size(12.0).color(DIM));
+            ui.label(RichText::new("The distance correction goes in with the profile through AimJuster Driver or Raw Accel. Mouse onboard memory and in-game settings can't carry it.").size(12.0).color(DIM()));
         }
         ui.add_space(8.0);
         if cfg!(windows) {
@@ -708,15 +708,15 @@ impl App {
             self.rawaccel_card(ui, prof);
         } else {
             card(ui, "On this system", |ui| {
-                ui.label(RichText::new("The mouse drivers AimJuster writes to (Raw Accel and AimJuster Driver) are Windows-only, and Linux and macOS have no driver that corrects each direction separately. Use your mouse's X/Y DPI (works in every game, on every PC) or your game's vertical setting below: together they cover overall speed and the vertical difference.").size(12.5).color(DIM));
+                ui.label(RichText::new("The mouse drivers AimJuster writes to (Raw Accel and AimJuster Driver) are Windows-only, and Linux and macOS have no driver that corrects each direction separately. Use your mouse's X/Y DPI (works in every game, on every PC) or your game's vertical setting below: together they cover overall speed and the vertical difference.").size(12.5).color(DIM()));
             });
         }
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Mouse software (onboard memory)", |ui| {
-                ui.label(RichText::new("Most gaming mice can store separate X and Y DPI. Set these in your mouse's software and save to the mouse.").size(12.5).color(DIM));
+                ui.label(RichText::new("Most gaming mice can store separate X and Y DPI. Set these in your mouse's software and save to the mouse.").size(12.5).color(DIM()));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("DPI step").color(DIM));
+                    ui.label(RichText::new("DPI step").color(DIM()));
                     for s in [1.0, 10.0, 50.0, 100.0] {
                         if ui.selectable_label(self.settings.dpi_step == s, format!("{s:.0}")).clicked() {
                             self.settings.dpi_step = s;
@@ -728,7 +728,7 @@ impl App {
                 copy_row(ui, "X DPI", &format!("{x:.0}"));
                 copy_row(ui, "Y DPI", &format!("{y:.0}"));
                 let err = (ratio / axes.yx - 1.0) * 100.0;
-                ui.label(RichText::new(format!("Vertical {} (target {}), rounding error {:+.2}%.", pct(ratio), pct(axes.yx), err)).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("Vertical {} (target {}), rounding error {:+.2}%.", pct(ratio), pct(axes.yx), err)).size(12.0).color(FAINT()));
                 if err.abs() > 1.0 {
                     ui.label(RichText::new("This DPI step is too coarse for your ratio. Pick a smaller step if your mouse software allows it, or use Raw Accel.").size(12.0).color(WARN));
                 }
@@ -740,7 +740,7 @@ impl App {
                 let g = self.game();
                 ui.label(RichText::new(&g.name).font(strong_font(15.0)));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("Current {}", g.sens_label)).color(DIM));
+                    ui.label(RichText::new(format!("Current {}", g.sens_label)).color(DIM()));
                     if ui.add(egui::DragValue::new(&mut self.settings.game_sens).range(0.001..=1000.0).speed(0.005).max_decimals(4)).changed() {
                         self.save_settings();
                     }
@@ -753,7 +753,7 @@ impl App {
                             Vertical::PitchYaw { .. } => "Current pitch",
                             Vertical::None => "",
                         };
-                        ui.label(RichText::new(label).color(DIM));
+                        ui.label(RichText::new(label).color(DIM()));
                         if ui.add(egui::DragValue::new(&mut self.settings.vertical_now).range(0.0..=1000.0).speed(0.005).max_decimals(4)).changed() {
                             self.save_settings();
                         }
@@ -767,7 +767,7 @@ impl App {
                         copy_row(ui, &k, &v);
                     }
                 }
-                ui.label(RichText::new(&g.note).size(12.0).color(FAINT));
+                ui.label(RichText::new(&g.note).size(12.0).color(FAINT()));
                 if ui.link("Pick a different game").clicked() {
                     self.page = Page::Settings;
                 }
@@ -777,7 +777,7 @@ impl App {
         card(ui, "Where each option works", |ui| {
             egui::Grid::new("coverage").num_columns(3).spacing([20.0, 6.0]).show(ui, |ui| {
                 for h in ["Option", "Covers", "Works in"] {
-                    ui.label(RichText::new(h).size(12.0).color(FAINT));
+                    ui.label(RichText::new(h).size(12.0).color(FAINT()));
                 }
                 ui.end_row();
                 let rows = [
@@ -788,8 +788,8 @@ impl App {
                 ];
                 for (a, b, c) in rows.into_iter().skip(if cfg!(windows) { 0 } else { 2 }) {
                     ui.label(RichText::new(a).font(strong_font(14.0)));
-                    ui.label(RichText::new(b).color(DIM));
-                    ui.label(RichText::new(c).color(DIM));
+                    ui.label(RichText::new(b).color(DIM()));
+                    ui.label(RichText::new(c).color(DIM()));
                     ui.end_row();
                 }
             });
@@ -801,7 +801,7 @@ impl App {
         ui.add_space(12.0);
         card(ui, "Share", |ui| {
             let code = store::share_code(&self.active);
-            ui.label(RichText::new("Send this code to a friend or keep it as a backup. Import it on the Presets page.").size(12.5).color(DIM));
+            ui.label(RichText::new("Send this code to a friend or keep it as a backup. Import it on the Presets page.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut code.clone()).desired_width(640.0).font(egui::TextStyle::Monospace));
                 if ui.button("Copy").clicked() {
@@ -816,13 +816,13 @@ impl App {
         use aimjuster::core::ajdriver::{self, Status};
         let acc = self.acc();
         card(ui, "AimJuster Driver (our own driver, beta)", |ui| {
-            ui.label(RichText::new("AimJuster's own mouse filter driver (ajdrv.sys). It applies your full profile — overall, vertical, left, up, rotation and the distance correction — below Windows Raw Input, so the desktop cursor and every game get it with nothing running.").size(12.5).color(DIM));
+            ui.label(RichText::new("AimJuster's own mouse filter driver (ajdrv.sys). It applies your full profile — overall, vertical, left, up, rotation and the distance correction — below Windows Raw Input, so the desktop cursor and every game get it with nothing running.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let (t, c) = match self.aj_status {
                     Status::Running => ("Driver loaded", GOOD),
                     Status::Installed => ("Installed, loads after a restart", WARN),
-                    Status::Missing => ("Not installed", DIM),
-                    Status::Unknown => ("Status unknown", DIM),
+                    Status::Missing => ("Not installed", DIM()),
+                    Status::Unknown => ("Status unknown", DIM()),
                 };
                 pill(ui, t, c);
                 if ui.small_button("Refresh").clicked() {
@@ -865,13 +865,13 @@ impl App {
                             });
                         }
                     });
-                    ui.label(RichText::new("Windows asks for administrator permission once per change. Don't stack it with Raw Accel: use one driver.").size(12.0).color(FAINT));
+                    ui.label(RichText::new("Windows asks for administrator permission once per change. Don't stack it with Raw Accel: use one driver.").size(12.0).color(FAINT()));
                     if self.active.curve.is_some() {
                         ui.label(RichText::new("Includes your automatic distance correction (speed curve), applied per mouse report like Raw Accel.").size(12.0).color(acc));
                     }
                 }
                 _ => {
-                    ui.label(RichText::new("Included in the Windows download (the driver folder, with install and uninstall scripts). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM));
+                    ui.label(RichText::new("Included in the Windows download (the driver folder, with install and uninstall scripts). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM()));
                 }
             }
             if let Some((m, c)) = &self.aj_msg {
@@ -883,7 +883,7 @@ impl App {
     fn rawaccel_card(&mut self, ui: &mut egui::Ui, prof: Profile) {
         let acc = self.acc();
         card(ui, "Raw Accel driver (recommended: covers every direction)", |ui| {
-            ui.label(RichText::new("Raw Accel is a free, Microsoft-signed mouse driver used by many players. Once AimJuster writes your profile and the driver loads it, it works in every game. Install it and test that it really changes your mouse on the Extra tools page.").size(12.5).color(DIM));
+            ui.label(RichText::new("Raw Accel is a free, Microsoft-signed mouse driver used by many players. Once AimJuster writes your profile and the driver loads it, it works in every game. Install it and test that it really changes your mouse on the Extra tools page.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let (t, c) = status_text(self.ra.status);
                 pill(ui, t, c);
@@ -897,7 +897,7 @@ impl App {
             });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Raw Accel folder").color(DIM));
+                ui.label(RichText::new("Raw Accel folder").color(DIM()));
                 // The screenshot tour shows the folder without the account name.
                 let mut shown = show_path(std::path::Path::new(&self.ra.dir));
                 let field = if self.tour.is_some() { &mut shown } else { &mut self.ra.dir };
@@ -935,7 +935,7 @@ impl App {
                 ui.label(RichText::new("That folder has no writer.exe. Pick the folder you unzipped Raw Accel into.").size(12.0).color(WARN));
             }
             if has_writer && self.ra.file.is_none() {
-                ui.label(RichText::new("No settings.json yet. Open Raw Accel once (rawaccel.exe) so it creates one, or let AimJuster create a neutral file.").size(12.5).color(DIM));
+                ui.label(RichText::new("No settings.json yet. Open Raw Accel once (rawaccel.exe) so it creates one, or let AimJuster create a neutral file.").size(12.5).color(DIM()));
                 if secondary(ui, "Create settings.json").clicked() {
                     let f = rawaccel::RaFile { path: dir.join("settings.json"), json: rawaccel::default_settings("1.7.1") };
                     match rawaccel::save_with_backup(&f, &store::now_stamp().replace([':', ' '], "-")) {
@@ -951,7 +951,7 @@ impl App {
                 let idx = self.settings.rawaccel_profile.min(self.ra.profiles.len() - 1);
                 let current = self.ra.profiles[idx].current;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Raw Accel profile").color(DIM));
+                    ui.label(RichText::new("Raw Accel profile").color(DIM()));
                     egui::ComboBox::from_id_salt("ra-prof").selected_text(&self.ra.profiles[idx].name).show_ui(ui, |ui| {
                         for p in &self.ra.profiles {
                             if ui.selectable_label(p.index == idx, &p.name).clicked() {
@@ -959,18 +959,18 @@ impl App {
                             }
                         }
                     });
-                    ui.label(RichText::new(format!("Raw Accel {}", rawaccel::version(self.ra.file.as_ref().unwrap()))).size(12.0).color(FAINT));
+                    ui.label(RichText::new(format!("Raw Accel {}", rawaccel::version(self.ra.file.as_ref().unwrap()))).size(12.0).color(FAINT()));
                 });
                 // Combine with what was active while the flicks were recorded (not with what the
                 // file holds now), so writing twice gives the same values as writing once.
                 let base = self.active.measured_on;
                 match base {
                     Some(b) => {
-                        ui.label(RichText::new(format!("This calibration was recorded with a driver profile active ({}). AimJuster writes your correction combined with it.", b.summary())).size(12.0).color(FAINT));
+                        ui.label(RichText::new(format!("This calibration was recorded with a driver profile active ({}). AimJuster writes your correction combined with it.", b.summary())).size(12.0).color(FAINT()));
                         ui.checkbox(&mut self.ra.ignore_base, "Ignore that and write the correction on its own");
                     }
                     None => {
-                        ui.label(RichText::new("No driver profile was active when this was measured, so AimJuster writes it as is. Writing again gives the same values.").size(12.0).color(FAINT));
+                        ui.label(RichText::new("No driver profile was active when this was measured, so AimJuster writes it as is. Writing again gives the same values.").size(12.0).color(FAINT()));
                     }
                 }
                 let merge = if base.is_some() && !self.ra.ignore_base { Merge::Combine } else { Merge::Replace };
@@ -978,7 +978,7 @@ impl App {
                 let planned = planned.clamped(&Limits::default());
                 egui::Grid::new("ra-diff").num_columns(3).spacing([24.0, 4.0]).show(ui, |ui| {
                     for h in ["", "Now", "After"] {
-                        ui.label(RichText::new(h).size(12.0).color(FAINT));
+                        ui.label(RichText::new(h).size(12.0).color(FAINT()));
                     }
                     ui.end_row();
                     let rows = [
@@ -989,10 +989,10 @@ impl App {
                         ("Rotation", format!("{:+.2}°", current.rotation), format!("{:+.2}°", planned.rotation)),
                     ];
                     for (k, a, b) in rows {
-                        ui.label(RichText::new(k).color(DIM));
+                        ui.label(RichText::new(k).color(DIM()));
                         let same = a == b;
                         ui.label(a);
-                        ui.label(RichText::new(b).color(if same { TEXT } else { acc }));
+                        ui.label(RichText::new(b).color(if same { TEXT() } else { acc }));
                         ui.end_row();
                     }
                 });
@@ -1003,12 +1003,12 @@ impl App {
                     None => {
                         let mode = rawaccel::accel_mode(self.ra.file.as_ref().unwrap(), idx);
                         if mode != "noaccel" {
-                            ui.label(RichText::new(format!("Raw Accel's acceleration now: {mode}. This preset has no speed curve, so writing puts back the acceleration you had before AimJuster's first write.")).size(12.0).color(FAINT));
+                            ui.label(RichText::new(format!("Raw Accel's acceleration now: {mode}. This preset has no speed curve, so writing puts back the acceleration you had before AimJuster's first write.")).size(12.0).color(FAINT()));
                         }
                     }
                 }
                 if worst > 0.002 {
-                    ui.label(RichText::new(format!("Stacking with rotation isn't exactly representable; closest fit is within {:.2}%.", worst * 100.0)).size(12.0).color(FAINT));
+                    ui.label(RichText::new(format!("Stacking with rotation isn't exactly representable; closest fit is within {:.2}%.", worst * 100.0)).size(12.0).color(FAINT()));
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
@@ -1055,7 +1055,7 @@ impl App {
                     ui.collapsing(format!("Backups ({})", backups.len()), |ui| {
                         for b in backups.iter().take(10) {
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(b.file_name().and_then(|n| n.to_str()).unwrap_or("?")).size(12.5).color(DIM));
+                                ui.label(RichText::new(b.file_name().and_then(|n| n.to_str()).unwrap_or("?")).size(12.5).color(DIM()));
                                 if ui.small_button("Restore").clicked() {
                                     let target = dir.join("settings.json");
                                     match std::fs::copy(b, &target) {
@@ -1090,7 +1090,7 @@ impl App {
                     let sel = self.selected_preset.as_deref() == Some(p.name.as_str());
                     let active = self.active.name == p.name;
                     ui.horizontal(|ui| {
-                        let text = RichText::new(&p.name).size(14.5).color(if sel { acc } else { TEXT });
+                        let text = RichText::new(&p.name).size(14.5).color(if sel { acc } else { TEXT() });
                         if ui.selectable_label(sel, text).clicked() {
                             self.selected_preset = Some(p.name.clone());
                             self.edit = p.profile;
@@ -1101,7 +1101,7 @@ impl App {
                             pill(ui, "active", GOOD);
                         }
                         if p.source == "built-in" {
-                            pill(ui, "built-in", FAINT);
+                            pill(ui, "built-in", FAINT());
                         }
                     });
                 }
@@ -1151,11 +1151,11 @@ impl App {
                 let selected = all.iter().find(|p| Some(p.name.as_str()) == self.selected_preset.as_deref()).cloned();
                 let builtin = selected.as_ref().map(|p| p.source == "built-in").unwrap_or(false);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Name").color(DIM));
+                    ui.label(RichText::new("Name").color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.edit_name).desired_width(280.0));
                 });
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Notes").color(DIM));
+                    ui.label(RichText::new("Notes").color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.edit_notes).desired_width(280.0));
                 });
                 ui.add_space(4.0);
@@ -1165,7 +1165,7 @@ impl App {
                 pct_slider(ui, "Left", &mut self.edit.left, lim.ratio_max - 1.0);
                 pct_slider(ui, "Up", &mut self.edit.up, lim.ratio_max - 1.0);
                 ui.horizontal(|ui| {
-                    ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new("Rotation").color(DIM)));
+                    ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new("Rotation").color(DIM())));
                     ui.add(egui::Slider::new(&mut self.edit.rotation, -lim.rotation_max..=lim.rotation_max).step_by(0.1).suffix("°"));
                 });
                 self.edit = self.edit.clamped(&lim);
@@ -1219,7 +1219,7 @@ impl App {
                             let _ = store::delete_preset(&self.dir, &s.name);
                             self.reload_presets();
                             self.selected_preset = None;
-                            self.toast("Deleted.", DIM);
+                            self.toast("Deleted.", DIM());
                         }
                     }
                 });
@@ -1235,7 +1235,7 @@ impl App {
         heading(ui, "Coach", "Finds the patterns behind your misses and turns each one into a fix: your profile, a personal drill, or a habit. It learns only from flicks in AimJuster's trainer and never touches a game.");
         let Some(report) = self.coach.clone() else {
             card(ui, "No calibration to coach yet", |ui| {
-                ui.label(RichText::new("Run a calibration first. The Coach studies every flick of it.").color(DIM));
+                ui.label(RichText::new("Run a calibration first. The Coach studies every flick of it.").color(DIM()));
                 if primary(ui, "Go to Calibrate", acc).clicked() {
                     self.page = Page::Calibrate;
                 }
@@ -1244,11 +1244,11 @@ impl App {
         };
         let v = report.vitals;
         ui.horizontal_wrapped(|ui| {
-            stat(ui, "First-flick error", &format!("{:.1}%", v.first_flick_error * 100.0), "distance from target after flick 1", TEXT);
-            stat(ui, "Consistency", &format!("{:.1}%", v.consistency * 100.0), "spread, under 9% is steady", TEXT);
-            stat(ui, "Corrections", &format!("{:.2}", v.corrections), "extra movements per flick", TEXT);
-            stat(ui, "Hit rate", &format!("{:.0}%", v.hit_rate * 100.0), "clicks on target", TEXT);
-            stat(ui, "Reaction", &format!("{:.0} ms", v.reaction_ms), "target to first move", TEXT);
+            stat(ui, "First-flick error", &format!("{:.1}%", v.first_flick_error * 100.0), "distance from target after flick 1", TEXT());
+            stat(ui, "Consistency", &format!("{:.1}%", v.consistency * 100.0), "spread, under 9% is steady", TEXT());
+            stat(ui, "Corrections", &format!("{:.2}", v.corrections), "extra movements per flick", TEXT());
+            stat(ui, "Hit rate", &format!("{:.0}%", v.hit_rate * 100.0), "clicks on target", TEXT());
+            stat(ui, "Reaction", &format!("{:.0} ms", v.reaction_ms), "target to first move", TEXT());
         });
         ui.add_space(12.0);
         ui.columns(2, |cols| {
@@ -1258,7 +1258,7 @@ impl App {
                     ui.label(RichText::new("Nothing stands out: your flicks are steady and on target. Keep warming up and recalibrate every few weeks.").color(GOOD));
                 }
                 for f in &report.findings {
-                    egui::Frame::none().fill(CARD_HI).rounding(10.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(CARD_HI()).rounding(10.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&f.title).font(strong_font(15.0)));
@@ -1273,12 +1273,12 @@ impl App {
                         });
                         // Severity bar.
                         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 5.0), egui::Sense::hover());
-                        ui.painter().rect_filled(rect, 2.0, LINE);
+                        ui.painter().rect_filled(rect, 2.0, LINE());
                         let mut fill = rect;
                         fill.set_width(rect.width() * f.severity.clamp(0.05, 1.0) as f32);
                         ui.painter().rect_filled(fill, 2.0, if f.severity > 0.6 { BAD } else if f.severity > 0.3 { WARN } else { GOOD });
-                        ui.label(RichText::new(&f.evidence).size(13.0).color(TEXT));
-                        ui.label(RichText::new(&f.advice).size(12.5).color(DIM));
+                        ui.label(RichText::new(&f.evidence).size(13.0).color(TEXT()));
+                        ui.label(RichText::new(&f.advice).size(12.5).color(DIM()));
                         if let Some(focus) = f.focus {
                             if ui.button(format!("Start drill: {}", focus.label())).clicked() {
                                 self.start_drill(focus);
@@ -1293,7 +1293,7 @@ impl App {
             });
             let ui = &mut cols[1];
             card(ui, "Drills", |ui| {
-                ui.label(RichText::new("40 targets, built from your weak spots, with your active profile applied. Afterwards the Coach compares the same measure with your calibration.").size(12.5).color(DIM));
+                ui.label(RichText::new("40 targets, built from your weak spots, with your active profile applied. Afterwards the Coach compares the same measure with your calibration.").size(12.5).color(DIM()));
                 if let Some(plan) = &report.drill {
                     if primary(ui, &format!("Recommended: {}", plan.title), acc).clicked() {
                         self.start_drill(plan.focus);
@@ -1307,7 +1307,7 @@ impl App {
                     }
                 });
                 ui.add_space(6.0);
-                ui.label(RichText::new(format!("Short / medium / long flicks land at {:+.0}% / {:+.0}% / {:+.0}% of the distance.", (report.distance_ratios[0] - 1.0) * 100.0, (report.distance_ratios[1] - 1.0) * 100.0, (report.distance_ratios[2] - 1.0) * 100.0)).size(12.5).color(FAINT));
+                ui.label(RichText::new(format!("Short / medium / long flicks land at {:+.0}% / {:+.0}% / {:+.0}% of the distance.", (report.distance_ratios[0] - 1.0) * 100.0, (report.distance_ratios[1] - 1.0) * 100.0, (report.distance_ratios[2] - 1.0) * 100.0)).size(12.5).color(FAINT()));
             });
             if let Some(d) = self.drill_report.clone() {
                 ui.add_space(10.0);
@@ -1315,18 +1315,18 @@ impl App {
                     let col = match d.improved {
                         Some(true) => GOOD,
                         Some(false) => WARN,
-                        None => DIM,
+                        None => DIM(),
                     };
                     pill(ui, &d.verdict, col);
                     egui::Grid::new("drill-cmp").num_columns(3).spacing([20.0, 4.0]).show(ui, |ui| {
                         for h in ["", "Calibration", "Drill"] {
-                            ui.label(RichText::new(h).size(12.0).color(FAINT));
+                            ui.label(RichText::new(h).size(12.0).color(FAINT()));
                         }
                         ui.end_row();
                         for (k, a, b) in &d.lines {
-                            ui.label(RichText::new(k).color(DIM));
+                            ui.label(RichText::new(k).color(DIM()));
                             ui.label(a);
-                            ui.label(RichText::new(b).font(strong_font(14.0)).color(TEXT));
+                            ui.label(RichText::new(b).font(strong_font(14.0)).color(TEXT()));
                             ui.end_row();
                         }
                     });
@@ -1349,7 +1349,7 @@ impl App {
                     for q in &line {
                         p.circle_filled(*q, 3.5, acc);
                     }
-                    ui.label(RichText::new(format!("First-flick error: {:.1}% → {:.1}% over {} calibrations (lower is better).", pts[0], pts[pts.len() - 1], pts.len())).size(12.5).color(DIM));
+                    ui.label(RichText::new(format!("First-flick error: {:.1}% → {:.1}% over {} calibrations (lower is better).", pts[0], pts[pts.len() - 1], pts.len())).size(12.5).color(DIM()));
                 });
             }
         });
@@ -1365,7 +1365,7 @@ impl App {
         card(ui, "Look and feel", |ui| {
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Interface size").color(DIM));
+                ui.label(RichText::new("Interface size").color(DIM()));
                 let mut pct = (self.settings.ui_zoom * 100.0).round();
                 if ui.add(egui::Slider::new(&mut pct, 80.0..=150.0).step_by(5.0).suffix("%")).changed() {
                     self.settings.ui_zoom = pct / 100.0;
@@ -1379,7 +1379,7 @@ impl App {
         });
         ui.add_space(12.0);
         card(ui, "Check everything", |ui| {
-            ui.label(RichText::new(if cfg!(windows) { "Runs every end-to-end check on this PC: calibration maths, real mouse input, the keyboard hook, game mode, setup and uninstall, Windows settings and the mouse driver. Takes about 15 seconds; your mouse pointer twitches once (the input test) and nothing of yours is changed: game mode and setup run in scratch folders, the keyboard check uses F13-F24." } else { "Checks the calibration maths and how AimJuster reads your mouse on this system (exact counts, or the window fallback and why)." }).size(12.5).color(DIM));
+            ui.label(RichText::new(if cfg!(windows) { "Runs every end-to-end check on this PC: calibration maths, real mouse input, the keyboard hook, game mode, setup and uninstall, Windows settings and the mouse driver. Takes about 15 seconds; your mouse pointer twitches once (the input test) and nothing of yours is changed: game mode and setup run in scratch folders, the keyboard check uses F13-F24." } else { "Checks the calibration maths and how AimJuster reads your mouse on this system (exact counts, or the window fallback and why)." }).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let running = self.checks_rx.is_some();
                 if primary(ui, if running { "Checking…" } else { "Check everything" }, acc).clicked() && !running {
@@ -1404,11 +1404,11 @@ impl App {
                     let (mark, col) = match c.status {
                         Status::Pass => ("✔", GOOD),
                         Status::Fail => ("✖", BAD),
-                        Status::Skip => ("–", FAINT),
+                        Status::Skip => ("–", FAINT()),
                         Status::Note => ("●", WARN),
                     };
                     egui::CollapsingHeader::new(RichText::new(format!("{mark}  {}", c.name)).color(col)).id_salt(format!("check-{}", c.name)).show(ui, |ui| {
-                        ui.label(RichText::new(&c.detail).size(12.0).color(DIM));
+                        ui.label(RichText::new(&c.detail).size(12.0).color(DIM()));
                     });
                 }
             }
@@ -1420,12 +1420,12 @@ impl App {
             });
             card(&mut cols[1], "Profile options", |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Correction strength").color(DIM));
+                    ui.label(RichText::new("Correction strength").color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.strength, 0.0..=1.0).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
                 });
-                ui.label(RichText::new("100% applies the full measured correction. Lower values are gentler while you get used to it.").size(12.0).color(FAINT));
+                ui.label(RichText::new("100% applies the full measured correction. Lower values are gentler while you get used to it.").size(12.0).color(FAINT()));
                 if ui.checkbox(&mut self.settings.include_overall, "Also change overall sensitivity").changed() {
                     self.save_settings();
                 }
@@ -1433,20 +1433,24 @@ impl App {
                     self.save_settings();
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("Accent").color(DIM));
+                ui.label(RichText::new("Accent").color(DIM()));
                 ui.horizontal(|ui| {
                     for (rgb, name) in theme_accents() {
                         let col = accent(rgb);
                         let (rect, resp) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::click());
                         ui.painter().circle_filled(rect.center(), 11.0, col);
                         if self.settings.accent == rgb {
-                            ui.painter().circle_stroke(rect.center(), 13.5, egui::Stroke::new(2.0, TEXT));
+                            ui.painter().circle_stroke(rect.center(), 13.5, egui::Stroke::new(2.0, TEXT()));
                         }
                         if resp.on_hover_text(name).clicked() {
                             self.settings.accent = rgb;
-                            apply_style(ui.ctx(), col);
+                            let _ = col;
+                            self.restyle(ui.ctx());
                             self.save_settings();
                         }
+                    }
+                    if ui.link("Own colour, background and designs →").clicked() {
+                        self.page = Page::Design;
                     }
                 });
             });
@@ -1454,18 +1458,18 @@ impl App {
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Add a game", |ui| {
-                ui.label(RichText::new("For games that aren't listed. Saved in games.json in your data folder.").size(12.5).color(DIM));
+                ui.label(RichText::new("For games that aren't listed. Saved in games.json in your data folder.").size(12.5).color(DIM()));
                 egui::Grid::new("newgame").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Name").color(DIM));
+                    ui.label(RichText::new("Name").color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.new_game.name).desired_width(240.0));
                     ui.end_row();
-                    ui.label(RichText::new("Yaw (deg/count at sens 1)").color(DIM));
+                    ui.label(RichText::new("Yaw (deg/count at sens 1)").color(DIM()));
                     let mut yaw = self.new_game.yaw.unwrap_or(0.0);
                     if ui.add(egui::DragValue::new(&mut yaw).range(0.0..=10.0).speed(0.0005).max_decimals(5)).changed() {
                         self.new_game.yaw = if yaw > 0.0 { Some(yaw) } else { None };
                     }
                     ui.end_row();
-                    ui.label(RichText::new("Vertical setting").color(DIM));
+                    ui.label(RichText::new("Vertical setting").color(DIM()));
                     let kinds = ["None", "Multiplier", "Separate X/Y"];
                     let cur = match self.new_game.vertical {
                         Vertical::None | Vertical::PitchYaw { .. } => 0,
@@ -1506,7 +1510,7 @@ impl App {
                 let customs = self.custom_games.clone();
                 for g in customs {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&g.name).color(DIM));
+                        ui.label(RichText::new(&g.name).color(DIM()));
                         if ui.small_button("Remove").clicked() {
                             self.custom_games.retain(|x| x.id != g.id);
                             let _ = store::save_custom_games(&self.dir, &self.custom_games);
@@ -1515,7 +1519,7 @@ impl App {
                 }
             });
             card(&mut cols[1], "Data", |ui| {
-                ui.label(RichText::new(format!("Everything is stored locally in {}", show_path(&self.dir))).size(12.5).color(DIM));
+                ui.label(RichText::new(format!("Everything is stored locally in {}", show_path(&self.dir))).size(12.5).color(DIM()));
                 ui.horizontal(|ui| {
                     if ui.button("Open data folder").clicked() {
                         let _ = std::fs::create_dir_all(&self.dir);
@@ -1530,7 +1534,7 @@ impl App {
                         if ui.button("Yes, reset").clicked() {
                             self.settings = store::Settings::default();
                             self.settings.seen_intro = true;
-                            apply_style(ui.ctx(), accent(self.settings.accent));
+                            self.restyle(ui.ctx());
                             self.save_settings();
                             self.confirm_reset = false;
                             self.toast("Settings reset.", acc);
@@ -1556,7 +1560,7 @@ impl App {
                             match store::load_backup(&path).and_then(|b| store::restore_backup(&self.dir, &b, true)) {
                                 Ok(report) => {
                                     self.settings = store::Settings::load(&self.dir);
-                                    apply_style(ui.ctx(), accent(self.settings.accent));
+                                    self.restyle(ui.ctx());
                                     self.custom_games = store::load_custom_games(&self.dir);
                                     self.reload_presets();
                                     self.refresh_sessions();
@@ -1567,8 +1571,8 @@ impl App {
                         }
                     }
                 });
-                ui.label(RichText::new("Settings save the moment you change them. Every calibration is saved automatically.").size(12.0).color(FAINT));
-                ui.label(RichText::new("Put an empty file named portable.txt next to AimJuster.exe to keep data in a data folder beside it instead.").size(12.0).color(FAINT));
+                ui.label(RichText::new("Settings save the moment you change them. Every calibration is saved automatically.").size(12.0).color(FAINT()));
+                ui.label(RichText::new("Put an empty file named portable.txt next to AimJuster.exe to keep data in a data folder beside it instead.").size(12.0).color(FAINT()));
             });
         });
     }
@@ -1602,12 +1606,12 @@ impl App {
                     self.save_settings();
                 }
             });
-            ui.label(RichText::new("Each switch is saved on the preset and sent to Raw Accel right away (when it runs), so it works in every game and on the desktop.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Each switch is saved on the preset and sent to Raw Accel right away (when it runs), so it works in every game and on the desktop.").size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, "Test & set up automatically", |ui| {
-            ui.label(RichText::new("A 48-target round without any correction. AimJuster measures how your error changes with flick speed and distance and calculates the flick curve that fits you, checked on flicks it never saw.").size(12.5).color(DIM));
+            ui.label(RichText::new("A 48-target round without any correction. AimJuster measures how your error changes with flick speed and distance and calculates the flick curve that fits you, checked on flicks it never saw.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 if primary(ui, "Run the flick test", acc).clicked() {
                     self.flick_test = true;
@@ -1619,7 +1623,7 @@ impl App {
             });
             if let Some(s) = self.flick_suggestion.clone() {
                 ui.add_space(6.0);
-                ui.label(RichText::new(&s.text).color(TEXT));
+                ui.label(RichText::new(&s.text).color(TEXT()));
                 match s.curve {
                     Some(c) => {
                         ui.label(RichText::new(format!("Suggested: slow {:.2}x up to {:.2} counts/ms, fast {:.2}x from {:.1} counts/ms.", c.slow, c.low, c.fast, c.high)).color(acc));
@@ -1659,7 +1663,7 @@ impl App {
             let zone = |a: f64, b: f64, c: Color32, label: &str| {
                 let r = egui::Rect::from_min_max(egui::pos2(xs(a), plot.top()), egui::pos2(xs(b), plot.bottom()));
                 p.rect_filled(r, 0.0, c);
-                p.text(egui::pos2(r.center().x, plot.top() + 10.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.5), FAINT);
+                p.text(egui::pos2(r.center().x, plot.top() + 10.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.5), FAINT());
             };
             // Solid tints (translucent fills blend much stronger than they look in this renderer).
             if !editing {
@@ -1717,14 +1721,14 @@ impl App {
             for &g in grid {
                 let y = ys(g);
                 p.line_segment([egui::pos2(plot.left(), y), egui::pos2(plot.right(), y)], egui::Stroke::new(if g == 1.0 { 1.2 } else { 0.6 }, Color32::from_gray(if g == 1.0 { 70 } else { 40 })));
-                p.text(egui::pos2(plot.left() - 6.0, y), egui::Align2::RIGHT_CENTER, format!("{g:.1}x"), egui::FontId::proportional(11.0), FAINT);
+                p.text(egui::pos2(plot.left() - 6.0, y), egui::Align2::RIGHT_CENTER, format!("{g:.1}x"), egui::FontId::proportional(11.0), FAINT());
             }
             for v in [0.1, 1.0, 10.0, 100.0] {
                 let x = xs(v);
                 p.line_segment([egui::pos2(x, plot.top()), egui::pos2(x, plot.bottom())], egui::Stroke::new(0.6, Color32::from_gray(40)));
-                p.text(egui::pos2(x, plot.bottom() + 11.0), egui::Align2::CENTER_CENTER, format!("{v}"), egui::FontId::proportional(11.0), FAINT);
+                p.text(egui::pos2(x, plot.bottom() + 11.0), egui::Align2::CENTER_CENTER, format!("{v}"), egui::FontId::proportional(11.0), FAINT());
             }
-            p.text(egui::pos2(plot.right(), plot.bottom() + 11.0), egui::Align2::RIGHT_CENTER, "counts/ms", egui::FontId::proportional(11.0), FAINT);
+            p.text(egui::pos2(plot.right(), plot.bottom() + 11.0), egui::Align2::RIGHT_CENTER, "counts/ms", egui::FontId::proportional(11.0), FAINT());
             let curve_pts = |gain: &dyn Fn(f64) -> f64| -> Vec<egui::Pos2> {
                 (0..=160).map(|i| {
                     let v = vmin * (vmax / vmin).powf(i as f64 / 160.0);
@@ -1747,7 +1751,7 @@ impl App {
                     p.circle_filled(c, if active { 9.0 } else { 7.0 }, Color32::from_rgb(14, 18, 26));
                     p.circle_stroke(c, if active { 9.0 } else { 7.0 }, egui::Stroke::new(2.4, acc));
                     if active {
-                        p.text(c + egui::vec2(0.0, -18.0), egui::Align2::CENTER_CENTER, format!("{:.2} counts/ms → {:.2}x", x, y), egui::FontId::proportional(11.5), TEXT);
+                        p.text(c + egui::vec2(0.0, -18.0), egui::Align2::CENTER_CENTER, format!("{:.2} counts/ms → {:.2}x", x, y), egui::FontId::proportional(11.5), TEXT());
                     }
                 }
             }
@@ -1764,7 +1768,7 @@ impl App {
             p.circle_filled(dot, 5.5, acc);
             ui.add_space(4.0);
             let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
-            ui.label(RichText::new(format!("Now: {:.1} counts/ms ({:.0} cm/s) → {:.2}x   ·   recent peak {:.1} counts/ms ({:.0} cm/s)", self.flick_speed, cms(self.flick_speed), f.gain(self.flick_speed.max(1e-6)), self.flick_peak, cms(self.flick_peak))).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("Now: {:.1} counts/ms ({:.0} cm/s) → {:.2}x   ·   recent peak {:.1} counts/ms ({:.0} cm/s)", self.flick_speed, cms(self.flick_speed), f.gain(self.flick_speed.max(1e-6)), self.flick_peak, cms(self.flick_peak))).size(12.5).color(DIM()));
             if self.flick_probe.is_none() && self.tour.is_none() {
                 ui.label(RichText::new("Live mouse reading isn't available right now.").size(12.0).color(WARN));
             }
@@ -1781,14 +1785,14 @@ impl App {
                 }
             });
             if let Some((_, desc, _)) = presets().into_iter().find(|(_, _, c)| *c == f) {
-                ui.label(RichText::new(desc).size(12.5).color(DIM));
+                ui.label(RichText::new(desc).size(12.5).color(DIM()));
             }
         });
         ui.add_space(12.0);
 
         card(ui, "Tune it", |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Shape").color(DIM));
+                ui.label(RichText::new("Shape").color(DIM()));
                 if ui.selectable_label(f.points.is_none(), "Four sliders").clicked() {
                     f.points = None;
                 }
@@ -1797,7 +1801,7 @@ impl App {
                 }
             });
             if let Some(cp) = f.points {
-                ui.label(RichText::new(format!("AimJuster Curve: {} points. Drag them on the graph above; double-click to add one (up to {}), right-click a point to remove it. The line through them is smooth and never swings past your points, and it goes to the driver exactly as drawn.", cp.n, aimjuster::core::flick::MAX_POINTS)).size(12.5).color(DIM));
+                ui.label(RichText::new(format!("AimJuster Curve: {} points. Drag them on the graph above; double-click to add one (up to {}), right-click a point to remove it. The line through them is smooth and never swings past your points, and it goes to the driver exactly as drawn.", cp.n, aimjuster::core::flick::MAX_POINTS)).size(12.5).color(DIM()));
                 ui.horizontal(|ui| {
                     if secondary(ui, "Start from the sliders").clicked() {
                         f.points = Some(aimjuster::core::flick::CurvePoints::from_curve(&aimjuster::core::flick::FlickCurve { points: None, ..f }, 7));
@@ -1808,21 +1812,21 @@ impl App {
                 });
                 let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
                 let pts: Vec<String> = cp.points().iter().map(|(x, y)| format!("{:.0} cm/s → {:.2}x", cms(*x), y)).collect();
-                ui.label(RichText::new(format!("At {:.0} DPI: {}", self.settings.dpi, pts.join("  ·  "))).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("At {:.0} DPI: {}", self.settings.dpi, pts.join("  ·  "))).size(12.0).color(FAINT()));
                 self.flick_edit = f;
                 return;
             }
             egui::Grid::new("flick-sliders").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
-                ui.label(RichText::new("Slow movements").color(DIM));
+                ui.label(RichText::new("Slow movements").color(DIM()));
                 ui.add(egui::Slider::new(&mut f.slow, 0.4..=1.2).fixed_decimals(2).suffix("x"));
                 ui.end_row();
-                ui.label(RichText::new("Fast flicks").color(DIM));
+                ui.label(RichText::new("Fast flicks").color(DIM()));
                 ui.add(egui::Slider::new(&mut f.fast, 0.8..=3.0).fixed_decimals(2).suffix("x"));
                 ui.end_row();
-                ui.label(RichText::new("Slow up to").color(DIM));
+                ui.label(RichText::new("Slow up to").color(DIM()));
                 ui.add(egui::Slider::new(&mut f.low, 0.1..=20.0).logarithmic(true).fixed_decimals(2).suffix(" counts/ms"));
                 ui.end_row();
-                ui.label(RichText::new("Fast from").color(DIM));
+                ui.label(RichText::new("Fast from").color(DIM()));
                 ui.add(egui::Slider::new(&mut f.high, 0.5..=200.0).logarithmic(true).fixed_decimals(1).suffix(" counts/ms"));
                 ui.end_row();
             });
@@ -1831,23 +1835,23 @@ impl App {
             }
             // Hand speed in cm/s at the player's DPI: counts/ms × 1000 / DPI inches/s × 2.54.
             let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
-            ui.label(RichText::new(format!("At {:.0} DPI: slow below about {:.0} cm/s of hand speed, fast above about {:.0} cm/s. A calm adjustment is roughly 2-10 cm/s, a big flick 50-150 cm/s.", self.settings.dpi, cms(f.low), cms(f.high))).size(12.0).color(DIM));
+            ui.label(RichText::new(format!("At {:.0} DPI: slow below about {:.0} cm/s of hand speed, fast above about {:.0} cm/s. A calm adjustment is roughly 2-10 cm/s, a big flick 50-150 cm/s.", self.settings.dpi, cms(f.low), cms(f.high))).size(12.0).color(DIM()));
             if f.high < f.low * 4.0 {
                 ui.label(RichText::new(format!("Slow and fast speeds are very close (fast starts at only x{:.1} the slow speed): almost every movement lands at one end, so it feels like a plain sensitivity change, not a curve. Spread them apart (Balanced uses 1 → 16).", f.high / f.low)).size(12.5).color(WARN));
             }
             if f.fast >= 2.2 || f.slow <= 0.55 {
                 ui.label(RichText::new(format!("Strong values: x{:.2} on fast and x{:.2} on slow movement change your aim a lot. Most players start around x1.2-1.6 fast and x0.8-0.9 slow.", f.fast, f.slow)).size(12.5).color(WARN));
             }
-            ui.label(RichText::new("Tip: move the way you aim in your game and watch the dot. Your micro-adjustments should sit in the blue zone, your flicks in the orange one.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Tip: move the way you aim in your game and watch the dot. Your micro-adjustments should sit in the blue zone, your flicks in the orange one.").size(12.0).color(FAINT()));
         });
         self.flick_edit = f;
         ui.add_space(12.0);
 
         card(ui, "Straight lines", |ui| {
-            ui.label(RichText::new("When your hand wobbles on a straight horizontal or vertical sweep, movements within this angle of the axis are put exactly on it (Raw Accel's angle snapping). Diagonal movement is untouched. Small values (2–6°) feel natural; big ones make diagonals feel sticky.").size(12.5).color(DIM));
-            ui.label(RichText::new("Smoothing (averaging your movement over time) is left out on purpose: it always adds delay between hand and crosshair. This snap acts on each report alone, so it adds none.").size(12.0).color(FAINT));
+            ui.label(RichText::new("When your hand wobbles on a straight horizontal or vertical sweep, movements within this angle of the axis are put exactly on it (Raw Accel's angle snapping). Diagonal movement is untouched. Small values (2–6°) feel natural; big ones make diagonals feel sticky.").size(12.5).color(DIM()));
+            ui.label(RichText::new("Smoothing (averaging your movement over time) is left out on purpose: it always adds delay between hand and crosshair. This snap acts on each report alone, so it adds none.").size(12.0).color(FAINT()));
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Snap within").color(DIM));
+                ui.label(RichText::new("Snap within").color(DIM()));
                 ui.add(egui::Slider::new(&mut self.snap_edit, 1.0..=15.0).fixed_decimals(1).suffix("°"));
                 let saved = (self.active.angle_snap - self.snap_edit).abs() < 1e-9;
                 if primary(ui, if self.active.angle_snap > 0.0 && saved { "Saved" } else { "Use on this preset" }, acc).clicked() && !saved {
@@ -1855,14 +1859,14 @@ impl App {
                     self.save_snap(v);
                 }
             });
-            ui.label(RichText::new("Goes to Raw Accel or AimJuster Driver (and the practice preview here).").size(12.0).color(FAINT));
+            ui.label(RichText::new("Goes to Raw Accel or AimJuster Driver (and the practice preview here).").size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, &format!("Use it on \"{}\"", self.active.name), |ui| {
             // Strength: the same shape, stronger or gentler (every multiplier k times as far from 1.0x).
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Strength").color(DIM));
+                ui.label(RichText::new("Strength").color(DIM()));
                 ui.add(egui::Slider::new(&mut self.flick_strength, 0.25..=3.0).fixed_decimals(2).suffix("x"));
                 if (self.flick_strength - 1.0).abs() > 1e-3 {
                     let preview = f.scaled(self.flick_strength);
@@ -1874,7 +1878,7 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new("Can't feel your curve? Make it stronger: a gentle curve (within ±20%) feels like a small sensitivity change in games.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Can't feel your curve? Make it stronger: a gentle curve (within ±20%) feels like a small sensitivity change in games.").size(12.0).color(FAINT()));
             let changed = self.active.flick.map(|a| a != f).unwrap_or(true);
             ui.horizontal(|ui| {
                 if primary(ui, if on && changed { "Save changes" } else if on { "Saved" } else { "Turn on for this preset" }, acc).clicked() && (changed || !on) {
@@ -1894,8 +1898,8 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new(if self.live.is_some() { "Game mode is on: saving puts it into the driver right away." } else { "Saving sends it to Raw Accel at once when Raw Accel runs (see Extra tools), so your mouse uses it on the desktop and in games. Game mode can switch it per game." }).size(12.0).color(DIM));
-            ui.label(RichText::new("Practice and Coach drills use it too, so they feel like your game. Calibration always measures without it.").size(12.0).color(FAINT));
+            ui.label(RichText::new(if self.live.is_some() { "Game mode is on: saving puts it into the driver right away." } else { "Saving sends it to Raw Accel at once when Raw Accel runs (see Extra tools), so your mouse uses it on the desktop and in games. Game mode can switch it per game." }).size(12.0).color(DIM()));
+            ui.label(RichText::new("Practice and Coach drills use it too, so they feel like your game. Calibration always measures without it.").size(12.0).color(FAINT()));
             if secondary(ui, "Test it on your hand (Extra tools)").clicked() {
                 self.page = Page::Tools;
             }
@@ -1947,14 +1951,14 @@ impl App {
                 let hz = 1000.0 / med;
                 let nominal = [125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0].into_iter().min_by(|a: &f64, b: &f64| (a - hz).abs().partial_cmp(&(b - hz).abs()).unwrap()).unwrap();
                 ui.label(RichText::new(format!("Polling rate: about {:.0} Hz (looks like a {:.0} Hz mouse)", hz, nominal)).font(strong_font(16.0)).color(acc));
-                ui.label(RichText::new(format!("Report spacing: median {:.2} ms, steadiest 10% {:.2} ms, slowest 10% {:.2} ms.", med, p10, p90)).size(12.5).color(DIM));
+                ui.label(RichText::new(format!("Report spacing: median {:.2} ms, steadiest 10% {:.2} ms, slowest 10% {:.2} ms.", med, p10, p90)).size(12.5).color(DIM()));
                 if nominal < 500.0 {
                     ui.label(RichText::new("Under 500 Hz: if your mouse supports 1000 Hz, set it in the mouse's own software for smoother tracking.").size(12.5).color(WARN));
                 }
             } else {
-                ui.label(RichText::new("Move your mouse in circles for a second to measure its real report rate.").color(DIM));
+                ui.label(RichText::new("Move your mouse in circles for a second to measure its real report rate.").color(DIM()));
             }
-            ui.label(RichText::new(format!("DPI set in AimJuster: {:.0} (the real value lives in your mouse; set it there and keep this the same). cm per 360°: {:.1}", self.settings.dpi, self.cm360())).size(12.0).color(FAINT));
+            ui.label(RichText::new(format!("DPI set in AimJuster: {:.0} (the real value lives in your mouse; set it there and keep this the same). cm per 360°: {:.1}", self.settings.dpi, self.cm360())).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
@@ -1985,15 +1989,15 @@ impl App {
         };
 
         card(ui, "Key and mouse-button remap, game binds", |ui| {
-            ui.label(RichText::new("Make a key or a mouse side button act as another key: e.g. Caps Lock as Ctrl, Mouse 4 as F. Pick a game to make it a game bind: it works only while that game is in front, and wins over an everywhere-remap of the same key (jump or crouch on a side button in one game, something else on the desktop). One input gives one output, which games tolerate. Not applied in games with kernel anti-cheat (VALORANT), where software-sent keys are an unknown risk.").size(12.5).color(DIM));
+            ui.label(RichText::new("Make a key or a mouse side button act as another key: e.g. Caps Lock as Ctrl, Mouse 4 as F. Pick a game to make it a game bind: it works only while that game is in front, and wins over an everywhere-remap of the same key (jump or crouch on a side button in one game, something else on the desktop). One input gives one output, which games tolerate. Not applied in games with kernel anti-cheat (VALORANT), where software-sent keys are an unknown risk.").size(12.5).color(DIM()));
             if ui.checkbox(&mut self.settings.keys.remap_enabled, "Remapping on").changed() {
                 changed = true;
             }
             let mut remove = None;
             for (i, r) in self.settings.keys.remaps.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{}  →  {}", key_name(r.from), key_name(r.to))).color(TEXT));
-                    ui.label(RichText::new(place(&r.only)).size(12.0).color(if r.only.is_empty() { FAINT } else { acc }));
+                    ui.label(RichText::new(format!("{}  →  {}", key_name(r.from), key_name(r.to))).color(TEXT()));
+                    ui.label(RichText::new(place(&r.only)).size(12.0).color(if r.only.is_empty() { FAINT() } else { acc }));
                     if ui.small_button("Remove").clicked() {
                         remove = Some(i);
                     }
@@ -2019,31 +2023,31 @@ impl App {
                 }
             });
             if bind_games.is_empty() {
-                ui.label(RichText::new("Game binds list the games on the Game mode page; add yours there to bind keys for it.").size(12.0).color(FAINT));
+                ui.label(RichText::new("Game binds list the games on the Game mode page; add yours there to bind keys for it.").size(12.0).color(FAINT()));
             }
         });
         ui.add_space(12.0);
 
         card(ui, "Last input wins (A/D, W/S)", |ui| {
-            ui.label(RichText::new("Holding A and pressing D makes you move right at once (A is released for the game); letting go of D gives A back. Like Razer Snap Tap / Wooting Snappy Tappy, for any keyboard.").size(12.5).color(DIM));
+            ui.label(RichText::new("Holding A and pressing D makes you move right at once (A is released for the game); letting go of D gives A back. Like Razer Snap Tap / Wooting Snappy Tappy, for any keyboard.").size(12.5).color(DIM()));
             ui.label(RichText::new("Always off in CS2 (Valve kicks players for it on official servers) and off in kernel anti-cheat games. ESL tournaments restrict it too; check the rules of your league.").size(12.5).color(WARN));
             if ui.checkbox(&mut self.settings.keys.socd_enabled, "Last input wins on").changed() {
                 changed = true;
             }
             let pairs: Vec<String> = self.settings.keys.socd_pairs.iter().map(|(a, b)| format!("{} / {}", key_name(*a), key_name(*b))).collect();
-            ui.label(RichText::new(format!("Pairs: {}", pairs.join(", "))).size(12.5).color(FAINT));
+            ui.label(RichText::new(format!("Pairs: {}", pairs.join(", "))).size(12.5).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, "Text macros (desktop only)", |ui| {
-            ui.label(RichText::new("A key types a saved text (an e-mail, a greeting, a command). Never inside games: macros that automate gameplay are banned in almost every game.").size(12.5).color(DIM));
+            ui.label(RichText::new("A key types a saved text (an e-mail, a greeting, a command). Never inside games: macros that automate gameplay are banned in almost every game.").size(12.5).color(DIM()));
             if ui.checkbox(&mut self.settings.keys.macros_enabled, "Macros on").changed() {
                 changed = true;
             }
             let mut remove = None;
             for (i, m) in self.settings.keys.macros.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{}  types  \"{}\"", key_name(m.trigger), m.text)).color(TEXT));
+                    ui.label(RichText::new(format!("{}  types  \"{}\"", key_name(m.trigger), m.text)).color(TEXT()));
                     if ui.small_button("Remove").clicked() {
                         remove = Some(i);
                     }
@@ -2068,7 +2072,7 @@ impl App {
             let (mark, text, colour) = match wc.system_sounds {
                 Some(true) => ("●", "Windows sound effects are on: notification dings can play over footsteps.", WARN),
                 Some(false) => ("✔", "Windows sound effects are off (\"No Sounds\").", GOOD),
-                None => ("?", "Couldn't read the Windows sound scheme; check it with the button below.", DIM),
+                None => ("?", "Couldn't read the Windows sound scheme; check it with the button below.", DIM()),
             };
             ui.label(RichText::new(format!("{mark}  {text}")).color(colour));
             ui.horizontal_wrapped(|ui| {
@@ -2083,7 +2087,7 @@ impl App {
                     super::winsettings::open(super::winsettings::SettingsPage::Lighting);
                 }
             });
-            ui.label(RichText::new("Lighting opens Windows 11 Dynamic Lighting, which sets one static colour (or off) on compatible RGB keyboards and mice of any brand. Devices it doesn't list keep their lighting in their own software. Do not disturb: turn on \"when playing a game\" so pop-ups stay away mid-round.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Lighting opens Windows 11 Dynamic Lighting, which sets one static colour (or off) on compatible RGB keyboards and mice of any brand. Devices it doesn't list keep their lighting in their own software. Do not disturb: turn on \"when playing a game\" so pop-ups stay away mid-round.").size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
@@ -2094,9 +2098,9 @@ impl App {
                 "Rapid Trigger, its reset distance and adjustable actuation (per key, e.g. WASD a little more sensitive): need magnetic / analog switches; set in the keyboard's software.",
                 "Lift-off distance, debounce, onboard lighting effects: firmware features of the device.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
-            ui.label(RichText::new("AimJuster can't change these from Windows for every brand, so it doesn't pretend to. The mouse check above tells you what your mouse really reports.").size(12.0).color(FAINT));
+            ui.label(RichText::new("AimJuster can't change these from Windows for every brand, so it doesn't pretend to. The mouse check above tells you what your mouse really reports.").size(12.0).color(FAINT()));
             if secondary(ui, "Extra tools: Raw Accel, driver test, DPI").clicked() {
                 self.page = Page::Tools;
             }
@@ -2185,7 +2189,7 @@ impl App {
             let backend = self.live_backend();
             match &backend {
                 Some(super::live::Backend::Driver) => {
-                    ui.label(RichText::new("Driver: AimJuster Driver (instant switching; needs AimJuster started as administrator).").size(12.5).color(DIM));
+                    ui.label(RichText::new("Driver: AimJuster Driver (instant switching; needs AimJuster started as administrator).").size(12.5).color(DIM()));
                     if !super::tray::elevated() {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("AimJuster isn't running as administrator, so it can't talk to the driver.").color(WARN));
@@ -2197,7 +2201,7 @@ impl App {
                     }
                 }
                 Some(super::live::Backend::RawAccel { dir, index }) => {
-                    ui.label(RichText::new(format!("Driver: Raw Accel profile {} in {} (about 0.2 s per switch). One backup of your settings.json is made per run.", index + 1, show_path(&dir))).size(12.5).color(DIM));
+                    ui.label(RichText::new(format!("Driver: Raw Accel profile {} in {} (about 0.2 s per switch). One backup of your settings.json is made per run.", index + 1, show_path(&dir))).size(12.5).color(DIM()));
                 }
                 None => {
                     ui.label(RichText::new("No driver to switch yet: set your Raw Accel folder on the Apply page (or install AimJuster Driver).").color(WARN));
@@ -2210,17 +2214,17 @@ impl App {
                 let s = l.snapshot();
                 ui.add_space(4.0);
                 egui::Grid::new("live-status").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                    ui.label(RichText::new("In front").color(FAINT));
+                    ui.label(RichText::new("In front").color(FAINT()));
                     ui.label(if s.foreground.is_empty() { "—".to_string() } else { s.foreground.clone() });
                     ui.end_row();
-                    ui.label(RichText::new("In the driver").color(FAINT));
+                    ui.label(RichText::new("In the driver").color(FAINT()));
                     ui.label(RichText::new(if s.current.is_empty() { "—".to_string() } else { s.current.clone() }).color(if s.off { WARN } else { acc }));
                     ui.end_row();
-                    ui.label(RichText::new("Switches").color(FAINT));
+                    ui.label(RichText::new("Switches").color(FAINT()));
                     ui.label(format!("{}", s.switches));
                     ui.end_row();
                     if !s.last.is_empty() {
-                        ui.label(RichText::new("Last hotkey").color(FAINT));
+                        ui.label(RichText::new("Last hotkey").color(FAINT()));
                         ui.label(&s.last);
                         ui.end_row();
                     }
@@ -2233,7 +2237,7 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Games", |ui| {
-            ui.label(RichText::new("Pick a preset for each game. Calibrate in a game's setup and save it as a preset first for the best result.").size(12.5).color(DIM));
+            ui.label(RichText::new("Pick a preset for each game. Calibrate in a game's setup and save it as a preset first for the best result.").size(12.5).color(DIM()));
             ui.add_space(4.0);
             let mut rules = self.live_rules();
             let combo = |ui: &mut egui::Ui, id: String, value: &mut String, none: &str| -> bool {
@@ -2257,12 +2261,12 @@ impl App {
             let mut remove: Option<usize> = None;
             egui::Grid::new("live-rules").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                 for h in ["Game", "Program", "Preset", ""] {
-                    ui.label(RichText::new(h).size(12.0).color(FAINT));
+                    ui.label(RichText::new(h).size(12.0).color(FAINT()));
                 }
                 ui.end_row();
                 for (i, r) in rules.iter_mut().enumerate() {
                     ui.label(if r.label.is_empty() { "Custom" } else { r.label.as_str() });
-                    ui.label(RichText::new(r.exes.join(", ")).size(12.0).color(DIM));
+                    ui.label(RichText::new(r.exes.join(", ")).size(12.0).color(DIM()));
                     if combo(ui, format!("rule-{i}"), &mut r.preset, "Don't switch") {
                         rules_changed = true;
                     }
@@ -2274,7 +2278,7 @@ impl App {
                     }
                     ui.end_row();
                 }
-                ui.label(RichText::new("Desktop and other programs").color(TEXT));
+                ui.label(RichText::new("Desktop and other programs").color(TEXT()));
                 ui.label("");
                 if combo(ui, "rule-desktop".into(), &mut self.settings.live_desktop_preset, "Leave the driver alone") {
                     changed = true;
@@ -2287,7 +2291,7 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Add a program").color(DIM));
+                ui.label(RichText::new("Add a program").color(DIM()));
                 let r = ui.add(egui::TextEdit::singleline(&mut self.live_new_exe).desired_width(220.0).hint_text("e.g. TheFinals.exe"));
                 let add = secondary(ui, "Add").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                 let exe = aimjuster::core::switcher::exe_name(&self.live_new_exe);
@@ -2297,7 +2301,7 @@ impl App {
                     rules_changed = true;
                 }
             });
-            ui.label(RichText::new("The program name is the game's own .exe (Task Manager → Details shows it), not its launcher.").size(12.0).color(FAINT));
+            ui.label(RichText::new("The program name is the game's own .exe (Task Manager → Details shows it), not its launcher.").size(12.0).color(FAINT()));
             if rules_changed {
                 self.settings.live_rules = rules;
                 changed = true;
@@ -2327,7 +2331,7 @@ impl App {
                 }
             }
             ui.add_space(4.0);
-            ui.label(RichText::new("Presets for Ctrl+Alt+F10").size(12.5).color(DIM));
+            ui.label(RichText::new("Presets for Ctrl+Alt+F10").size(12.5).color(DIM()));
             ui.horizontal_wrapped(|ui| {
                 for n in &names {
                     let mut on = self.settings.live_cycle.contains(n);
@@ -2352,7 +2356,7 @@ impl App {
             if ui.checkbox(&mut self.settings.start_with_windows, "Start with Windows, hidden in the tray").changed() {
                 background_changed = true;
             }
-            ui.label(RichText::new("The tray icon's menu has Open, Correction off / on and Quit. AimJuster uses almost no CPU in the background: one check of the window in front every quarter second, and the mouse reports only while a game from your list is in front.").size(12.0).color(FAINT));
+            ui.label(RichText::new("The tray icon's menu has Open, Correction off / on and Quit. AimJuster uses almost no CPU in the background: one check of the window in front every quarter second, and the mouse reports only while a game from your list is in front.").size(12.0).color(FAINT()));
         });
         if background_changed {
             self.save_settings();
@@ -2362,35 +2366,35 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Learn while you play (real-time error repair)", |ui| {
-            ui.label(RichText::new("While a game from the list above is in front, AimJuster watches your own mouse: a flick, a small correction, a moment of stillness, a click. Where you clicked is where you meant to go, so each of those tells it how far your hand over- or undershot, per direction and distance. When enough of them prove a better correction (same strict check as calibration), it improves that game's preset and puts it into the driver right away. It never looks at the game: only your mouse reports and clicks, and they stay on this PC.").size(12.5).color(DIM));
+            ui.label(RichText::new("While a game from the list above is in front, AimJuster watches your own mouse: a flick, a small correction, a moment of stillness, a click. Where you clicked is where you meant to go, so each of those tells it how far your hand over- or undershot, per direction and distance. When enough of them prove a better correction (same strict check as calibration), it improves that game's preset and puts it into the driver right away. It never looks at the game: only your mouse reports and clicks, and they stay on this PC.").size(12.5).color(DIM()));
             if ui.checkbox(&mut self.settings.learn_in_game, "Learn from my games and improve their presets").changed() {
                 changed = true;
             }
             if let Some(l) = &self.live {
                 let s = l.snapshot();
                 egui::Grid::new("learn-status").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Learning for").color(FAINT));
-                    ui.label(RichText::new(if s.learning.is_empty() { "— (no game from the list in front)".to_string() } else { s.learning.clone() }).color(if s.learning.is_empty() { FAINT } else { acc }));
+                    ui.label(RichText::new("Learning for").color(FAINT()));
+                    ui.label(RichText::new(if s.learning.is_empty() { "— (no game from the list in front)".to_string() } else { s.learning.clone() }).color(if s.learning.is_empty() { FAINT() } else { acc }));
                     ui.end_row();
-                    ui.label(RichText::new("Flicks collected").color(FAINT));
+                    ui.label(RichText::new("Flicks collected").color(FAINT()));
                     ui.label(format!("{} (checks from {}, then every 40)", s.learn_pool, aimjuster::core::tune::MIN_FLICKS));
                     ui.end_row();
-                    ui.label(RichText::new("This session").color(FAINT));
+                    ui.label(RichText::new("This session").color(FAINT()));
                     ui.label(format!("{} clicks after a flick, {} clean aim flicks kept", s.learn_seen, s.learn_kept));
                     ui.end_row();
                 });
                 if !s.learn_msg.is_empty() {
-                    ui.label(RichText::new(&s.learn_msg).size(12.5).color(DIM));
+                    ui.label(RichText::new(&s.learn_msg).size(12.5).color(DIM()));
                 }
             } else {
-                ui.label(RichText::new("Turn on automatic switching above: learning runs inside game mode.").size(12.5).color(FAINT));
+                ui.label(RichText::new("Turn on automatic switching above: learning runs inside game mode.").size(12.5).color(FAINT()));
             }
-            ui.label(RichText::new("Each game needs its own preset (not a built-in one) to be improved. Every improvement keeps the old version as \"<name> (before learning)\".").size(12.0).color(FAINT));
+            ui.label(RichText::new("Each game needs its own preset (not a built-in one) to be improved. Every improvement keeps the old version as \"<name> (before learning)\".").size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, "Auto-tune (automatic correction)", |ui| {
-            ui.label(RichText::new("Every practice and Coach drill round runs with your active preset. Auto-tune measures what is still off in those flicks and, when the change helps on flicks it never saw, updates the preset. Steady aim leaves it alone; Undo puts the old one back.").size(12.5).color(DIM));
+            ui.label(RichText::new("Every practice and Coach drill round runs with your active preset. Auto-tune measures what is still off in those flicks and, when the change helps on flicks it never saw, updates the preset. Steady aim leaves it alone; Undo puts the old one back.").size(12.5).color(DIM()));
             if ui.checkbox(&mut self.settings.auto_tune, "Auto-tune the active preset from practice and drills").changed() {
                 changed = true;
             }
@@ -2398,7 +2402,7 @@ impl App {
                 changed = true;
             }
             let n = if self.tune_pool_for == self.active.name { self.tune_pool.len() } else { 0 };
-            ui.label(RichText::new(format!("{} flicks collected for \"{}\" (checks from {}).", n, self.active.name, aimjuster::core::tune::MIN_FLICKS)).size(12.5).color(FAINT));
+            ui.label(RichText::new(format!("{} flicks collected for \"{}\" (checks from {}).", n, self.active.name, aimjuster::core::tune::MIN_FLICKS)).size(12.5).color(FAINT()));
             if self.tuning.is_some() {
                 ui.label(RichText::new("Checking…").color(WARN));
             }
@@ -2428,7 +2432,7 @@ impl App {
                 "The hotkeys use Windows' standard RegisterHotKey, like Discord and OBS.",
                 "No aim assist, triggerbot, recoil control or macros: those are cheats and get accounts banned.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
         });
 
@@ -2455,7 +2459,7 @@ impl App {
                     "Five candidate models are compared on flicks they never saw (5-fold cross-validation). The simplest one that predicts as well as the best wins.",
                     "A bootstrap gives a 90% range for every number. Anything whose range includes \"no change\" is dropped.",
                 ] {
-                    ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                    ui.label(RichText::new(format!("•  {t}")).color(DIM()));
                 }
             });
             card(&mut cols[1], "Fair play and privacy", |ui| {
@@ -2467,7 +2471,7 @@ impl App {
                     "Network: an update check with GitHub at start and every 12 hours (turn it off under Updates), Raw Accel and update downloads when you press their buttons, and ping in the stats overlay if you turn it on. No telemetry, no account. Your data stays in your data folder.",
                     "Check your game or league rules about mouse drivers and key remaps; Raw Accel is widely used, but rules differ.",
                 ] {
-                    ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                    ui.label(RichText::new(format!("•  {t}")).color(DIM()));
                 }
             });
         });
@@ -2481,24 +2485,24 @@ impl App {
                 "Hardware settings (sensor DPI, polling rate, Rapid Trigger, actuation, onboard lighting) live in your devices' own software; AimJuster measures them where it can and says so where it can't.",
                 "Controllers are read and measured, not changed: what games receive from a controller stays as it is.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
         });
         ui.add_space(12.0);
         card(ui, "Credits and licence", |ui| {
             ui.label(RichText::new(format!("Made by {}.", aimjuster::AUTHOR)).font(strong_font(17.0)).color(acc));
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("AimJuster is free. If it helps your aim, you can support it:").color(DIM));
+                ui.label(RichText::new("AimJuster is free. If it helps your aim, you can support it:").color(DIM()));
                 if ui.link("Support on 4Fund").clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::DONATE_URL));
                 }
-                ui.label(RichText::new("·").color(FAINT));
+                ui.label(RichText::new("·").color(FAINT()));
                 if ui.link("Socials (Linktree)").clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::SOCIALS_URL));
                 }
             });
             ui.add_space(2.0);
-            ui.label(RichText::new(format!("AimJuster, AimJuster Curve and AimJuster Driver are open source under the MIT licence: free to use, change and share, as long as the copyright line \"Copyright (c) 2026 {}\" and the licence stay with it.", aimjuster::AUTHOR)).color(DIM));
+            ui.label(RichText::new(format!("AimJuster, AimJuster Curve and AimJuster Driver are open source under the MIT licence: free to use, change and share, as long as the copyright line \"Copyright (c) 2026 {}\" and the licence stay with it.", aimjuster::AUTHOR)).color(DIM()));
             ui.add_space(4.0);
             for t in [
                 "Raw Accel by a1xd and contributors (MIT): the signed mouse driver AimJuster writes your settings into. AimJuster follows its order of operations so values behave the same.",
@@ -2506,7 +2510,7 @@ impl App {
                 "serde, serde_json and dirs (MIT or Apache-2.0).",
                 "Custom Curve is a separate paid product; AimJuster Curve is an independent point-based curve and contains none of its code.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).size(13.0).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).size(13.0).color(DIM()));
             }
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {

@@ -42,20 +42,20 @@ pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
             ui.add_space(2.0);
         } else if let Some(h) = l.strip_prefix("### ") {
             ui.add_space(10.0);
-            ui.label(RichText::new(h.to_uppercase()).size(13.5).strong().color(FAINT));
+            ui.label(RichText::new(h.to_uppercase()).size(13.5).strong().color(FAINT()));
             ui.add_space(2.0);
         } else if let Some((title, desc)) = parse_change(l) {
             n += 1;
             // Each change on its own soft row: a big number, the title, the description.
-            egui::Frame::none().fill(CARD_HI).rounding(10.0).inner_margin(egui::Margin::symmetric(12.0, 9.0)).show(ui, |ui| {
+            egui::Frame::none().fill(CARD_HI()).rounding(10.0).inner_margin(egui::Margin::symmetric(12.0, 9.0)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_top(|ui| {
                     ui.add_sized([40.0, 24.0], egui::Label::new(RichText::new(format!("#{n}")).font(strong_font(18.0)).color(acc)));
                     ui.vertical(|ui| {
                         if !title.is_empty() {
-                            ui.label(RichText::new(&title).font(strong_font(17.0)).color(TEXT));
+                            ui.label(RichText::new(&title).font(strong_font(17.0)).color(TEXT()));
                         }
-                        ui.label(RichText::new(&desc).size(15.0).color(DIM));
+                        ui.label(RichText::new(&desc).size(15.0).color(DIM()));
                     });
                 });
             });
@@ -63,7 +63,7 @@ pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
         } else if l.starts_with("# ") || l.is_empty() {
             continue;
         } else {
-            ui.label(RichText::new(l).size(13.0).color(DIM));
+            ui.label(RichText::new(l).size(13.0).color(DIM()));
         }
     }
 }
@@ -129,9 +129,9 @@ pub fn banner(ui: &mut egui::Ui, height: f32, version: &str, changes: usize, acc
         p.image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         x += 90.0 * s;
     }
-    p.text(egui::pos2(x, rect.center().y - 22.0 * s), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(34.0 * s), TEXT);
+    p.text(egui::pos2(x, rect.center().y - 22.0 * s), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(34.0 * s), TEXT());
     p.text(egui::pos2(x, rect.center().y + 16.0 * s), egui::Align2::LEFT_CENTER, format!("v{version}  ·  {changes} changes"), strong_font(20.0 * s), acc);
-    p.text(egui::pos2(x, rect.center().y + 44.0 * s), egui::Align2::LEFT_CENTER, format!("by {}", aimjuster::AUTHOR), egui::FontId::proportional(14.0 * s), DIM);
+    p.text(egui::pos2(x, rect.center().y + 44.0 * s), egui::Align2::LEFT_CENTER, format!("by {}", aimjuster::AUTHOR), egui::FontId::proportional(14.0 * s), DIM());
 }
 
 /// The version string of a "## v1.0.0 (date)" section.
@@ -173,7 +173,7 @@ impl App {
                 let notes = if since.trim().is_empty() { latest_section().to_string() } else { since };
                 banner(ui, 170.0, aimjuster::APP_VERSION, count_changes(&notes), acc, self.icon.as_ref());
                 egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| render(ui, &notes, acc));
-                ui.label(RichText::new("Every earlier version's update log stays on the About page.").size(12.5).color(FAINT));
+                ui.label(RichText::new("Every earlier version's update log stays on the About page.").size(12.5).color(FAINT()));
                 ui.add_space(8.0);
                 if primary(ui, "Got it", acc).clicked() {
                     close = true;

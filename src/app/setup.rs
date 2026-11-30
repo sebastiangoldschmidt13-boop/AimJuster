@@ -371,7 +371,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) -> bool {
     let mut action: Option<&str> = None;
     let mut opts = st.opts;
     let stage = st.stage.clone();
-    egui::CentralPanel::default().frame(egui::Frame::none().fill(BG)).show(ctx, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
         let r = ui.max_rect();
         let p = ui.painter();
         // Soft animated glow behind the logo.
@@ -380,7 +380,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) -> bool {
             let k = i as f32 / 6.0;
             let pulse = 1.0 + 0.04 * ((app.time * 1.6) as f32 + k * 3.0).sin();
             let a = (1.0 - k) * 0.10 * fade;
-            p.circle_filled(c, (60.0 + 70.0 * k) * pulse, Color32::from_rgb((BG.r() as f32 + (acc.r() as f32 - BG.r() as f32) * a) as u8, (BG.g() as f32 + (acc.g() as f32 - BG.g() as f32) * a) as u8, (BG.b() as f32 + (acc.b() as f32 - BG.b() as f32) * a) as u8));
+            p.circle_filled(c, (60.0 + 70.0 * k) * pulse, Color32::from_rgb((BG().r() as f32 + (acc.r() as f32 - BG().r() as f32) * a) as u8, (BG().g() as f32 + (acc.g() as f32 - BG().g() as f32) * a) as u8, (BG().b() as f32 + (acc.b() as f32 - BG().b() as f32) * a) as u8));
         }
         if let Some(tex) = &app.icon {
             let s = 92.0 * (0.85 + 0.15 * fade);
@@ -389,15 +389,15 @@ pub fn show(app: &mut App, ctx: &egui::Context) -> bool {
         }
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(egui::Rect::from_center_size(egui::pos2(r.center().x, r.top() + 470.0 + 20.0 * (1.0 - fade)), egui::vec2(520.0, 560.0))), |ui| {
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("AimJuster").font(strong_font(34.0)).color(TEXT));
-                ui.label(RichText::new(format!("v{}  ·  directional aim calibration", aimjuster::APP_VERSION)).size(14.0).color(DIM));
+                ui.label(RichText::new("AimJuster").font(strong_font(34.0)).color(TEXT()));
+                ui.label(RichText::new(format!("v{}  ·  directional aim calibration", aimjuster::APP_VERSION)).size(14.0).color(DIM()));
                 ui.add_space(22.0);
             });
             match &stage {
                 Stage::Welcome => {
-                    egui::Frame::none().fill(CARD).rounding(14.0).inner_margin(egui::Margin::same(22.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(CARD()).rounding(14.0).inner_margin(egui::Margin::same(22.0)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.label(RichText::new("Set up").font(strong_font(18.0)).color(TEXT));
+                        ui.label(RichText::new("Set up").font(strong_font(18.0)).color(TEXT()));
                         ui.add_space(6.0);
                         ui.checkbox(&mut opts.desktop, "Desktop shortcut");
                         ui.checkbox(&mut opts.start_menu, "Start menu shortcut");
@@ -407,8 +407,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) -> bool {
                             ui.checkbox(&mut opts.rawaccel, "Also install Raw Accel: the free, Microsoft-signed mouse driver that carries your settings into games (Windows asks for permission once; restart afterwards)");
                         }
                         ui.add_space(8.0);
-                        ui.label(RichText::new(format!("Installs for you only, no administrator rights: {}", super::theme::show_path(&install_dir()))).size(12.0).color(FAINT));
-                        ui.label(RichText::new("Uninstall any time from Windows Settings → Apps. Your presets and sessions are kept separately.").size(12.0).color(FAINT));
+                        ui.label(RichText::new(format!("Installs for you only, no administrator rights: {}", super::theme::show_path(&install_dir()))).size(12.0).color(FAINT()));
+                        ui.label(RichText::new("Uninstall any time from Windows Settings → Apps. Your presets and sessions are kept separately.").size(12.0).color(FAINT()));
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
                             if primary(ui, "Install", acc).clicked() {
@@ -421,10 +421,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) -> bool {
                     });
                 }
                 Stage::Failed(e) => {
-                    egui::Frame::none().fill(CARD).rounding(14.0).inner_margin(egui::Margin::same(22.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(CARD()).rounding(14.0).inner_margin(egui::Margin::same(22.0)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(RichText::new("Setup didn't finish").font(strong_font(18.0)).color(BAD));
-                        ui.label(RichText::new(e).color(DIM));
+                        ui.label(RichText::new(e).color(DIM()));
                         ui.add_space(12.0);
                         ui.horizontal(|ui| {
                             if primary(ui, "Try again", acc).clicked() {

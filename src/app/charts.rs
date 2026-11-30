@@ -32,7 +32,7 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
         let rr = radius_for(v, r);
         let main = (v - 1.0f64).abs() < 1e-9;
         p.circle_stroke(c, rr, Stroke::new(if main { 1.4 } else { 1.0 }, if main { Color32::from_rgb(70, 82, 104) } else { Color32::from_rgb(34, 41, 56) }));
-        p.text(c + vec2(4.0, -rr - 1.0), Align2::LEFT_BOTTOM, label, FontId::proportional(10.5), FAINT);
+        p.text(c + vec2(4.0, -rr - 1.0), Align2::LEFT_BOTTOM, label, FontId::proportional(10.5), FAINT());
     }
     for k in 0..8 {
         let a = (k as f32 * 45.0).to_radians();
@@ -42,7 +42,7 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
     for (a, name) in [(0.0f32, "Right"), (90.0, "Down"), (180.0, "Left"), (270.0, "Up")] {
         let rad = a.to_radians();
         let at = c + vec2(rad.cos(), rad.sin()) * (r + 16.0);
-        p.text(at, Align2::CENTER_CENTER, name, FontId::proportional(12.0), DIM);
+        p.text(at, Align2::CENTER_CENTER, name, FontId::proportional(12.0), DIM());
     }
     // Layers.
     for layer in layers {
@@ -68,10 +68,10 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
             let rad = (b.angle as f32).to_radians();
             let d = vec2(rad.cos(), rad.sin());
             p.line_segment([c + d * radius_for(b.ratio_lo, r), c + d * radius_for(b.ratio_hi, r)], Stroke::new(3.0, bins_color.linear_multiply(0.35)));
-            p.circle(c + d * radius_for(b.ratio, r), 4.2, bins_color, Stroke::new(1.5, BG));
+            p.circle(c + d * radius_for(b.ratio, r), 4.2, bins_color, Stroke::new(1.5, BG()));
         }
     }
-    p.circle_filled(c, 2.5, DIM);
+    p.circle_filled(c, 2.5, DIM());
     // Legend.
     let mut x = rect.left() + 6.0;
     let y = rect.bottom() - 10.0;
@@ -85,9 +85,9 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
         } else {
             p.line_segment([pos2(x, y), pos2(x + 16.0, y)], Stroke::new(2.4, color));
         }
-        let g = p.layout_no_wrap(label.to_string(), FontId::proportional(12.0), DIM);
+        let g = p.layout_no_wrap(label.to_string(), FontId::proportional(12.0), DIM());
         let w = g.size().x;
-        p.galley(pos2(x + 22.0, y - g.size().y / 2.0), g, DIM);
+        p.galley(pos2(x + 22.0, y - g.size().y / 2.0), g, DIM());
         x += 34.0 + w;
     }
     resp
@@ -95,15 +95,15 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
 
 /// Horizontal before/after bar for an error value (lower is better).
 pub fn before_after(ui: &mut egui::Ui, label: &str, before: f64, after: f64, acc: Color32) {
-    ui.label(egui::RichText::new(label).size(12.5).color(DIM));
+    ui.label(egui::RichText::new(label).size(12.5).color(DIM()));
     let w = ui.available_width().min(420.0);
     let max = before.max(after).max(1e-9) * 1.1;
-    for (name, v, col) in [("Before", before, FAINT), ("After", after, acc)] {
+    for (name, v, col) in [("Before", before, FAINT()), ("After", after, acc)] {
         let (rect, _) = ui.allocate_exact_size(vec2(w, 22.0), Sense::hover());
         let p = ui.painter_at(rect);
-        p.text(rect.left_center(), Align2::LEFT_CENTER, name, FontId::proportional(12.0), DIM);
+        p.text(rect.left_center(), Align2::LEFT_CENTER, name, FontId::proportional(12.0), DIM());
         let bar = egui::Rect::from_min_size(pos2(rect.left() + 56.0, rect.top() + 4.0), vec2(((w - 120.0) as f64 * v / max) as f32, rect.height() - 8.0));
         p.rect_filled(bar, 4.0, col);
-        p.text(pos2(bar.right() + 8.0, rect.center().y), Align2::LEFT_CENTER, format!("{:.1}%", v * 100.0), FontId::proportional(12.5), TEXT);
+        p.text(pos2(bar.right() + 8.0, rect.center().y), Align2::LEFT_CENTER, format!("{:.1}%", v * 100.0), FontId::proportional(12.5), TEXT());
     }
 }

@@ -43,7 +43,7 @@ impl App {
 
         if pads.is_empty() {
             card(ui, "No controller found", |ui| {
-                ui.label(RichText::new("Plug a controller in with a USB cable or pair it over Bluetooth, then press a button. Xbox controllers (and anything that acts as one) are read through XInput; PlayStation DualShock 4 and DualSense from their own reports.").color(DIM));
+                ui.label(RichText::new("Plug a controller in with a USB cable or pair it over Bluetooth, then press a button. Xbox controllers (and anything that acts as one) are read through XInput; PlayStation DualShock 4 and DualSense from their own reports.").color(DIM()));
                 if !PadReader::xinput_available() {
                     ui.label(RichText::new("XInput isn't available on this Windows, so Xbox controllers can't be read.").color(WARN));
                 }
@@ -116,7 +116,7 @@ impl App {
                 }
                 let dot = c + egui::vec2(x * r, -y * r);
                 painter.circle_filled(dot, if pressed { 11.0 } else { 8.0 }, acc);
-                painter.text(c + egui::vec2(0.0, r + 14.0), egui::Align2::CENTER_CENTER, format!("{label}  ({:+.2}, {:+.2})", x, y), egui::FontId::proportional(12.0), DIM);
+                painter.text(c + egui::vec2(0.0, r + 14.0), egui::Align2::CENTER_CENTER, format!("{label}  ({:+.2}, {:+.2})", x, y), egui::FontId::proportional(12.0), DIM());
             };
             let cy = rect.top() + 90.0;
             stick(egui::pos2(rect.left() + 90.0, cy), s.lx, s.ly, dz.map(|d| d.0).unwrap_or(0.0), "Left stick", s.pressed(btn::LS), &trails.0);
@@ -127,7 +127,7 @@ impl App {
                 painter.rect_filled(bar, 5.0, Color32::from_rgb(18, 22, 30));
                 let fill = egui::Rect::from_min_max(egui::pos2(bar.left(), bar.bottom() - bar.height() * v), bar.max);
                 painter.rect_filled(fill, 5.0, acc);
-                painter.text(egui::pos2(bar.center().x, bar.bottom() + 14.0), egui::Align2::CENTER_CENTER, format!("{label} {:.0}%", v * 100.0), egui::FontId::proportional(12.0), DIM);
+                painter.text(egui::pos2(bar.center().x, bar.bottom() + 14.0), egui::Align2::CENTER_CENTER, format!("{label} {:.0}%", v * 100.0), egui::FontId::proportional(12.0), DIM());
             };
             trig(rect.left() + 380.0, s.lt, if s.kind == pad::PadKind::Xbox { "LT" } else { "L2" });
             trig(rect.left() + 440.0, s.rt, if s.kind == pad::PadKind::Xbox { "RT" } else { "R2" });
@@ -143,14 +143,14 @@ impl App {
                 let row = i / 4;
                 let r = egui::Rect::from_min_size(egui::pos2(bx + col as f32 * 82.0, rect.top() + 20.0 + row as f32 * 40.0), egui::vec2(76.0, 32.0));
                 painter.rect_filled(r, 6.0, if on { acc } else { Color32::from_rgb(26, 32, 43) });
-                painter.text(r.center(), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), if on { Color32::from_rgb(10, 14, 20) } else { TEXT });
+                painter.text(r.center(), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), if on { Color32::from_rgb(10, 14, 20) } else { TEXT() });
             }
             let battery = match (s.battery, s.wired) {
                 (_, true) if s.battery.is_none() => "wired".to_string(),
                 (Some(b), wired) => format!("battery about {b}%{}", if wired { " (charging)" } else { "" }),
                 (None, _) => "battery not reported".into(),
             };
-            ui.label(RichText::new(format!("{}  ·  {battery}", p.id)).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("{}  ·  {battery}", p.id)).size(12.5).color(DIM()));
             if matches!(s.kind, pad::PadKind::DualShock4 | pad::PadKind::DualSense) {
                 ui.label(RichText::new("PlayStation reading follows the controllers' published report layout and hasn't been tried with a real pad on the test PC yet. If a button or stick looks wrong, tell us.").size(12.0).color(WARN));
             }
@@ -185,10 +185,10 @@ impl App {
                     if !ok {
                         missing.push(*l);
                     }
-                    pill(ui, &format!("{} {l}", if ok { "✔" } else { "○" }), if ok { GOOD } else { DIM });
+                    pill(ui, &format!("{} {l}", if ok { "✔" } else { "○" }), if ok { GOOD } else { DIM() });
                 }
             });
-            ui.label(RichText::new(if missing.is_empty() { "Every button answered: none are dead or stuck.".to_string() } else { format!("{} left to press. A button that never lights up may be broken or remapped by other software.", missing.len()) }).size(12.5).color(if missing.is_empty() { GOOD } else { DIM }));
+            ui.label(RichText::new(if missing.is_empty() { "Every button answered: none are dead or stuck.".to_string() } else { format!("{} left to press. A button that never lights up may be broken or remapped by other software.", missing.len()) }).size(12.5).color(if missing.is_empty() { GOOD } else { DIM() }));
             if ui.small_button("Start over").clicked() {
                 self.pad_seen = 0;
             }
@@ -196,7 +196,7 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Stick checks", |ui| {
-            ui.label(RichText::new("Drift: let go of both sticks and press Measure (3 s). Range: then push both sticks all the way round, slowly, for 6 s.").size(12.5).color(DIM));
+            ui.label(RichText::new("Drift: let go of both sticks and press Measure (3 s). Range: then push both sticks all the way round, slowly, for 6 s.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let busy = self.pad_measure.is_some();
                 if primary(ui, if busy && self.pad_measure.as_ref().map(|m| m.kind) == Some(MeasureKind::Drift) { "Hands off…" } else { "Measure drift" }, acc).clicked() && !busy {
@@ -210,16 +210,16 @@ impl App {
                 for (name, d) in [("Left", l), ("Right", r)] {
                     ui.label(match d {
                         Some(d) => RichText::new(format!("{name} stick rests up to {:.1}% off centre → set your game's {} deadzone to about {:.0}%.", d.max * 100.0, name.to_lowercase(), d.deadzone * 100.0)).color(if d.max > 0.08 { WARN } else { GOOD }),
-                        None => RichText::new(format!("{name} stick: not enough samples.")).color(DIM),
+                        None => RichText::new(format!("{name} stick: not enough samples.")).color(DIM()),
                     });
                 }
-                ui.label(RichText::new("The yellow ring on the live view shows that deadzone. Smaller is more responsive; too small and the crosshair creeps on its own.").size(12.0).color(FAINT));
+                ui.label(RichText::new("The yellow ring on the live view shows that deadzone. Smaller is more responsive; too small and the crosshair creeps on its own.").size(12.0).color(FAINT()));
             }
             if let Some((l, r)) = self.pad_results.range {
                 for (name, g) in [("Left", l), ("Right", r)] {
                     ui.label(match g {
                         Some(g) => RichText::new(format!("{name} stick reaches {:.0}% in its weakest direction ({:.0}% on average){}.", g.weakest * 100.0, g.average * 100.0, if g.weakest < 0.92 { ": raise the game's outer deadzone / max input threshold a little, or the stick may be worn" } else { "" })).color(if g.weakest < 0.92 { WARN } else { GOOD }),
-                        None => RichText::new(format!("{name} stick: push it all the way round to measure every direction.")).color(DIM),
+                        None => RichText::new(format!("{name} stick: push it all the way round to measure every direction.")).color(DIM()),
                     });
                 }
             }
@@ -236,7 +236,7 @@ impl App {
                 "Controller aim assist is a setting inside each game (for example its strength or type). AimJuster adds no aim assist that looks at targets: that would be a cheat.",
                 "Controllers are read only while this page is open, or while the overlay shows your controller.",
             ] {
-                ui.label(RichText::new(format!("•  {t}")).color(DIM));
+                ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
         });
     }

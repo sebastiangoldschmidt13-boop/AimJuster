@@ -13,10 +13,10 @@ fn tile(ui: &mut egui::Ui, title: &str, sub: &str, acc: Color32, width: f32) -> 
     let hover = ui.ctx().animate_bool(egui::Id::new(("tile", title)), resp.hovered());
     let r = rect.expand(1.5 * hover);
     let p = ui.painter();
-    p.rect_filled(r, 10.0, CARD_HI);
-    p.rect_stroke(r, 10.0, egui::Stroke::new(1.0 + hover, if hover > 0.0 { acc.linear_multiply(0.4 + 0.6 * hover) } else { LINE }));
-    p.text(r.left_top() + egui::vec2(14.0, 18.0), egui::Align2::LEFT_CENTER, title, strong_font(14.5), TEXT);
-    p.text(r.left_top() + egui::vec2(14.0, 41.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.5), DIM);
+    p.rect_filled(r, 10.0, CARD_HI());
+    p.rect_stroke(r, 10.0, egui::Stroke::new(1.0 + hover, if hover > 0.0 { acc.linear_multiply(0.4 + 0.6 * hover) } else { LINE() }));
+    p.text(r.left_top() + egui::vec2(14.0, 18.0), egui::Align2::LEFT_CENTER, title, strong_font(14.5), TEXT());
+    p.text(r.left_top() + egui::vec2(14.0, 41.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(11.5), DIM());
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -31,7 +31,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 if !cfg!(windows) {
                     let note = super::rawinput::input_note();
-                    pill(ui, if note.is_empty() { "Mouse is read when a round starts" } else if note.starts_with("Window") { "Mouse: window fallback" } else { "Mouse: exact counts" }, DIM);
+                    pill(ui, if note.is_empty() { "Mouse is read when a round starts" } else if note.starts_with("Window") { "Mouse: window fallback" } else { "Mouse: exact counts" }, DIM());
                     return;
                 }
                 let (t, c) = match self.ra.status {
@@ -46,13 +46,13 @@ impl App {
                     Some(f) => format!("Flick curve x{:.2}–x{:.2}", f.slow, f.fast),
                     None if g.curve.is_some() => "Distance correction on".to_string(),
                     None => "No speed curve".to_string(),
-                }, if g.is_some() { acc } else { DIM });
+                }, if g.is_some() { acc } else { DIM() });
                 if self.active.angle_snap > 0.0 {
                     pill(ui, &format!("Straight lines {:.0}°", self.active.angle_snap), acc);
                 }
-                pill(ui, if self.live.is_some() { "Game mode on" } else { "Game mode off" }, if self.live.is_some() { GOOD } else { DIM });
-                pill(ui, if self.settings.overlay_on { "Overlay on" } else { "Overlay off" }, if self.settings.overlay_on { acc } else { DIM });
-                pill(ui, if self.settings.start_with_windows { "Starts with Windows" } else { "Doesn't start with Windows" }, if self.settings.start_with_windows { GOOD } else { DIM });
+                pill(ui, if self.live.is_some() { "Game mode on" } else { "Game mode off" }, if self.live.is_some() { GOOD } else { DIM() });
+                pill(ui, if self.settings.overlay_on { "Overlay on" } else { "Overlay off" }, if self.settings.overlay_on { acc } else { DIM() });
+                pill(ui, if self.settings.start_with_windows { "Starts with Windows" } else { "Doesn't start with Windows" }, if self.settings.start_with_windows { GOOD } else { DIM() });
                 if super::keyboard::paused() {
                     pill(ui, "Keys paused (Ctrl+Alt+End)", WARN);
                 }
@@ -99,7 +99,7 @@ impl App {
                 _ => {}
             }
             if !cfg!(windows) {
-                ui.label(RichText::new("On this system AimJuster measures your aim and gives you the numbers to set: your game's sensitivity and vertical setting, or your mouse's X/Y DPI. The Raw Accel driver, key layout, overlays and controller tools are Windows-only.").size(12.0).color(DIM));
+                ui.label(RichText::new("On this system AimJuster measures your aim and gives you the numbers to set: your game's sensitivity and vertical setting, or your mouse's X/Y DPI. The Raw Accel driver, key layout, overlays and controller tools are Windows-only.").size(12.0).color(DIM()));
             } else if !self.ra.status.eq(&DriverStatus::Running) {
                 ui.label(RichText::new("Your settings only reach games through a mouse driver: install Raw Accel on the Extra tools page (free, about a minute).").size(12.0).color(WARN));
             }

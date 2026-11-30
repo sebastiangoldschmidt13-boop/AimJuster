@@ -57,11 +57,11 @@ impl App {
     pub fn sens_finder_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         card(ui, "Find my best sensitivity", |ui| {
-            ui.label(RichText::new("One round of 60 targets (about two minutes) that mixes five sensitivities, from about 30% slower to 40% faster than now, in a shuffled order so warm-up and tiredness hit them all equally. AimJuster compares how accurate your first flick is, how fast you click and how often you hit at each one, and fits the sensitivity you aim best with.").size(12.5).color(DIM));
+            ui.label(RichText::new("One round of 60 targets (about two minutes) that mixes five sensitivities, from about 30% slower to 40% faster than now, in a shuffled order so warm-up and tiredness hit them all equally. AimJuster compares how accurate your first flick is, how fast you click and how often you hit at each one, and fits the sensitivity you aim best with.").size(12.5).color(DIM()));
             if self.settings.pad_width_cm > 0.0 {
-                ui.label(RichText::new(format!("Your {:.0} cm mousepad is taken into account: only sensitivities where a 180° turn fits on it are tried.", self.settings.pad_width_cm)).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("Your {:.0} cm mousepad is taken into account: only sensitivities where a 180° turn fits on it are tried.", self.settings.pad_width_cm)).size(12.0).color(FAINT()));
             } else {
-                ui.label(RichText::new("Tip: measure your mousepad (Settings) first, so the finder only tries sensitivities that fit it.").size(12.0).color(FAINT));
+                ui.label(RichText::new("Tip: measure your mousepad (Settings) first, so the finder only tries sensitivities that fit it.").size(12.0).color(FAINT()));
             }
             if primary(ui, "Find my best sensitivity", acc).clicked() {
                 self.start_sens_finder();
@@ -70,13 +70,13 @@ impl App {
                 ui.add_space(6.0);
                 egui::Grid::new("sens-finder").num_columns(5).spacing([18.0, 4.0]).show(ui, |ui| {
                     for h in ["cm / 360°", "first-flick error", "time to click", "hits", ""] {
-                        ui.label(RichText::new(h).size(12.0).color(DIM));
+                        ui.label(RichText::new(h).size(12.0).color(DIM()));
                     }
                     ui.end_row();
                     let best = r.levels.iter().min_by(|a, b| a.score.partial_cmp(&b.score).unwrap()).map(|l| l.k);
                     for l in &r.levels {
                         let mark = best == Some(l.k);
-                        let c = if mark { acc } else { TEXT };
+                        let c = if mark { acc } else { TEXT() };
                         ui.label(RichText::new(format!("{:.1}{}", self.cm360_at(l.k), if (l.k - 1.0).abs() < 1e-6 { " (now)" } else { "" })).color(c));
                         ui.label(RichText::new(format!("{:.1}%", l.error * 100.0)).color(c));
                         ui.label(RichText::new(format!("{:.2} s", l.time)).color(c));
@@ -88,7 +88,7 @@ impl App {
                 let cm = self.cm360_at(r.best_k);
                 ui.label(RichText::new(format!("{} Best fit: {:.1} cm/360 ({:+.0}%). Confidence {:.0}%{}.", r.text, cm, (r.best_k - 1.0) * 100.0, r.confidence * 100.0, if r.confidence < 0.6 { ": run it once more to be sure" } else { "" })).color(if r.confidence >= 0.6 { GOOD } else { WARN }));
                 if let Some(a) = aimjuster::core::mousepad::advice(self.settings.pad_width_cm, self.settings.mouse_width_cm, cm) {
-                    ui.label(RichText::new(if a.fits { format!("Fits your mousepad: a 180° turn takes {:.0} cm of {:.0} cm travel.", a.half_turn_cm, a.travel_cm) } else { "That sensitivity wouldn't fit your mousepad for a full 180° sweep.".to_string() }).size(12.0).color(if a.fits { FAINT } else { WARN }));
+                    ui.label(RichText::new(if a.fits { format!("Fits your mousepad: a 180° turn takes {:.0} cm of {:.0} cm travel.", a.half_turn_cm, a.travel_cm) } else { "That sensitivity wouldn't fit your mousepad for a full 180° sweep.".to_string() }).size(12.0).color(if a.fits { FAINT() } else { WARN }));
                 }
                 if (r.best_k - 1.0).abs() >= 0.04 && primary(ui, &format!("Use {:.1} cm/360 (overall sensitivity {:+.0}% in the driver)", cm, (r.best_k - 1.0) * 100.0), acc).clicked() {
                     let mut p = self.active.clone();
@@ -112,7 +112,7 @@ impl App {
                         Err(e) => self.toast(e, BAD),
                     }
                 }
-                ui.label(RichText::new("Prefer to change it in the game instead? Multiply your in-game sensitivity by the same factor and leave the driver alone.").size(12.0).color(FAINT));
+                ui.label(RichText::new("Prefer to change it in the game instead? Multiply your in-game sensitivity by the same factor and leave the driver alone.").size(12.0).color(FAINT()));
             }
         });
     }

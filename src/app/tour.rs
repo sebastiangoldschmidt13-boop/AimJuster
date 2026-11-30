@@ -441,6 +441,73 @@ impl Tour {
                 self.frames = 0;
                 return;
             }
+            28 => {
+                // The Design page: designs and colours.
+                if f == 1 {
+                    app.page = Page::Design;
+                    app.scroll_frac = Some(0.0);
+                }
+                if f > 10 {
+                    self.shoot(ctx, "26_design");
+                }
+            }
+            29 => {
+                // The crosshair editor.
+                if f == 1 {
+                    app.settings.design.crosshair.dot = true;
+                    app.settings.design.crosshair.outer.show = true;
+                    app.scroll_frac = Some(0.62);
+                }
+                if f > 10 {
+                    self.shoot(ctx, "27_design_crosshair");
+                }
+            }
+            30 => {
+                // Paint your own.
+                if f == 1 {
+                    let c = &mut app.settings.design.crosshair;
+                    c.lines_to_painted(21);
+                    for i in 0..4 {
+                        c.painted.set_mirrored(3 + i, 3 + i, aimjuster::core::crosshair::rgba([255, 80, 80], 1.0), true, true);
+                    }
+                    c.mode = aimjuster::core::crosshair::Mode::Painted;
+                }
+                if f > 10 {
+                    self.shoot(ctx, "28_design_paint");
+                }
+            }
+            31 => {
+                // Import and export.
+                if f == 1 {
+                    app.settings.design.crosshair.mode = aimjuster::core::crosshair::Mode::Lines;
+                    app.scroll_frac = Some(1.0);
+                }
+                if f > 10 {
+                    self.shoot(ctx, "29_design_export");
+                }
+            }
+            32..=38 => {
+                // Every design, on the Home page.
+                let d = aimjuster::core::design::Design::ALL[(self.step - 32) as usize];
+                if f == 1 {
+                    app.scroll_frac = Some(0.0);
+                    app.page = Page::Home;
+                    app.settings.design.design = d;
+                    app.restyle(ctx);
+                }
+                if f > 12 {
+                    let name = format!("30_look_{}", d.name().to_lowercase());
+                    self.shoot(ctx, &name);
+                }
+            }
+            39 => {
+                app.settings.design = aimjuster::core::design::DesignSettings::default();
+                app.restyle(ctx);
+                app.scroll_frac = None;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
             _ => {
                 self.log.push(format!("tour finished in {:.1}s", self.started.elapsed().as_secs_f64()));
                 self.save_log();

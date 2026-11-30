@@ -4,6 +4,8 @@
 pub mod arena3d;
 pub mod changelog_ui;
 pub mod charts;
+pub mod colorwheel;
+pub mod design_page;
 pub mod checks;
 pub mod inputmon;
 pub mod keyboard;
@@ -59,12 +61,13 @@ pub enum Page {
     Tools,
     GameMode,
     Presets,
+    Design,
     Settings,
     About,
 }
 
 impl Page {
-    const NAV: [(Page, &'static str); 15] = [
+    const NAV: [(Page, &'static str); 16] = [
         (Page::Home, "Home"),
         (Page::Calibrate, "Calibrate"),
         (Page::Results, "Results"),
@@ -78,6 +81,7 @@ impl Page {
         (Page::Tools, "Extra tools"),
         (Page::GameMode, "Game mode"),
         (Page::Presets, "Presets"),
+        (Page::Design, "Design"),
         (Page::Settings, "Settings"),
         (Page::About, "About"),
     ];
@@ -256,6 +260,8 @@ pub struct App {
     pub update_window: bool,
     pub update_checked_at: f64,
     pub update_popup_shown: bool,
+    /// Design page state that isn't saved (tabs, import field, paint tool).
+    pub design_ui: design_page::DesignUi,
     /// Tour only: draw the release banner over the whole window for a picture.
     pub banner_full: bool,
     /// 3D flick test (takes over the window while it runs) and its last result.
@@ -281,7 +287,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, dir: PathBuf, tour_dir: Option<PathBuf>) -> App {
         theme::install_fonts(&cc.egui_ctx);
         let settings = Settings::load(&dir);
-        theme::apply_style(&cc.egui_ctx, accent(settings.accent));
+        theme::set_design(&cc.egui_ctx, settings.design.design, settings.design.own_bg, accent(settings.accent));
         let icon = {
             let px = aimjuster::core::icon::render(96);
             let img = egui::ColorImage::from_rgba_unmultiplied([96, 96], &px);
@@ -408,6 +414,7 @@ impl App {
             update_window: false,
             update_checked_at: -1.0,
             update_popup_shown: false,
+            design_ui: design_page::DesignUi::default(),
             banner_full: false,
             arena: None,
             arena_last: None,
@@ -602,7 +609,7 @@ impl App {
         let Ok(r) = rx.try_recv() else { return };
         self.tuning = None;
         if !r.changes {
-            self.tune_msg = Some((r.message, DIM));
+            self.tune_msg = Some((r.message, DIM()));
             return;
         }
         let before = self.active.clone();
@@ -655,7 +662,7 @@ impl App {
         if let Some(l) = &self.live {
             l.refresh();
         }
-        self.tune_msg = Some(("Auto-tune change undone.".into(), DIM));
+        self.tune_msg = Some(("Auto-tune change undone.".into(), DIM()));
     }
 
     /// Re-run the Coach on this session's flicks (cheap: parsing ~100 flicks).
@@ -687,6 +694,11 @@ impl App {
 
     pub fn acc(&self) -> Color32 {
         accent(self.settings.accent)
+    }
+
+    /// Apply the chosen design, background and accent to the whole interface.
+    pub fn restyle(&self, ctx: &egui::Context) {
+        theme::set_design(ctx, self.settings.design.design, self.settings.design.own_bg, self.acc());
     }
 
     pub fn games(&self) -> Vec<Game> {
@@ -882,7 +894,7 @@ impl App {
         if t.exit == Exit::Cancelled {
             self.flick_test = false;
             self.sens_find = None;
-            self.toast("Discarded.", DIM);
+            self.toast("Discarded.", DIM());
             return;
         }
         if self.flick_test {
@@ -1024,8 +1036,8 @@ impl App {
             }
             ui.vertical(|ui| {
                 ui.add_space(1.0);
-                ui.label(RichText::new("AimJuster").font(strong_font(19.0)).color(TEXT));
-                ui.label(RichText::new(format!("v{}", aimjuster::APP_VERSION)).size(11.0).color(FAINT));
+                ui.label(RichText::new("AimJuster").font(strong_font(19.0)).color(TEXT()));
+                ui.label(RichText::new(format!("v{}", aimjuster::APP_VERSION)).size(11.0).color(FAINT()));
             });
         });
         ui.add_space(14.0);
@@ -1036,7 +1048,7 @@ impl App {
             ("AIM", &[Page::Home, Page::Calibrate, Page::Results, Page::Coach, Page::Verify]),
             ("MOUSE", &[Page::Apply, Page::Flick, Page::Presets]),
             ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller]),
-            ("SETUP", &[Page::GameMode, Page::Tools, Page::Settings, Page::About]),
+            ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Settings, Page::About]),
         ];
         let label_of = |page: Page| Page::NAV.iter().find(|(p, _)| *p == page).map(|(_, l)| *l).unwrap_or("");
         let bottom_reserve = if self.update_available().is_some() { 196.0 } else { 134.0 };
@@ -1051,7 +1063,7 @@ impl App {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.add_space(20.0);
-                    ui.label(RichText::new(title).size(10.5).color(FAINT).strong());
+                    ui.label(RichText::new(title).size(10.5).color(FAINT()).strong());
                 });
                 for page in pages {
                     let selected = self.page == page;
@@ -1059,10 +1071,10 @@ impl App {
                     let p = ui.painter_at(rect);
                     let hover = ui.ctx().animate_bool(egui::Id::new(("nav-hover", label_of(page))), resp.hovered());
                     if selected {
-                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, CARD_HI);
+                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, CARD_HI());
                         selected_y = Some((rect.left(), rect.top()));
                     } else if hover > 0.0 {
-                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, Color32::from_rgba_unmultiplied(34, 41, 56, (255.0 * hover) as u8));
+                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, theme::see_through(theme::CARD_HI(), 0.8 * hover));
                     }
                     let badge = match page {
                         Page::Results if self.result.as_ref().map(|r| r.ok).unwrap_or(false) => Some(GOOD),
@@ -1072,7 +1084,7 @@ impl App {
                         _ => None,
                     };
                     // Hovered entries slide a little to the right.
-                    p.text(rect.left_center() + egui::vec2(20.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, label_of(page), egui::FontId::proportional(14.5), if selected { TEXT } else { DIM });
+                    p.text(rect.left_center() + egui::vec2(20.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, label_of(page), egui::FontId::proportional(14.5), if selected { TEXT() } else { DIM() });
                     if let Some(c) = badge {
                         p.circle_filled(rect.right_center() - egui::vec2(18.0, 0.0), 3.5, c);
                     }
@@ -1092,13 +1104,13 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(10.0);
                 let note = if self.settings.run_in_background && tray::running() { "Closing keeps it in the tray." } else { "Nothing runs after you close this." };
-                ui.label(RichText::new(note).size(11.0).color(FAINT));
+                ui.label(RichText::new(note).size(11.0).color(FAINT()));
             });
             ui.add_space(4.0);
-            egui::Frame::none().fill(CARD).rounding(10.0).inner_margin(egui::Margin::same(10.0)).outer_margin(egui::Margin::symmetric(8.0, 0.0)).show(ui, |ui| {
+            egui::Frame::none().fill(CARD()).rounding(10.0).inner_margin(egui::Margin::same(10.0)).outer_margin(egui::Margin::symmetric(8.0, 0.0)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Active profile").size(11.0).color(FAINT));
-                ui.label(RichText::new(&self.active.name).size(13.5).color(TEXT));
+                ui.label(RichText::new("Active profile").size(11.0).color(FAINT()));
+                ui.label(RichText::new(&self.active.name).size(13.5).color(TEXT()));
                 let p = self.active.profile;
                 ui.label(RichText::new(format!("V {}  L {}  U {}", pct(p.yx), pct(p.left), pct(p.up))).size(11.5).color(acc));
             });
@@ -1196,7 +1208,7 @@ impl eframe::App for App {
             let acc = self.acc();
             let sec = changelog_ui::latest_section();
             let icon = self.icon.clone();
-            egui::CentralPanel::default().frame(egui::Frame::none().fill(theme::BG)).show(ctx, |ui| {
+            egui::CentralPanel::default().frame(egui::Frame::none().fill(theme::BG())).show(ctx, |ui| {
                 let h = ui.available_height();
                 ui.add_space(((h - 320.0) / 2.0).max(0.0));
                 changelog_ui::banner(ui, 320.0, &changelog_ui::section_version(sec), changelog_ui::count_changes(sec), acc, icon.as_ref());
@@ -1282,11 +1294,16 @@ impl eframe::App for App {
         if self.analyzing.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
+        // Your crosshair for the trainer and the 3D test (only when they run).
+        if self.arena.is_some() || self.trainer.is_some() {
+            let use_it = self.settings.design.crosshair_in_trainer;
+            design_page::share_crosshair(ctx, use_it.then_some(&self.settings.design.crosshair));
+        }
         // Trainer takes the whole window.
         if self.arena.is_some() {
             let acc = self.acc();
             let mut done = false;
-            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG)).show(ctx, |ui| {
+            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
                 if let Some(a) = &mut self.arena {
                     done = a.ui(ui, acc);
                 }
@@ -1306,7 +1323,7 @@ impl eframe::App for App {
             let acc = self.acc();
             let sim = self.trainer_sim;
             let mut exit = Exit::Running;
-            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG)).show(ctx, |ui| {
+            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
                 if let Some(t) = &mut self.trainer {
                     exit = t.ui(ui, acc, sim);
                 }
@@ -1316,8 +1333,15 @@ impl eframe::App for App {
             }
             return;
         }
-        egui::SidePanel::left("nav").exact_width(214.0).resizable(false).frame(egui::Frame::none().fill(PANEL).stroke(egui::Stroke::new(1.0, LINE))).show(ctx, |ui| self.sidebar(ui));
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin { left: 30.0, right: 30.0, top: 26.0, bottom: 20.0 })).show(ctx, |ui| {
+        // The design's background (moving for every design but Classic, unless motion is off or
+        // the window is in the background), then the sidebar and the page over it.
+        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && focused && theme::background_moves();
+        theme::paint_background(ctx, self.acc(), if animate { self.time } else { 0.0 });
+        if animate {
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        }
+        egui::SidePanel::left("nav").exact_width(214.0).resizable(false).frame(egui::Frame::none().fill(theme::panel_fill()).stroke(egui::Stroke::new(1.0, LINE()))).show(ctx, |ui| self.sidebar(ui));
+        egui::CentralPanel::default().frame(egui::Frame::none().inner_margin(egui::Margin { left: 30.0, right: 30.0, top: 26.0, bottom: 20.0 })).show(ctx, |ui| {
             // Fixed content width (leaving room for the scrollbar) so cards never run past the edge.
             let w = (ui.available_width() - 16.0).clamp(600.0, 1080.0);
             // Each page keeps its own scroll position.
@@ -1349,7 +1373,7 @@ impl eframe::App for App {
                 }
                 if !self.page.available() {
                     theme::card(ui, "Windows only", |ui| {
-                        ui.label(RichText::new("This page needs Windows: the Raw Accel mouse driver, keyboard hooks, controller reading or game detection. Calibration, results, the coach, the sensitivity finder, the 3D flick test and the game and DPI numbers work on this system.").size(13.0).color(DIM));
+                        ui.label(RichText::new("This page needs Windows: the Raw Accel mouse driver, keyboard hooks, controller reading or game detection. Calibration, results, the coach, the sensitivity finder, the 3D flick test and the game and DPI numbers work on this system.").size(13.0).color(DIM()));
                     });
                     self.page = Page::Home;
                 } else { match self.page {
@@ -1366,6 +1390,7 @@ impl eframe::App for App {
                     Page::Controller => self.page_controller(ui),
                     Page::Tools => self.page_tools(ui),
                     Page::Presets => self.page_presets(ui),
+                    Page::Design => self.page_design(ui),
                     Page::Settings => self.page_settings(ui),
                     Page::About => self.page_about(ui),
                 } }
@@ -1395,8 +1420,8 @@ impl eframe::App for App {
                 self.toast = None;
             } else {
                 egui::Area::new(egui::Id::new("toast")).anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(107.0, -26.0)).show(ctx, |ui| {
-                    egui::Frame::none().fill(CARD_HI).stroke(egui::Stroke::new(1.0, color.linear_multiply(0.7))).rounding(10.0).inner_margin(egui::Margin::symmetric(16.0, 10.0)).show(ui, |ui| {
-                        ui.label(RichText::new(text).color(TEXT));
+                    egui::Frame::none().fill(CARD_HI()).stroke(egui::Stroke::new(1.0, color.linear_multiply(0.7))).rounding(10.0).inner_margin(egui::Margin::symmetric(16.0, 10.0)).show(ui, |ui| {
+                        ui.label(RichText::new(text).color(TEXT()));
                     });
                 });
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));

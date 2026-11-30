@@ -154,7 +154,7 @@ impl App {
                     self.layout_capture = if self.layout_capture == 1 { 0 } else { 1 };
                 }
             });
-            ui.label(RichText::new("Keys light up as you press them, here and in any other window. Outlined keys have something set. Ctrl+Alt+End always pauses everything (it can't be rebound).").size(12.0).color(FAINT));
+            ui.label(RichText::new("Keys light up as you press them, here and in any other window. Outlined keys have something set. Ctrl+Alt+End always pauses everything (it can't be rebound).").size(12.0).color(FAINT()));
             ui.add_space(6.0);
             let rows = keys::layout();
             let units = rows.iter().map(|r| r.iter().map(|k| k.2).sum::<f32>()).fold(0.0f32, f32::max);
@@ -195,7 +195,7 @@ impl App {
                     p.rect_stroke(r.expand(2.0 * glow), 7.0, egui::Stroke::new(2.0, acc.linear_multiply(0.6 * glow)));
                 }
                 p.rect_stroke(r, 5.0, egui::Stroke::new(if is_bound { 1.8 } else { 1.0 }, if is_bound { acc } else { Color32::from_rgb(48, 56, 72) }));
-                let tc = if is_sel || glow > 0.6 { Color32::from_rgb(10, 14, 20) } else if enabled { TEXT } else { FAINT };
+                let tc = if is_sel || glow > 0.6 { Color32::from_rgb(10, 14, 20) } else if enabled { TEXT() } else { FAINT() };
                 let size = if label.chars().count() > 4 { (u * 0.26).max(9.0) } else { (u * 0.34).max(10.0) };
                 p.text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(size), tc);
                 if enabled {
@@ -242,7 +242,7 @@ impl App {
                 p.line_segment([to(w[0].0, w[0].1), to(w[1].0, w[1].1)], egui::Stroke::new(2.0, acc.linear_multiply(1.0 - age)));
             }
             p.circle_filled(to(mpos.0, mpos.1), 4.5, acc);
-            ui.label(RichText::new("Mouse: middle button and the two side buttons (back, forward) can do anything. Left and right click stay as they are, so a mistake can never lock you out.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Mouse: middle button and the two side buttons (back, forward) can do anything. Left and right click stay as they are, so a mistake can never lock you out.").size(12.0).color(FAINT()));
         });
         if let Some(vk) = clicked {
             let bindings = self.settings.keys.bindings.clone();
@@ -265,7 +265,7 @@ impl App {
             card(ui, &format!("{}", keys::key_name(key)), |ui| {
                 let e = &mut self.layout;
                 egui::Grid::new("layout-edit").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Does").color(DIM));
+                    ui.label(RichText::new("Does").color(DIM()));
                     egui::ComboBox::from_id_salt("layout-kind").width(260.0).selected_text(KINDS[e.kind]).show_ui(ui, |ui| {
                         for (i, k) in KINDS.iter().enumerate() {
                             ui.selectable_value(&mut e.kind, i, *k);
@@ -274,7 +274,7 @@ impl App {
                     ui.end_row();
                     match e.kind {
                         1 => {
-                            ui.label(RichText::new("Acts as").color(DIM));
+                            ui.label(RichText::new("Acts as").color(DIM()));
                             ui.horizontal(|ui| {
                                 egui::ComboBox::from_id_salt("layout-to").width(200.0).selected_text(keys::key_name(e.to)).show_ui(ui, |ui| {
                                     for &k in &all_keys {
@@ -288,14 +288,14 @@ impl App {
                             ui.end_row();
                         }
                         3 => {
-                            ui.label(RichText::new("Text").color(DIM));
+                            ui.label(RichText::new("Text").color(DIM()));
                             ui.add(egui::TextEdit::singleline(&mut e.text).desired_width(320.0).hint_text("what the key types"));
                             ui.end_row();
                         }
                         4 => {
-                            ui.label(RichText::new("Shortcut").color(DIM));
+                            ui.label(RichText::new("Shortcut").color(DIM()));
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(if e.combo.is_empty() { "(add keys)".to_string() } else { e.combo.iter().map(|k| keys::key_name(*k)).collect::<Vec<_>>().join(" + ") }).color(TEXT));
+                                ui.label(RichText::new(if e.combo.is_empty() { "(add keys)".to_string() } else { e.combo.iter().map(|k| keys::key_name(*k)).collect::<Vec<_>>().join(" + ") }).color(TEXT()));
                                 egui::ComboBox::from_id_salt("layout-combo").width(140.0).selected_text(keys::key_name(e.combo_pick)).show_ui(ui, |ui| {
                                     for &k in &all_keys {
                                         ui.selectable_value(&mut e.combo_pick, k, keys::key_name(k));
@@ -317,7 +317,7 @@ impl App {
                             ui.end_row();
                         }
                         5 => {
-                            ui.label(RichText::new("Function").color(DIM));
+                            ui.label(RichText::new("Function").color(DIM()));
                             egui::ComboBox::from_id_salt("layout-app").width(220.0).selected_text(APP_ACTIONS[e.app]).show_ui(ui, |ui| {
                                 for (i, a) in APP_ACTIONS.iter().enumerate() {
                                     ui.selectable_value(&mut e.app, i, *a);
@@ -325,7 +325,7 @@ impl App {
                             });
                             ui.end_row();
                             if e.app == 2 {
-                                ui.label(RichText::new("Preset").color(DIM));
+                                ui.label(RichText::new("Preset").color(DIM()));
                                 egui::ComboBox::from_id_salt("layout-preset").width(220.0).selected_text(if e.preset.is_empty() { "pick one" } else { e.preset.as_str() }).show_ui(ui, |ui| {
                                     for n in &names {
                                         ui.selectable_value(&mut e.preset, n.clone(), n);
@@ -337,7 +337,7 @@ impl App {
                         _ => {}
                     }
                     if e.kind != 0 {
-                        ui.label(RichText::new("Where").color(DIM));
+                        ui.label(RichText::new("Where").color(DIM()));
                         let place = match e.only.first() {
                             None => "everywhere".to_string(),
                             Some(o) => format!("only in {}", games.iter().find(|(es, _)| es.contains(o)).map(|(_, n)| n.clone()).unwrap_or_else(|| o.clone())),
@@ -357,7 +357,7 @@ impl App {
                     1 | 2 => "Not applied in kernel anti-cheat games (VALORANT, FACEIT).",
                     _ => "Choose what the key does, then Save.",
                 };
-                ui.label(RichText::new(note).size(12.0).color(FAINT));
+                ui.label(RichText::new(note).size(12.0).color(FAINT()));
                 ui.horizontal(|ui| {
                     let ok = e.kind == 0 || e.action().is_some();
                     if primary(ui, if e.kind == 0 { "Set back to normal" } else { "Save" }, acc).clicked() && ok {
@@ -391,9 +391,9 @@ impl App {
                 v
             };
             let presses: u32 = self.live_keys.presses.values().sum();
-            ui.label(RichText::new(format!("Watching every key and mouse button for chatter: a second press within {:.0} ms of letting go, which no finger can do. A worn switch does it and causes double clicks or doubled letters. {} presses checked so far.", super::inputmon::CHATTER_MS, presses)).size(12.5).color(DIM));
+            ui.label(RichText::new(format!("Watching every key and mouse button for chatter: a second press within {:.0} ms of letting go, which no finger can do. A worn switch does it and causes double clicks or doubled letters. {} presses checked so far.", super::inputmon::CHATTER_MS, presses)).size(12.5).color(DIM()));
             if chatter.is_empty() {
-                ui.label(RichText::new(if presses < 50 { "No chatter yet. Type and click normally for a minute to check every switch you use." } else { "✔ No chatter: your switches are clean." }).color(if presses < 50 { DIM } else { GOOD }));
+                ui.label(RichText::new(if presses < 50 { "No chatter yet. Type and click normally for a minute to check every switch you use." } else { "✔ No chatter: your switches are clean." }).color(if presses < 50 { DIM() } else { GOOD }));
             } else {
                 for (k, n) in chatter.iter().take(6) {
                     let name = match k {
@@ -421,20 +421,20 @@ impl App {
                     self.live_keys = Default::default();
                 }
             });
-            ui.label(RichText::new("Only real keyboards and mice count; keys sent by software light up but aren't counted.").size(12.0).color(FAINT));
+            ui.label(RichText::new("Only real keyboards and mice count; keys sent by software light up but aren't counted.").size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         // ------------------------------------------------------------ everything set
         card(ui, "Everything set", |ui| {
             if self.settings.keys.bindings.is_empty() {
-                ui.label(RichText::new("Nothing yet. Click a key above.").color(DIM));
+                ui.label(RichText::new("Nothing yet. Click a key above.").color(DIM()));
             }
             let mut drop = None;
             for (i, b) in self.settings.keys.bindings.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(keys::key_name(b.key)).strong().color(TEXT));
-                    ui.label(RichText::new(keys::describe(&b.action)).color(DIM));
+                    ui.label(RichText::new(keys::key_name(b.key)).strong().color(TEXT()));
+                    ui.label(RichText::new(keys::describe(&b.action)).color(DIM()));
                     if let Some(o) = b.only.first() {
                         ui.label(RichText::new(format!("only in {o}")).size(12.0).color(acc));
                     }
@@ -449,7 +449,7 @@ impl App {
             }
             let older = self.settings.keys.remaps.len() + self.settings.keys.macros.len();
             if older > 0 {
-                ui.label(RichText::new(format!("Plus {older} remap / macro entries on the Keyboard & mouse page (a layout setting on the same key wins).")).size(12.0).color(FAINT));
+                ui.label(RichText::new(format!("Plus {older} remap / macro entries on the Keyboard & mouse page (a layout setting on the same key wins).")).size(12.0).color(FAINT()));
             }
         });
 

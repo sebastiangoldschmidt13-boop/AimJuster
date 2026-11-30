@@ -274,17 +274,23 @@ impl Arena {
         // Crosshair (flashes on a hit).
         let hit_flash = ((now - self.flash) < 0.12) as u8 as f32;
         let cc = if hit_flash > 0.0 { GOOD } else { Color32::WHITE };
-        for (a, b) in [(vec2(-9.0, 0.0), vec2(-3.0, 0.0)), (vec2(3.0, 0.0), vec2(9.0, 0.0)), (vec2(0.0, -9.0), vec2(0.0, -3.0)), (vec2(0.0, 3.0), vec2(0.0, 9.0))] {
-            p.line_segment([c + a, c + b], Stroke::new(2.0, cc));
+        if super::design_page::draw_user_crosshair(ui.ctx(), &p, c) {
+            if hit_flash > 0.0 {
+                p.circle_stroke(c, 16.0, Stroke::new(2.0, GOOD));
+            }
+        } else {
+            for (a, b) in [(vec2(-9.0, 0.0), vec2(-3.0, 0.0)), (vec2(3.0, 0.0), vec2(9.0, 0.0)), (vec2(0.0, -9.0), vec2(0.0, -3.0)), (vec2(0.0, 3.0), vec2(0.0, 9.0))] {
+                p.line_segment([c + a, c + b], Stroke::new(2.0, cc));
+            }
+            p.circle_filled(c, 1.5, cc);
         }
-        p.circle_filled(c, 1.5, cc);
         // HUD.
         let hud = |pos: Pos2, align: egui::Align2, t: String, size: f32, col: Color32| {
             p.text(pos, align, t, egui::FontId::proportional(size), col);
         };
         if !self.started {
-            hud(c + vec2(0.0, -60.0), egui::Align2::CENTER_CENTER, "3D flick test".into(), 28.0, TEXT);
-            hud(c + vec2(0.0, -28.0), egui::Align2::CENTER_CENTER, format!("{TARGETS} targets · your game sensitivity and preset · click to start · Esc to leave"), 15.0, DIM);
+            hud(c + vec2(0.0, -60.0), egui::Align2::CENTER_CENTER, "3D flick test".into(), 28.0, TEXT());
+            hud(c + vec2(0.0, -28.0), egui::Align2::CENTER_CENTER, format!("{TARGETS} targets · your game sensitivity and preset · click to start · Esc to leave"), 15.0, DIM());
         } else if let Some(r) = &self.result {
             let box_ = egui::Rect::from_center_size(c, vec2(460.0, 230.0));
             p.rect_filled(box_, 14.0, Color32::from_rgba_unmultiplied(14, 18, 26, 235));
@@ -297,13 +303,13 @@ impl Arena {
                 format!("Accuracy: {:.0}% ({} hits, {} clicks)", r.hits as f64 / r.clicks.max(1) as f64 * 100.0, r.hits, r.clicks),
             ];
             for (i, l) in lines.iter().enumerate() {
-                hud(box_.left_top() + vec2(30.0, 72.0 + i as f32 * 28.0), egui::Align2::LEFT_CENTER, l.clone(), 16.0, TEXT);
+                hud(box_.left_top() + vec2(30.0, 72.0 + i as f32 * 28.0), egui::Align2::LEFT_CENTER, l.clone(), 16.0, TEXT());
             }
-            hud(box_.center_bottom() - vec2(0.0, 18.0), egui::Align2::CENTER_CENTER, "Esc to go back".into(), 13.0, DIM);
+            hud(box_.center_bottom() - vec2(0.0, 18.0), egui::Align2::CENTER_CENTER, "Esc to go back".into(), 13.0, DIM());
         } else {
-            hud(rect.left_top() + vec2(20.0, 20.0), egui::Align2::LEFT_TOP, format!("{} / {TARGETS}", self.times.len()), 18.0, TEXT);
+            hud(rect.left_top() + vec2(20.0, 20.0), egui::Align2::LEFT_TOP, format!("{} / {TARGETS}", self.times.len()), 18.0, TEXT());
             let last = self.times.last().map(|t| format!("last {:.0} ms", t * 1000.0)).unwrap_or_default();
-            hud(rect.right_top() + vec2(-20.0, 20.0), egui::Align2::RIGHT_TOP, last, 16.0, DIM);
+            hud(rect.right_top() + vec2(-20.0, 20.0), egui::Align2::RIGHT_TOP, last, 16.0, DIM());
         }
         false
     }
@@ -330,7 +336,7 @@ impl App {
     pub fn arena_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         card(ui, "3D flick test", |ui| {
-            ui.label(RichText::new("A 3D room you look around in with your mouse, at your exact game sensitivity, with your active preset and flick curve applied the way your driver applies them. Flick to the spheres and click: AimJuster measures time to hit, how often the first click lands and how far it's off. 30 targets.").size(12.5).color(DIM));
+            ui.label(RichText::new("A 3D room you look around in with your mouse, at your exact game sensitivity, with your active preset and flick curve applied the way your driver applies them. Flick to the spheres and click: AimJuster measures time to hit, how often the first click lands and how far it's off. 30 targets.").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 if primary(ui, "Start the 3D flick test", acc).clicked() {
                     self.start_arena();

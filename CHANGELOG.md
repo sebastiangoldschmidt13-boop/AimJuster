@@ -2,6 +2,22 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.1.0 (2026-11-30)
+
+The design update: make AimJuster look the way you like, and build your own crosshair for your games.
+
+### Design
+- **Design page**: a new page in the sidebar (Setup → Design) for how AimJuster looks and for your own crosshair.
+- **Seven designs**: Classic, Glass, Aurora, Carbon, Terminal, Paper and Clay. Each has its own colours, corners and moving background, and brings pages in its own way: glide, drift, rise with a glow, snap in from the side, type open, drop in, bounce.
+- **Your own background and accent colour**: a colour wheel with a brightness bar, plus hex, R G B and H S V numbers and a key pad for typing a hex code by clicking. Light backgrounds switch the text to dark by themselves.
+- **Calm when it matters**: moving backgrounds pause while you train, while the window is in the background, and with "Fewer animations"; Classic looks exactly like 1.0.
+
+### Crosshair
+- **Crosshair editor**: colour, outline, centre dot, inner and outer lines (length, thickness, gap, opacity) and a T shape, with a zoomed and a real-size preview over a dark, bright, sky or busy background.
+- **Paint your own**: draw a crosshair pixel by pixel on a 15, 21 or 31 grid, with mirroring, an eraser, your own colours and "start from my lines".
+- **Import and export for your games**: VALORANT profile codes and CS2 share codes both ways (older CSGO- codes import too), CS2 console lines, a Minecraft resource pack installed with one click, the values to set in Overwatch 2, a PNG picture, and AimJuster's own code that carries everything, painted pixels included.
+- **Saved crosshairs**: keep as many as you like and switch with one click; optionally use yours in AimJuster's trainer and 3D flick test.
+
 ## v1.0.0 (2026-11-29)
 
 First public release, made by FrDevSpeefe.

@@ -47,9 +47,9 @@ impl App {
         }
 
         card(ui, "Mousepad", |ui| {
-            ui.label(RichText::new("Measure your pad with one slow sweep. AimJuster then tells you whether your sensitivity fits it and, if you know the pad's real width, how accurate your mouse's DPI really is (mice are often a few percent off).").size(12.5).color(DIM));
+            ui.label(RichText::new("Measure your pad with one slow sweep. AimJuster then tells you whether your sensitivity fits it and, if you know the pad's real width, how accurate your mouse's DPI really is (mice are often a few percent off).").size(12.5).color(DIM()));
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Your mouse is about").color(DIM));
+                ui.label(RichText::new("Your mouse is about").color(DIM()));
                 if ui.add(egui::DragValue::new(&mut self.settings.mouse_width_cm).range(3.0..=12.0).speed(0.1).suffix(" cm wide")).changed() {
                     self.save_settings();
                 }
@@ -62,7 +62,7 @@ impl App {
                 } else {
                     "Put the mouse's TOP against the pad's TOP edge, slide it slowly straight down until its bottom touches the BOTTOM edge, then click. Don't lift it."
                 }).font(strong_font(15.0)).color(acc));
-                ui.label(RichText::new(format!("{:.0} counts so far ({:.1} cm at {:.0} DPI). Your mouse driver is neutral while you measure.", counts, cm, self.settings.dpi)).color(DIM));
+                ui.label(RichText::new(format!("{:.0} counts so far ({:.1} cm at {:.0} DPI). Your mouse driver is neutral while you measure.", counts, cm, self.settings.dpi)).color(DIM()));
             } else {
                 ui.horizontal(|ui| {
                     for (axis, label) in [(0u8, "Measure width"), (1u8, "Measure depth")] {
@@ -83,7 +83,7 @@ impl App {
                 let measured = mousepad::pad_size_cm(r.counts, self.settings.dpi, self.settings.mouse_width_cm);
                 let what = if r.axis == 0 { "wide" } else { "deep" };
                 ui.add_space(4.0);
-                ui.label(RichText::new(format!("{:.0} counts → your pad is about {:.1} cm {what} (at the {:.0} DPI you set).", r.counts, measured, self.settings.dpi)).color(TEXT));
+                ui.label(RichText::new(format!("{:.0} counts → your pad is about {:.1} cm {what} (at the {:.0} DPI you set).", r.counts, measured, self.settings.dpi)).color(TEXT()));
                 ui.horizontal(|ui| {
                     if primary(ui, "Save this size", acc).clicked() {
                         if r.axis == 0 {
@@ -97,7 +97,7 @@ impl App {
                 });
                 if r.axis == 0 {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Know the real width (product page)? ").color(DIM));
+                        ui.label(RichText::new("Know the real width (product page)? ").color(DIM()));
                         ui.add(egui::DragValue::new(&mut self.pad_known_w).range(0.0..=200.0).speed(0.5).suffix(" cm"));
                     });
                     if let Some(dpi) = mousepad::true_dpi(r.counts, self.pad_known_w, self.settings.mouse_width_cm) {
@@ -109,7 +109,7 @@ impl App {
                             self.save_settings();
                             self.toast("DPI and mousepad updated: cm/360 and every speed now use your real DPI.", GOOD);
                         }
-                        ui.label(RichText::new("Sweep slowly and straight; a second sweep should agree within about 1%.").size(12.0).color(FAINT));
+                        ui.label(RichText::new("Sweep slowly and straight; a second sweep should agree within about 1%.").size(12.0).color(FAINT()));
                     }
                 }
             }
@@ -119,7 +119,7 @@ impl App {
                 if let Some(a) = mousepad::advice(self.settings.pad_width_cm, self.settings.mouse_width_cm, cm360) {
                     ui.add_space(6.0);
                     let size = if self.settings.pad_height_cm > 0.0 { format!("{:.0} × {:.0} cm", self.settings.pad_width_cm, self.settings.pad_height_cm) } else { format!("{:.0} cm wide", self.settings.pad_width_cm) };
-                    ui.label(RichText::new(format!("Your pad: {size}, {:.0} cm of travel. At {:.1} cm/360 a 180° turn takes {:.1} cm of hand movement.", a.travel_cm, cm360, a.half_turn_cm)).color(TEXT));
+                    ui.label(RichText::new(format!("Your pad: {size}, {:.0} cm of travel. At {:.1} cm/360 a 180° turn takes {:.1} cm of hand movement.", a.travel_cm, cm360, a.half_turn_cm)).color(TEXT()));
                     ui.label(RichText::new(if a.fits {
                         format!("✔ Fits: you can turn around in one sweep with room to spare. Your pad allows down to about {:.0} cm/360 (lower sensitivity) without lifting.", a.max_cm360)
                     } else {

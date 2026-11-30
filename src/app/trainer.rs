@@ -456,7 +456,7 @@ impl Trainer {
         ctx.request_repaint();
 
         let p = ui.painter_at(rect);
-        p.rect_filled(rect, 0.0, BG);
+        p.rect_filled(rect, 0.0, BG());
         let fov_v = self.fov_v.unwrap_or(60.0);
         let ppd = (rect.height() as f64 / fov_v).min(rect.width() as f64 / self.fov_h) as f32;
         let c = rect.center();
@@ -504,16 +504,18 @@ impl Trainer {
                 }
             }
             Phase::Ready => {
-                p.text(c + vec2(0.0, 46.0), Align2::CENTER_CENTER, "hold still", FontId::proportional(13.0), FAINT);
+                p.text(c + vec2(0.0, 46.0), Align2::CENTER_CENTER, "hold still", FontId::proportional(13.0), FAINT());
             }
         }
-        // Crosshair.
-        let cc = Color32::WHITE;
-        for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
-            let d = vec2(dx, dy);
-            p.line_segment([c + d * 5.0, c + d * 14.0], Stroke::new(2.0, cc));
+        // Crosshair: yours from the Design page, or the built-in one.
+        if !super::design_page::draw_user_crosshair(ui.ctx(), &p, c) {
+            let cc = Color32::WHITE;
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                let d = vec2(dx, dy);
+                p.line_segment([c + d * 5.0, c + d * 14.0], Stroke::new(2.0, cc));
+            }
+            p.circle_filled(c, 1.6, cc);
         }
-        p.circle_filled(c, 1.6, cc);
 
         // HUD.
         let title = match self.kind {
@@ -522,22 +524,22 @@ impl Trainer {
             Kind::Practice => "Practice",
             Kind::Drill => "Coach drill",
         };
-        p.text(rect.left_top() + vec2(24.0, 20.0), Align2::LEFT_TOP, title, strong_font(18.0), TEXT);
+        p.text(rect.left_top() + vec2(24.0, 20.0), Align2::LEFT_TOP, title, strong_font(18.0), TEXT());
         let progress = match (self.total(), self.limit) {
             (0, Some(l)) => format!("{} / {}", self.done(), l),
             (0, None) => format!("{} targets", self.done()),
             (t, _) => format!("{} / {}", self.done(), t),
         };
-        p.text(rect.right_top() + vec2(-24.0, 20.0), Align2::RIGHT_TOP, progress, strong_font(18.0), TEXT);
+        p.text(rect.right_top() + vec2(-24.0, 20.0), Align2::RIGHT_TOP, progress, strong_font(18.0), TEXT());
         if self.total() > 0 {
             let bar = Rect::from_min_size(rect.left_top() + vec2(24.0, 50.0), vec2(rect.width() - 48.0, 4.0));
-            p.rect_filled(bar, 2.0, CARD_HI);
+            p.rect_filled(bar, 2.0, CARD_HI());
             let mut fill = bar;
             fill.set_width(bar.width() * self.done() as f32 / self.total() as f32);
             p.rect_filled(fill, 2.0, acc);
         }
         let hint = if matches!(self.kind, Kind::Practice | Kind::Drill) { "Flick and click. Esc to stop." } else { "Flick to each target and click. Don't move until it appears. Esc pauses." };
-        p.text(rect.center_bottom() + vec2(0.0, -24.0), Align2::CENTER_BOTTOM, hint, FontId::proportional(13.0), FAINT);
+        p.text(rect.center_bottom() + vec2(0.0, -24.0), Align2::CENTER_BOTTOM, hint, FontId::proportional(13.0), FAINT());
         if let Some(tip) = &self.tip {
             let step = match self.phase {
                 Phase::Ready => "1  Hold the mouse still — the target appears by itself.",
@@ -545,13 +547,13 @@ impl Trainer {
                 Phase::Feedback => "3  Green ring = hit, amber = miss. The line shows your path.",
             };
             let box_rect = Rect::from_center_size(rect.center_top() + vec2(0.0, 112.0), vec2(620.0, 70.0));
-            p.rect_filled(box_rect, 12.0, CARD.linear_multiply(0.92));
+            p.rect_filled(box_rect, 12.0, CARD().linear_multiply(0.92));
             p.rect_stroke(box_rect, 12.0, Stroke::new(1.0, acc.linear_multiply(0.5)));
             p.text(box_rect.center_top() + vec2(0.0, 18.0), Align2::CENTER_CENTER, tip, strong_font(15.0), acc);
-            p.text(box_rect.center_top() + vec2(0.0, 46.0), Align2::CENTER_CENTER, step, FontId::proportional(13.5), TEXT);
+            p.text(box_rect.center_top() + vec2(0.0, 46.0), Align2::CENTER_CENTER, step, FontId::proportional(13.5), TEXT());
         }
         if self.done() > 0 {
-            p.text(rect.left_bottom() + vec2(24.0, -24.0), Align2::LEFT_BOTTOM, format!("hits {:.0}%", self.hits as f64 * 100.0 / self.done() as f64), FontId::proportional(13.0), DIM);
+            p.text(rect.left_bottom() + vec2(24.0, -24.0), Align2::LEFT_BOTTOM, format!("hits {:.0}%", self.hits as f64 * 100.0 / self.done() as f64), FontId::proportional(13.0), DIM());
         }
         if simulated {
             p.text(rect.right_bottom() + vec2(-24.0, -24.0), Align2::RIGHT_BOTTOM, "simulated player", FontId::proportional(12.0), VIOLET);
@@ -564,7 +566,7 @@ impl Trainer {
                 card(ui, "Paused", |ui| {
                     ui.set_width(340.0);
                     if !self.notice.is_empty() {
-                        ui.label(egui::RichText::new(&self.notice).color(DIM));
+                        ui.label(egui::RichText::new(&self.notice).color(DIM()));
                     }
                     ui.label(format!("{} of {} flicks recorded.", self.done(), self.total().max(self.done())));
                     ui.add_space(8.0);
