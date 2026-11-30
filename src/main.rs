@@ -106,6 +106,8 @@ Usage:
   aimjuster --bench [options]                 accuracy benchmark with simulated players
   aimjuster --tour <dir>                      screenshot tour with a simulated player
   aimjuster --save-check <dir>                change settings, close at once, check they were saved
+  aimjuster --online-check                    account server check (test login from AJ_TEST_EMAIL / AJ_TEST_PASSWORD)
+  aimjuster --audio-check                     audio devices, virtual cable loop test, app mixer (Windows)
   aimjuster --update-check                    ask GitHub for a newer version (AIMJUSTER_UPDATE_FEED=<dir> for a test feed)
   aimjuster --update-now                      download, check and install a newer version (Windows)
   aimjuster --write-icon <dir> [--all-sizes]  write aimjuster.ico and icon-256.png (and 16-1024)
@@ -415,6 +417,41 @@ fn main() {
             Err(e) => println!("GAME MODE FAIL: {e}"),
         }
         std::process::exit(if r.is_ok() { 0 } else { 1 });
+    }
+    // Accounts against the real server (the test login comes from AJ_TEST_EMAIL / AJ_TEST_PASSWORD,
+    // never the command line).
+    if args.iter().any(|a| a == "--online-check") {
+        attach_console();
+        std::process::exit(app::online::self_check());
+    }
+    // Audio: devices, the virtual cable (and its loop test), the app mixer. Never records the mic.
+    #[cfg(windows)]
+    if args.iter().any(|a| a == "--audio-check") {
+        attach_console();
+        let (ins, outs) = app::audio::devices();
+        println!("inputs ({}): {}", ins.len(), ins.join(" | "));
+        println!("outputs ({}): {}", outs.len(), outs.join(" | "));
+        println!("default output: {}", app::mixer::default_output().unwrap_or_else(|| "?".into()));
+        match app::mixer::list() {
+            Ok(rows) => println!("apps with sound ({}): {}", rows.len(), rows.iter().map(|r| format!("{} {:.0}%{}", r.name, r.volume * 100.0, if r.muted { " muted" } else { "" })).collect::<Vec<_>>().join(" | ")),
+            Err(e) => println!("mixer FAIL: {e}"),
+        }
+        let pairs = app::audio::cables(&ins, &outs);
+        if pairs.is_empty() {
+            println!("virtual cable: none installed (the Audio page links VB-CABLE's official download)");
+        }
+        let mut code = 0;
+        for (mic, sink) in pairs {
+            match app::audio::verify_route(&sink, &mic) {
+                Ok(db) => println!("virtual cable: {sink} -> {mic}: loop test PASS ({db:.0} dB)"),
+                Err(e) => {
+                    println!("virtual cable: {sink} -> {mic}: loop test FAIL: {e}");
+                    code = 1;
+                }
+            }
+        }
+        println!("{}", if code == 0 { "AUDIO CHECK PASS" } else { "AUDIO CHECK FAIL" });
+        std::process::exit(code);
     }
     // Updates without the window: what the app would see, and the whole update in one go.
     if args.iter().any(|a| a == "--update-check" || a == "--update-now") {

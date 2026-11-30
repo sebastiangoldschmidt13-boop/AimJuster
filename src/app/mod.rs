@@ -1,19 +1,48 @@
 // SPDX-License-Identifier: MIT
 //! The AimJuster window.
 
+pub mod account_page;
+#[cfg(windows)]
+pub mod audio;
+#[cfg(windows)]
+pub mod audio_page;
+#[cfg(windows)]
+pub mod mixer;
+pub mod appearance;
 pub mod arena3d;
 pub mod changelog_ui;
 pub mod charts;
 pub mod colorwheel;
 pub mod design_page;
+pub mod devices;
+pub mod devices_db;
+pub mod icons;
+pub mod sens_page;
+pub mod training_page;
 #[cfg(windows)]
 pub mod driver_files;
+pub mod feedback;
+pub mod gunsprites;
+pub mod i18n;
+pub mod online;
+pub mod quicksetup;
 pub mod checks;
 pub mod inputmon;
 pub mod keyboard;
 pub mod layout_page;
 pub mod home_quick;
 pub mod live;
+pub mod profile;
+pub mod onboard;
+pub mod promo;
+pub mod results;
+pub mod shortcuts;
+pub mod support;
+pub mod lowdelay;
+pub mod mcbridge;
+pub mod mcduel;
+pub mod mcrender;
+pub mod mcskin;
 pub mod mousepad_ui;
 pub mod overlay;
 pub mod sensfind_ui;
@@ -51,6 +80,13 @@ use trainer::{Exit, Kind, Trainer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Home,
+    Training,
+    Skills,
+    Challenge,
+    Rank,
+    League,
+    Stats,
+    Sensitivity,
     Calibrate,
     Results,
     Coach,
@@ -60,17 +96,27 @@ pub enum Page {
     Keys,
     Layout,
     Controller,
+    Audio,
     Tools,
     GameMode,
     Presets,
     Design,
+    Profile,
     Settings,
+    Support,
     About,
 }
 
 impl Page {
-    const NAV: [(Page, &'static str); 16] = [
+    const NAV: [(Page, &'static str); 26] = [
         (Page::Home, "Home"),
+        (Page::Training, "Training path"),
+        (Page::Skills, "Skills training"),
+        (Page::Challenge, "Daily challenge"),
+        (Page::Rank, "Aim rank"),
+        (Page::League, "League"),
+        (Page::Stats, "Stats & progress"),
+        (Page::Sensitivity, "Sensitivity"),
         (Page::Calibrate, "Calibrate"),
         (Page::Results, "Results"),
         (Page::Coach, "Coach"),
@@ -80,18 +126,21 @@ impl Page {
         (Page::Keys, "Keyboard & mouse"),
         (Page::Layout, "Key layout"),
         (Page::Controller, "Controller"),
+        (Page::Audio, "Audio & microphone"),
         (Page::Tools, "Extra tools"),
         (Page::GameMode, "Game mode"),
         (Page::Presets, "Presets"),
         (Page::Design, "Design"),
         (Page::Settings, "Settings"),
+        (Page::Profile, "Profile"),
+        (Page::Support, "Help & support"),
         (Page::About, "About"),
     ];
 
     /// Pages that need Windows (the mouse driver, keyboard hooks, controllers, game detection)
     /// are left out of the Linux and macOS builds.
     pub fn available(self) -> bool {
-        cfg!(windows) || !matches!(self, Page::Flick | Page::Keys | Page::Layout | Page::Controller | Page::Tools | Page::GameMode)
+        cfg!(windows) || !matches!(self, Page::Flick | Page::Keys | Page::Layout | Page::Controller | Page::Audio | Page::Tools | Page::GameMode)
     }
 }
 
@@ -108,6 +157,8 @@ pub struct RaState {
 }
 
 pub struct App {
+    /// egui's handle (for loading textures outside a frame).
+    ctx: egui::Context,
     pub dir: PathBuf,
     pub settings: Settings,
     pub custom_games: Vec<Game>,
@@ -264,6 +315,38 @@ pub struct App {
     pub update_popup_shown: bool,
     /// Design page state that isn't saved (tabs, import field, paint tool).
     pub design_ui: design_page::DesignUi,
+    /// Training (path, skills, challenge, rank, league, stats): saved progress and page state.
+    pub training: training_page::TrainingUi,
+    /// Account: the welcome screen, the signed-in player.
+    pub account: account_page::AccountUi,
+    /// The chosen gun's frames, decoded once.
+    gun_cache: Option<std::sync::Arc<gunsprites::GunSprites>>,
+    /// Block-game practice (bridging), full window while it runs.
+    pub mc: Option<mcbridge::McBridge>,
+    /// Block-game 1v1, full window while it runs.
+    pub duel: Option<mcduel::McDuel>,
+    /// Your devices card: what's plugged in, the search and list.
+    pub devices: devices_db::DeviceUi,
+    pub promo: promo::PromoState,
+    pub results: results::ResultsUi,
+    /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
+    #[cfg(windows)]
+    pub audio: audio_page::AudioUi,
+    pub profile: profile::ProfileUi,
+    /// Settings → Shortcuts: the action waiting for its new keys.
+    pub shortcut_capture: Option<String>,
+    pub delay: lowdelay::DelayUi,
+    /// A settings file waiting for "Import" on the Settings page.
+    pub pending_import: Option<PathBuf>,
+    /// Quick setup: the step showing (None = not showing).
+    pub setup_step: Option<usize>,
+    tutorial_offered: bool,
+    /// Using the app with a controller, and what it asked for this frame.
+    pub padnav: feedback::PadNav,
+    pad_actions: feedback::PadActions,
+    last_page_sound: Page,
+    /// Sensitivity page (converter, new-mouse matcher) state.
+    pub sens_ui: sens_page::SensUi,
     /// Settings saving: when the file was last written, whether a write waits (fast slider
     /// drags are bundled), and the last text written (unchanged settings aren't rewritten).
     pub last_save: f64,
@@ -278,6 +361,8 @@ pub struct App {
     pub save_check: bool,
     /// AIMJUSTER_MEASURE=1: animate as if focused (for measuring CPU use).
     pub measure: bool,
+    /// Where the moving background was when it last moved (it rests there while you're idle).
+    pub bg_t: f64,
     pub save_check_frames: u32,
     /// Tour only: draw the release banner over the whole window for a picture.
     pub banner_full: bool,
@@ -302,8 +387,9 @@ pub struct App {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, dir: PathBuf, tour_dir: Option<PathBuf>) -> App {
-        theme::install_fonts(&cc.egui_ctx);
         let settings = Settings::load(&dir);
+        i18n::set(&settings.layout.lang);
+        theme::install_fonts(&cc.egui_ctx, &settings.layout.font, &dir);
         theme::set_design(&cc.egui_ctx, settings.design.design, settings.design.own_bg, accent(settings.accent));
         let icon = {
             let px = aimjuster::core::icon::render(96);
@@ -319,6 +405,7 @@ impl App {
         let custom_games = store::load_custom_games(&dir);
         let ra_dir = settings.rawaccel_dir.clone();
         let mut app = App {
+            ctx: cc.egui_ctx.clone(),
             dir: dir.clone(),
             settings,
             custom_games,
@@ -432,6 +519,26 @@ impl App {
             update_checked_at: -1.0,
             update_popup_shown: false,
             design_ui: design_page::DesignUi::default(),
+            training: training_page::TrainingUi::default(),
+            account: account_page::AccountUi::default(),
+            gun_cache: None,
+            mc: None,
+            duel: None,
+            devices: devices_db::DeviceUi::default(),
+            promo: promo::PromoState::default(),
+            results: results::ResultsUi::default(),
+            #[cfg(windows)]
+            audio: Default::default(),
+            profile: profile::ProfileUi::default(),
+            shortcut_capture: None,
+            delay: lowdelay::DelayUi::default(),
+            pending_import: None,
+            setup_step: None,
+            tutorial_offered: false,
+            padnav: feedback::PadNav::default(),
+            pad_actions: feedback::PadActions::default(),
+            last_page_sound: Page::Home,
+            sens_ui: sens_page::SensUi::default(),
             last_save: -10.0,
             save_pending: false,
             last_saved_json: String::new(),
@@ -439,6 +546,7 @@ impl App {
             last_input: 0.0,
             save_check: false,
             measure: std::env::var("AIMJUSTER_MEASURE").is_ok(),
+            bg_t: 0.0,
             save_check_frames: 0,
             banner_full: false,
             arena: None,
@@ -601,7 +709,7 @@ impl App {
                 if let Some(l) = self.live.take() {
                     l.stop();
                 }
-                self.toast("Game mode needs Raw Accel (set its folder on Apply) or a running AimJuster Driver.", WARN);
+                self.toast(crate::app::i18n::s("Game mode needs Raw Accel (set its folder on Apply) or a running AimJuster Driver."), WARN);
             }
             (false, true, _) => {
                 if let Some(l) = self.live.take() {
@@ -681,7 +789,7 @@ impl App {
             ""
         };
         self.tune_msg = Some((format!("{}{}", r.message, applied), GOOD));
-        self.toast("Auto-tune improved your profile.", GOOD);
+        self.toast(crate::app::i18n::s("Auto-tune improved your profile."), GOOD);
     }
 
     /// Put back the preset as it was before the last auto-tune change.
@@ -716,7 +824,7 @@ impl App {
     /// Start a Coach drill for a focus (built from this session's weak spots).
     pub fn start_drill(&mut self, focus: aimjuster::core::coach::Focus) {
         let (Some(r), Some(c)) = (&self.result, &self.coach) else {
-            self.toast("Run a calibration first: the Coach builds drills from it.", WARN);
+            self.toast(crate::app::i18n::s("Run a calibration first: the Coach builds drills from it."), WARN);
             return;
         };
         let plan = aimjuster::core::coach::plan_drill(focus, r, &c.distance_ratios);
@@ -905,7 +1013,7 @@ impl App {
     pub fn start_trainer(&mut self, kind: Kind, profile: Profile) {
         let dpc = self.deg_per_count();
         if !(dpc > 0.0 && dpc.is_finite()) {
-            self.toast("Set your DPI and sensitivity (or cm/360) first.", WARN);
+            self.toast(crate::app::i18n::s("Set your DPI and sensitivity (or cm/360) first."), WARN);
             self.page = Page::Settings;
             return;
         }
@@ -1089,81 +1197,284 @@ impl App {
 
     // ------------------------------------------------------------------ layout
 
-    fn sidebar(&mut self, ui: &mut egui::Ui) {
+    /// Page groups in the sidebar (Home sits above them).
+    fn nav_sections() -> [(&'static str, &'static [Page]); 6] {
+        [
+            ("TRAIN", &[Page::Training, Page::Skills, Page::Calibrate]),
+            ("COMPETE", &[Page::Rank, Page::Challenge, Page::League]),
+            ("ANALYZE", &[Page::Stats, Page::Results, Page::Coach, Page::Verify]),
+            ("MOUSE", &[Page::Apply, Page::Sensitivity, Page::Flick, Page::Presets]),
+            ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller, Page::Audio]),
+            ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Profile, Page::Settings, Page::Support, Page::About]),
+        ]
+    }
+
+    pub fn page_icon(page: Page) -> icons::Icon {
+        use icons::Icon as I;
+        match page {
+            Page::Home => I::Home,
+            Page::Training => I::Path,
+            Page::Skills => I::Target,
+            Page::Calibrate => I::Crosshair,
+            Page::Rank => I::Shield,
+            Page::Challenge => I::Calendar,
+            Page::League => I::Trophy,
+            Page::Stats => I::Chart,
+            Page::Results => I::Star,
+            Page::Coach => I::Chat,
+            Page::Verify => I::Check,
+            Page::Apply => I::Play,
+            Page::Sensitivity => I::Sliders,
+            Page::Flick => I::Curve,
+            Page::Presets => I::Bookmark,
+            Page::Keys => I::Keyboard,
+            Page::Layout => I::Grid,
+            Page::Controller => I::Gamepad,
+            Page::Audio => I::Mic,
+            Page::GameMode => I::Bolt,
+            Page::Tools => I::Wrench,
+            Page::Design => I::Brush,
+            Page::Settings => I::Gear,
+            Page::Profile => I::User,
+            Page::Support => I::Help,
+            Page::About => I::Info,
+        }
+    }
+
+    fn page_label(page: Page) -> String {
+        i18n::t(Page::NAV.iter().find(|(p, _)| *p == page).map(|(_, l)| *l).unwrap_or("")).into_owned()
+    }
+
+    /// Pages in sidebar order (for LB / RB on a controller).
+    fn page_order() -> Vec<Page> {
+        let mut v = vec![Page::Home];
+        for (_, pages) in Self::nav_sections() {
+            v.extend(pages.iter().copied().filter(|p| p.available()));
+        }
+        v
+    }
+
+    /// Controller page switching, sidebar, Settings; the pointer ring; a soft tick on page change;
+    /// and the polling that lets the window notice the controller while idle.
+    fn apply_pad_actions(&mut self, ctx: &egui::Context) {
+        let a = std::mem::take(&mut self.pad_actions);
+        if a.prev_page || a.next_page {
+            let order = Self::page_order();
+            let i = order.iter().position(|p| *p == self.page).unwrap_or(0) as i64;
+            let n = order.len() as i64;
+            self.page = order[(i + if a.next_page { 1 } else { -1 }).rem_euclid(n) as usize];
+        }
+        if a.toggle_sidebar {
+            self.toggle_tucked();
+        }
+        if a.open_settings {
+            self.page = Page::Settings;
+        }
+        if self.page != self.last_page_sound {
+            self.last_page_sound = self.page;
+            feedback::play(&self.settings.feedback, feedback::Sfx::Tick);
+        }
+        let focused = ctx.input(|i| i.focused);
+        if focused && self.settings.feedback.controller_nav && self.arena.is_none() && self.trainer.is_none() {
+            self.padnav.draw(ctx, self.time, self.acc());
+            // Read the controller about 30 times a second while one is connected; look for one
+            // every 2 s otherwise (a cheap check; the window stays idle in between).
+            ctx.request_repaint_after(std::time::Duration::from_millis(if self.padnav.active() { 33 } else { 2000 }));
+        }
+    }
+
+    pub fn egui_ctx(&self) -> egui::Context {
+        self.ctx.clone()
+    }
+
+    /// The Blender frames for a gun (appearance::GUNS index, usize::MAX = sword), decoded once.
+    pub fn gun_sprites(&mut self, ctx: &egui::Context, gun: usize) -> Option<std::sync::Arc<gunsprites::GunSprites>> {
+        if gun == 0 {
+            return None;
+        }
+        if self.gun_cache.as_ref().map(|g| g.gun) != Some(gun) {
+            self.gun_cache = gunsprites::GunSprites::load(ctx, gun);
+        }
+        self.gun_cache.clone()
+    }
+
+    pub fn toggle_tucked(&mut self) {
+        self.settings.layout.tucked = !self.settings.layout.tucked;
+        self.save_settings();
+    }
+
+    fn page_badge(&self, page: Page) -> Option<Color32> {
+        let ra_running = self.ra.status == DriverStatus::Running;
+        match page {
+            Page::Results if self.result.as_ref().map(|r| r.ok).unwrap_or(false) => Some(GOOD),
+            Page::Results if self.analyzing.is_some() => Some(WARN),
+            Page::Tools if !ra_running && self.tour.is_none() => Some(WARN),
+            Page::GameMode if self.live.is_some() => Some(GOOD),
+            Page::Challenge if self.daily_open() => Some(self.acc()),
+            _ => None,
+        }
+    }
+
+    /// Today's daily challenge has not been played yet (only known once training was opened).
+    fn daily_open(&self) -> bool {
+        let day = aimjuster::core::training::day_of(&store::now_stamp());
+        self.training.progress.as_ref().map(|p| !p.history.iter().any(|h| h.scenario == format!("daily-{day}"))).unwrap_or(false)
+    }
+
+    /// The sidebar, wide (icons and names, groups that open and close) or `narrow` (slid shut:
+    /// icons only, names on hover).
+    fn sidebar(&mut self, ui: &mut egui::Ui, narrow: bool) {
         let acc = self.acc();
-        ui.add_space(18.0);
+        let right = self.settings.layout.side == store::NavSide::Right;
+        ui.add_space(16.0);
         ui.horizontal(|ui| {
-            ui.add_space(6.0);
+            ui.add_space(if narrow { ((ui.available_width() - 34.0) / 2.0).max(0.0) } else { 6.0 });
             if let Some(tex) = &self.icon {
                 ui.add(egui::Image::new(tex).fit_to_exact_size(egui::vec2(34.0, 34.0)));
             }
-            ui.vertical(|ui| {
-                ui.add_space(1.0);
-                ui.label(RichText::new("AimJuster").font(strong_font(19.0)).color(TEXT()));
-                ui.label(RichText::new(format!("v{}", aimjuster::APP_VERSION)).size(11.0).color(FAINT()));
-            });
+            if !narrow {
+                ui.vertical(|ui| {
+                    ui.add_space(1.0);
+                    ui.label(RichText::new(crate::app::i18n::s("AimJuster")).font(strong_font(19.0)).color(TEXT()));
+                    ui.label(RichText::new(format!("v{}", aimjuster::APP_VERSION)).size(11.0).color(FAINT()));
+                });
+            }
         });
-        ui.add_space(14.0);
+        ui.add_space(6.0);
+        // Slide the bar shut / open (also Ctrl+B).
+        {
+            let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::click());
+            let hov = ui.ctx().animate_bool(egui::Id::new("nav-tuck-hover"), resp.hovered());
+            let col = if hov > 0.5 { TEXT() } else { FAINT() };
+            let c = if narrow {
+                r.center()
+            } else if right {
+                r.left_center() + egui::vec2(24.0, 0.0)
+            } else {
+                r.right_center() - egui::vec2(24.0, 0.0)
+            };
+            if hov > 0.0 {
+                ui.painter().rect_filled(egui::Rect::from_center_size(c, egui::vec2(30.0, 24.0)), 6.0, theme::see_through(CARD_HI(), hov));
+            }
+            icons::draw(ui.painter(), egui::Rect::from_center_size(c, egui::vec2(18.0, 18.0)), icons::Icon::Panel, col);
+            let tip = if narrow { "Show the sidebar (Ctrl+B)" } else { "Hide the sidebar (Ctrl+B)" };
+            if resp.on_hover_text(tip).clicked() {
+                self.toggle_tucked();
+            }
+        }
+        ui.add_space(4.0);
         let mut selected_y = None;
-        let ra_running = self.ra.status == DriverStatus::Running;
-        // Pages in four groups, so the list reads as aim / mouse / input devices / setup.
-        let sections: [(&str, &[Page]); 4] = [
-            ("AIM", &[Page::Home, Page::Calibrate, Page::Results, Page::Coach, Page::Verify]),
-            ("MOUSE", &[Page::Apply, Page::Flick, Page::Presets]),
-            ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller]),
-            ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Settings, Page::About]),
-        ];
-        let label_of = |page: Page| Page::NAV.iter().find(|(p, _)| *p == page).map(|(_, l)| *l).unwrap_or("");
-        let bottom_reserve = if self.update_available().is_some() { 196.0 } else { 134.0 };
+        let has_update = self.update_available().is_some();
+        let bottom_reserve = match (narrow, has_update) {
+            (true, true) => 60.0,
+            (true, false) => 16.0,
+            (false, true) => 214.0,
+            (false, false) => 152.0,
+        };
         egui::ScrollArea::vertical().id_salt("nav-scroll").max_height((ui.available_height() - bottom_reserve).max(120.0)).show(ui, |ui| {
             // No gaps between rows: the sections' own spacing does the grouping.
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (title, pages) in sections {
+            let mut groups: Vec<(&str, Vec<Page>, bool)> = vec![("", vec![Page::Home], true)];
+            for (title, pages) in Self::nav_sections() {
                 let pages: Vec<Page> = pages.iter().copied().filter(|p| p.available()).collect();
-                if pages.is_empty() {
+                if !pages.is_empty() {
+                    groups.push((title, pages, false));
+                }
+            }
+            let mut toggle: Option<String> = None;
+            for (title, pages, always_open) in groups {
+                let holds_current = pages.contains(&self.page);
+                // Slid shut, every group shows (there is no header to open it from).
+                let collapsed = !narrow && !always_open && !holds_current && self.settings.nav_collapsed.iter().any(|t| t == title);
+                if !title.is_empty() {
+                    if narrow {
+                        ui.add_space(5.0);
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 6.0), egui::Sense::hover());
+                        ui.painter().line_segment([r.left_center() + egui::vec2(16.0, 0.0), r.right_center() - egui::vec2(16.0, 0.0)], egui::Stroke::new(1.0, LINE()));
+                    } else {
+                        ui.add_space(6.0);
+                        let (hrect, hresp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::click());
+                        let hp = ui.painter_at(hrect);
+                        let hov = ui.ctx().animate_bool(egui::Id::new(("nav-group-hover", title)), hresp.hovered());
+                        let col = if hov > 0.5 { DIM() } else { FAINT() };
+                        hp.text(hrect.left_center() + egui::vec2(20.0, 0.0), egui::Align2::LEFT_CENTER, i18n::t(title), egui::FontId::proportional(10.5), col);
+                        // Chevron: points down when open, right when closed (turns smoothly).
+                        let open_k = ui.ctx().animate_bool_with_time(egui::Id::new(("nav-group-open", title)), !collapsed, 0.15);
+                        let c = hrect.right_center() - egui::vec2(20.0, 0.0);
+                        let ang = (1.0 - open_k) * -std::f32::consts::FRAC_PI_2;
+                        let rot = |x: f32, y: f32| c + egui::vec2(x * ang.cos() - y * ang.sin(), x * ang.sin() + y * ang.cos());
+                        hp.add(egui::Shape::line(vec![rot(-4.0, -2.0), rot(0.0, 2.0), rot(4.0, -2.0)], egui::Stroke::new(1.5, col)));
+                        if hresp.on_hover_text(if collapsed { "Open this group" } else { "Close this group" }).clicked() && !holds_current {
+                            toggle = Some(title.to_string());
+                        }
+                    }
+                }
+                if collapsed {
                     continue;
                 }
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(20.0);
-                    ui.label(RichText::new(title).size(10.5).color(FAINT()).strong());
-                });
                 for page in pages {
                     let selected = self.page == page;
-                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::click());
+                    let h = if narrow { 36.0 } else { 30.0 };
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::click());
                     let p = ui.painter_at(rect);
-                    let hover = ui.ctx().animate_bool(egui::Id::new(("nav-hover", label_of(page))), resp.hovered());
+                    let hover = ui.ctx().animate_bool(egui::Id::new(("nav-hover", Self::page_label(page))), resp.hovered());
+                    let pill = if narrow { egui::Rect::from_center_size(rect.center(), egui::vec2(40.0, 32.0)) } else { rect.shrink2(egui::vec2(4.0, 1.5)) };
                     if selected {
-                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, CARD_HI());
-                        selected_y = Some((rect.left(), rect.top()));
+                        p.rect_filled(pill, 8.0, CARD_HI());
+                        selected_y = Some((rect.left(), rect.top() + (h - 30.0) / 2.0));
                     } else if hover > 0.0 {
-                        p.rect_filled(rect.shrink2(egui::vec2(4.0, 1.5)), 8.0, theme::see_through(theme::CARD_HI(), 0.8 * hover));
+                        p.rect_filled(pill, 8.0, theme::see_through(theme::CARD_HI(), 0.8 * hover));
                     }
-                    let badge = match page {
-                        Page::Results if self.result.as_ref().map(|r| r.ok).unwrap_or(false) => Some(GOOD),
-                        Page::Results if self.analyzing.is_some() => Some(WARN),
-                        Page::Tools if !ra_running && self.tour.is_none() => Some(WARN),
-                        Page::GameMode if self.live.is_some() => Some(GOOD),
-                        _ => None,
-                    };
-                    // Hovered entries slide a little to the right.
-                    p.text(rect.left_center() + egui::vec2(20.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, label_of(page), egui::FontId::proportional(14.5), if selected { TEXT() } else { DIM() });
-                    if let Some(c) = badge {
-                        p.circle_filled(rect.right_center() - egui::vec2(18.0, 0.0), 3.5, c);
+                    let col = if selected { TEXT() } else { DIM() };
+                    let icol = if selected { acc } else { col };
+                    if narrow {
+                        icons::draw(&p, egui::Rect::from_center_size(rect.center(), egui::vec2(19.0, 19.0)), Self::page_icon(page), icol);
+                    } else {
+                        // Hovered entries slide a little to the right.
+                        let ic = rect.left_center() + egui::vec2(27.0 + 3.0 * hover, 0.0);
+                        icons::draw(&p, egui::Rect::from_center_size(ic, egui::vec2(16.0, 16.0)), Self::page_icon(page), icol);
+                        p.text(rect.left_center() + egui::vec2(44.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, Self::page_label(page), egui::FontId::proportional(14.5), col);
                     }
+                    if let Some(c) = self.page_badge(page) {
+                        let at = if narrow { rect.center() + egui::vec2(13.0, -10.0) } else { rect.right_center() - egui::vec2(18.0, 0.0) };
+                        p.circle_filled(at, 3.5, c);
+                    }
+                    tutorial::mark(ui.ctx(), page, rect);
+                    let resp = if narrow { resp.on_hover_text(Self::page_label(page)) } else { resp };
                     if resp.clicked() {
                         self.page = page;
                     }
                 }
             }
+            if let Some(t) = toggle {
+                if let Some(i) = self.settings.nav_collapsed.iter().position(|x| *x == t) {
+                    self.settings.nav_collapsed.remove(i);
+                } else {
+                    self.settings.nav_collapsed.push(t);
+                }
+                self.save_settings();
+            }
         });
         // The accent bar glides to the selected page.
         if let Some((x, y)) = selected_y {
             let gy = ui.ctx().animate_value_with_time(egui::Id::new("nav-bar-y"), y, if self.tour.is_some() { 0.0 } else { 0.18 });
-            ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(x + 4.0, gy + 6.0), egui::vec2(3.0, 18.0)), 2.0, acc);
+            let bx = if right { ui.max_rect().right() - 7.0 } else { x + 4.0 };
+            ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(bx, gy + 6.0), egui::vec2(3.0, 18.0)), 2.0, acc);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
             ui.add_space(14.0);
+            if narrow {
+                if let Some(rel) = self.update_available() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(((ui.available_width() - 36.0) / 2.0).max(0.0));
+                        let b = egui::Button::new(RichText::new("⬆").font(strong_font(15.0)).color(cl(10, 14, 20, on_color(acc)))).fill(acc).rounding(9.0);
+                        if ui.add_sized([36.0, 34.0], b).on_hover_text(format!("Update to v{}", rel.version)).clicked() {
+                            self.update_window = true;
+                        }
+                    });
+                }
+                return;
+            }
             ui.horizontal(|ui| {
                 ui.add_space(10.0);
                 let note = if self.settings.run_in_background && tray::running() { "Closing keeps it in the tray." } else { "Nothing runs after you close this." };
@@ -1171,14 +1482,69 @@ impl App {
             });
             ui.add_space(4.0);
             egui::Frame::none().fill(CARD()).rounding(10.0).inner_margin(egui::Margin::same(10.0)).outer_margin(egui::Margin::symmetric(8.0, 0.0)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new("Active profile").size(11.0).color(FAINT()));
-                ui.label(RichText::new(&self.active.name).size(13.5).color(TEXT()));
-                let p = self.active.profile;
-                ui.label(RichText::new(format!("V {}  L {}  U {}", pct(p.yx), pct(p.left), pct(p.up))).size(11.5).color(acc));
+                // Top to bottom inside the card (the area around it stacks upwards).
+                ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(crate::app::i18n::s("Active profile")).size(11.0).color(FAINT()));
+                    ui.label(RichText::new(&self.active.name).size(13.5).color(TEXT()));
+                    let p = self.active.profile;
+                    ui.label(RichText::new(format!("V {}  L {}  U {}", pct(p.yx), pct(p.left), pct(p.up))).size(11.5).color(acc));
+                });
             });
             ui.add_space(8.0);
             self.update_sidebar_button(ui);
+        });
+    }
+
+    /// The page list as a bar across the top: one menu per group.
+    fn topbar(&mut self, ui: &mut egui::Ui) {
+        let acc = self.acc();
+        ui.horizontal_centered(|ui| {
+            ui.add_space(12.0);
+            if let Some(tex) = &self.icon {
+                ui.add(egui::Image::new(tex).fit_to_exact_size(egui::vec2(28.0, 28.0)));
+            }
+            ui.label(RichText::new(crate::app::i18n::s("AimJuster")).font(strong_font(16.0)).color(TEXT()));
+            ui.add_space(14.0);
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let home = self.page == Page::Home;
+            if ui.add(egui::Button::new(RichText::new(crate::app::i18n::s("Home")).color(if home { acc } else { DIM() })).frame(home).fill(CARD_HI())).clicked() {
+                self.page = Page::Home;
+            }
+            for (title, pages) in Self::nav_sections() {
+                let pages: Vec<Page> = pages.iter().copied().filter(|p| p.available()).collect();
+                if pages.is_empty() {
+                    continue;
+                }
+                let here = pages.contains(&self.page);
+                let name = title[..1].to_string() + &title[1..].to_lowercase();
+                let badge = pages.iter().any(|p| self.page_badge(*p).is_some());
+                let col = if here { acc } else { DIM() };
+                let menu = ui.menu_button(RichText::new(format!("{name}{}     ", if badge { " •" } else { "" })).color(col), |ui| {
+                    ui.set_min_width(200.0);
+                    for page in pages {
+                        ui.horizontal(|ui| {
+                            icons::show(ui, Self::page_icon(page), 16.0, if self.page == page { acc } else { DIM() });
+                            if ui.selectable_label(self.page == page, Self::page_label(page)).clicked() {
+                                self.page = page;
+                                ui.close_menu();
+                            }
+                        });
+                    }
+                });
+                // A drawn chevron (the font has no arrow character).
+                let c = menu.response.rect.right_center() - egui::vec2(14.0, 0.0);
+                ui.painter().add(egui::Shape::line(vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(0.0, 2.0), c + egui::vec2(4.0, -2.0)], egui::Stroke::new(1.5, col)));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(12.0);
+                if let Some(rel) = self.update_available() {
+                    if ui.add(egui::Button::new(RichText::new(format!("⬆ v{}", rel.version)).color(cl(10, 14, 20, on_color(acc)))).fill(acc).rounding(8.0)).clicked() {
+                        self.update_window = true;
+                    }
+                }
+                ui.label(RichText::new(&self.active.name).size(12.5).color(DIM()));
+            });
         });
     }
 }
@@ -1186,6 +1552,18 @@ impl App {
 impl eframe::App for App {
     /// Transparent, so the input overlay window can be see-through (the main window's panels
     /// paint their own background).
+    /// The controller adds its input here, before egui reads the frame's input (not while a
+    /// round runs, where the stick and buttons belong to the round, or on the Controller page,
+    /// which shows them).
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // XInput is global: without this, the stick would drive AimJuster behind a game.
+        if !raw.focused || !self.settings.feedback.controller_nav || self.arena.is_some() || self.trainer.is_some() || self.page == Page::Controller || self.tour.is_some() || self.hidden {
+            return;
+        }
+        let now = raw.time.unwrap_or(self.time);
+        self.pad_actions = self.padnav.feed(raw, now, self.settings.feedback.controller_speed.clamp(0.3, 3.0));
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0, 0.0, 0.0, 0.0]
     }
@@ -1218,6 +1596,8 @@ impl eframe::App for App {
         // Linux / macOS fallback mouse reading (only while a capture uses it).
         #[cfg(not(windows))]
         rawinput::feed_window(ctx);
+        self.handle_dropped_fonts(ctx);
+        theme::font_settled(&self.dir);
         let zoom = self.settings.ui_zoom.clamp(0.8, 1.5);
         if (zoom - self.zoom_applied).abs() > 1e-3 {
             ctx.set_zoom_factor(zoom);
@@ -1295,6 +1675,7 @@ impl eframe::App for App {
         self.whats_new_window(ctx);
         self.poll_update_check(ctx);
         self.update_window(ctx);
+        self.apply_pad_actions(ctx);
         // The screenshot tour runs first, so a full-window screen (setup) can't starve it.
         if let Some(mut tour) = self.tour.take() {
             tour.step(self, ctx);
@@ -1320,6 +1701,25 @@ impl eframe::App for App {
         if setup::show(self, ctx) {
             return;
         }
+        // Accounts: stay signed in; the welcome screen (sign in / create / guest) on first start.
+        self.account_tick(ctx);
+        // The clean microphone starts with the app if it was on.
+        #[cfg(windows)]
+        self.audio_autostart();
+        if self.account_screen(ctx) {
+            return;
+        }
+        // The quick setup once, right after the welcome screen.
+        if self.settings.account_mode != store::AccountMode::Unset && !self.settings.quick_setup_done && self.setup_step.is_none() && self.tour.is_none() && !self.save_check && self.setup.is_none() {
+            self.setup_step = Some(0);
+        }
+        if self.quick_setup(ctx) {
+            return;
+        }
+        // The results screen right after a round.
+        if self.arena.is_none() && self.results_screen(ctx) {
+            return;
+        }
         // The setup screen's "Also install Raw Accel": start it once, on Extra tools.
         if cfg!(windows) && self.settings.rawaccel_after_setup && self.tour.is_none() && self.setup.is_none() {
             self.settings.rawaccel_after_setup = false;
@@ -1327,8 +1727,12 @@ impl eframe::App for App {
             self.page = Page::Tools;
             self.start_rawaccel_install();
         }
-        if self.setup.is_none() && !self.settings.tutorial_done && self.tutorial.is_none() && self.tour.is_none() && self.settings.setup_done && self.time < 2.0 {
-            self.tutorial = Some(0);
+        // The tutorial once per run, after setup and the welcome screen.
+        if !self.tutorial_offered && self.setup.is_none() && self.settings.account_mode != store::AccountMode::Unset && self.settings.quick_setup_done {
+            self.tutorial_offered = true;
+            if !self.settings.tutorial_done && self.tutorial.is_none() && self.tour.is_none() && self.settings.setup_done {
+                self.tutorial = Some(0);
+            }
         }
         self.poll_analysis();
         self.poll_tune();
@@ -1406,20 +1810,87 @@ impl eframe::App for App {
         } else if self.xhair_cache.is_some() {
             self.xhair_cache = None;
         }
+        // A 1v1 takes the whole window.
+        if self.duel.is_some() {
+            let acc = self.acc();
+            let mut done = false;
+            let mut events = Vec::new();
+            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
+                if let Some(d) = &mut self.duel {
+                    done = d.ui(ui, acc);
+                    events = std::mem::take(&mut d.events);
+                }
+            });
+            for e in events {
+                self.duel_event(e);
+            }
+            if done {
+                if let Some(mut d) = self.duel.take() {
+                    d.release(ctx);
+                }
+                self.release_driver();
+            }
+            return;
+        }
+        // Block-game practice takes the whole window.
+        if self.mc.is_some() {
+            let acc = self.acc();
+            let mut done = false;
+            let mut events = Vec::new();
+            egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
+                if let Some(m) = &mut self.mc {
+                    done = m.ui(ui, acc);
+                    events = std::mem::take(&mut m.events);
+                }
+            });
+            for e in events {
+                self.bridge_event(e);
+            }
+            if done {
+                if let Some(mut m) = self.mc.take() {
+                    m.release(ctx);
+                }
+                self.release_driver();
+            }
+            return;
+        }
         // Trainer takes the whole window.
         if self.arena.is_some() {
             let acc = self.acc();
             let mut done = false;
+            let mut events = Vec::new();
             egui::CentralPanel::default().frame(egui::Frame::none().fill(BG())).show(ctx, |ui| {
                 if let Some(a) = &mut self.arena {
                     done = a.ui(ui, acc);
+                    events = std::mem::take(&mut a.events);
                 }
             });
+            let fb = self.settings.feedback.clone();
+            for e in events {
+                match e {
+                    arena3d::ArenaEvent::Hit { combo } => {
+                        feedback::play(&fb, feedback::Sfx::Hit { combo });
+                        feedback::rumble(&fb, 0.35 + 0.03 * combo.min(10) as f32, 45);
+                    }
+                    arena3d::ArenaEvent::Miss => feedback::play(&fb, feedback::Sfx::Miss),
+                    arena3d::ArenaEvent::Finished => {
+                        feedback::play(&fb, feedback::Sfx::Done);
+                        feedback::rumble(&fb, 0.7, 140);
+                    }
+                }
+            }
             if done {
                 if let Some(mut a) = self.arena.take() {
                     a.release(ctx);
-                    if a.result.is_some() {
-                        self.arena_last = a.result.clone();
+                    match a.scenario.take() {
+                        // A training round: scored, saved and shown on the page it came from
+                        // (Esc before the end gives no result and no stars).
+                        Some(s) => self.training_round_finished(s, a.result.clone()),
+                        None => {
+                            if a.result.is_some() {
+                                self.arena_last = a.result.clone();
+                            }
+                        }
                     }
                 }
                 self.release_driver();
@@ -1442,14 +1913,37 @@ impl eframe::App for App {
         }
         // The design's background (moving for every design but Classic, unless motion is off or
         // the window is in the background), then the sidebar and the page over it.
-        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && (focused || self.measure) && theme::background_moves();
-        theme::paint_background(ctx, self.acc(), if animate { self.time } else { 0.0 });
+        // It moves (24 fps) while you use the window and rests where it is after 12 s without
+        // input, so a window left open costs nothing (it moves on with the next mouse move).
+        let idle = self.time - self.last_input > 12.0;
+        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && (focused || self.measure) && !idle && theme::background_moves();
         if animate {
-            // Smooth (24 fps) while you use the window, a slow drift (10 fps) after 15 s idle.
-            let idle = self.time - self.last_input > 15.0;
-            ctx.request_repaint_after(std::time::Duration::from_millis(if idle { 100 } else { 42 }));
+            self.bg_t = self.time;
         }
-        egui::SidePanel::left("nav").exact_width(214.0).resizable(false).frame(egui::Frame::none().fill(theme::panel_fill()).stroke(egui::Stroke::new(1.0, LINE()))).show(ctx, |ui| self.sidebar(ui));
+        theme::paint_background(ctx, self.acc(), self.bg_t);
+        if animate {
+            ctx.request_repaint_after(std::time::Duration::from_millis(42));
+        }
+        // The page list: left, right or across the top; at the side it slides shut to icons
+        // (button at its top, or Ctrl+B) and open again.
+        // App shortcuts (rebindable in Settings; Ctrl+B slides the sidebar by default).
+        self.handle_shortcuts(ctx);
+        let side = self.settings.layout.side;
+        let k = ctx.animate_bool_with_time(egui::Id::new("nav-tuck"), self.settings.layout.tucked, if self.settings.reduce_motion || self.tour.is_some() { 0.0 } else { 0.18 });
+        let w = 214.0 + (64.0 - 214.0) * k;
+        let narrow = w < 140.0;
+        let nav_frame = egui::Frame::none().fill(theme::panel_fill()).stroke(egui::Stroke::new(1.0, LINE()));
+        match side {
+            store::NavSide::Left => {
+                egui::SidePanel::left("nav").exact_width(w).resizable(false).frame(nav_frame).show(ctx, |ui| self.sidebar(ui, narrow));
+            }
+            store::NavSide::Right => {
+                egui::SidePanel::right("nav-right").exact_width(w).resizable(false).frame(nav_frame).show(ctx, |ui| self.sidebar(ui, narrow));
+            }
+            store::NavSide::Top => {
+                egui::TopBottomPanel::top("nav-top").exact_height(50.0).resizable(false).frame(nav_frame).show(ctx, |ui| self.topbar(ui));
+            }
+        }
         egui::CentralPanel::default().frame(egui::Frame::none().inner_margin(egui::Margin { left: 30.0, right: 30.0, top: 26.0, bottom: 20.0 })).show(ctx, |ui| {
             // Fixed content width (leaving room for the scrollbar) so cards never run past the edge.
             let w = (ui.available_width() - 16.0).clamp(600.0, 1080.0);
@@ -1482,11 +1976,18 @@ impl eframe::App for App {
                 }
                 if !self.page.available() {
                     theme::card(ui, "Windows only", |ui| {
-                        ui.label(RichText::new("This page needs Windows: the Raw Accel mouse driver, keyboard hooks, controller reading or game detection. Calibration, results, the coach, the sensitivity finder, the 3D flick test and the game and DPI numbers work on this system.").size(13.0).color(DIM()));
+                        ui.label(RichText::new(crate::app::i18n::s("This page needs Windows: the Raw Accel mouse driver, keyboard hooks, controller reading or game detection. Calibration, results, the coach, the sensitivity finder, the 3D flick test and the game and DPI numbers work on this system.")).size(13.0).color(DIM()));
                     });
                     self.page = Page::Home;
                 } else { match self.page {
                     Page::Home => self.page_home(ui),
+                    Page::Training => self.page_training(ui),
+                    Page::Skills => self.page_skills(ui),
+                    Page::Challenge => self.page_challenge(ui),
+                    Page::Rank => self.page_rank(ui),
+                    Page::League => self.page_league(ui),
+                    Page::Stats => self.page_stats(ui),
+                    Page::Sensitivity => self.page_sensitivity(ui),
                     Page::Calibrate => self.page_calibrate(ui),
                     Page::Results => self.page_results(ui),
                     Page::Coach => self.page_coach(ui),
@@ -1501,6 +2002,12 @@ impl eframe::App for App {
                     Page::Presets => self.page_presets(ui),
                     Page::Design => self.page_design(ui),
                     Page::Settings => self.page_settings(ui),
+                    Page::Profile => self.page_profile(ui),
+                    Page::Audio => {
+                        #[cfg(windows)]
+                        self.page_audio(ui);
+                    }
+                    Page::Support => self.page_support(ui),
                     Page::About => self.page_about(ui),
                 } }
                 // Controller readers run only while their page is open.

@@ -1,160 +1,170 @@
 // SPDX-License-Identifier: MIT
-//! The guided tutorial: a small panel that walks through every page, opens it for you, and runs a
-//! 10-target practice round with on-screen tips. Shown on first launch; restart it any time from
-//! Home or About.
+//! The tutorial: a follow-along tour. The screen dims, a spotlight zooms in on the next thing to
+//! click (with a soft pulse and an arrow from a short note), and the step goes on by itself once
+//! you do it. "Show me" does it for you; Back, Skip and the step dots are always there. A soft tick
+//! plays on each step (Settings: sound on or off, how dark the dimming is, replay).
+//! Shown on first start after the welcome screen; replay it from Settings or Home.
 
 use super::theme::*;
-use super::trainer::Kind;
 use super::{App, Page};
-use aimjuster::core::profile::Profile;
-use egui::{Align2, RichText};
+use egui::{pos2, vec2, Color32, Rect, RichText, Stroke};
+
+/// What a step points at.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Target {
+    /// Nothing: the note sits in the middle.
+    None,
+    /// A page button in the sidebar; the step is done when that page is open.
+    Nav(Page),
+}
 
 pub struct Step {
     pub title: &'static str,
     pub body: &'static str,
-    pub page: Page,
-    /// Button that does this step's action, if any.
-    pub action: Option<(&'static str, Action)>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Action {
-    Practice,
-    Calibrate,
+    pub target: Target,
 }
 
 pub const STEPS: &[Step] = &[
-    Step {
-        title: "Welcome to AimJuster",
-        body: "In about two minutes you'll know every part of the app. AimJuster watches where your flicks land in each direction and builds a profile that cancels your steady overshoot — then it gets out of the way: nothing runs after you close it.",
-        page: Page::Home,
-        action: None,
-    },
-    Step {
-        title: "1 · Your setup",
-        body: "Pick your game and enter your mouse DPI and in-game sensitivity (or your cm per 360° turn). This makes the trainer turn exactly like your game, so the flicks you practise are the flicks you play.",
-        page: Page::Settings,
-        action: None,
-    },
-    Step {
-        title: "2 · Try the trainer",
-        body: "The crosshair stays in the middle and the world turns with your mouse, like a shooter. Hold still, a target appears, flick and click. This practice round has 10 targets and isn't recorded.",
-        page: Page::Calibrate,
-        action: Some(("Start 10-target practice", Action::Practice)),
-    },
-    Step {
-        title: "3 · Calibrate",
-        body: "A real calibration shows about 100 targets in 16 directions and 3 distances. Only your first, ballistic movement of each flick is measured — that's your hand before your eyes correct it. Misfires are ignored automatically.",
-        page: Page::Calibrate,
-        action: Some(("Start calibration now", Action::Calibrate)),
-    },
-    Step {
-        title: "4 · Read your results",
-        body: "The left chart shows where your first flick lands by direction (outside the ring = overshoot). The right chart is your profile. Every number has a 90% range; anything your data can't support stays at 'no change'. You can compare calculation methods at the bottom.",
-        page: Page::Results,
-        action: None,
-    },
-    Step {
-        title: "5 · Let the Coach help",
-        body: "The Coach finds what holds your aim back — distance control, weak directions, consistency, early clicks, fatigue — with your own numbers as evidence. What a profile can fix goes to your profile; the rest gets a personal 40-target drill, and the Coach shows whether it improved.",
-        page: Page::Coach,
-        action: None,
-    },
-    Step {
-        title: "6 · Verify, blind",
-        body: "Run a blind A/B round: half the flicks with the profile, half without, in random order. AimJuster tells you honestly whether the difference is real or just noise.",
-        page: Page::Verify,
-        action: None,
-    },
-    Step {
-        title: "7 · Apply it everywhere",
-        body: "Raw Accel's signed driver runs your full profile in every game with no app open (AimJuster writes and activates it, with a backup). Or set the X/Y DPI it gives you in your mouse software, or use a game's own vertical setting.",
-        page: Page::Apply,
-        action: None,
-    },
-    Step {
-        title: "8 · Presets and your data",
-        body: "Every calibration is saved as a preset you can tune by hand, test drive, export or share as a code. Settings, presets and every session stay on this PC in your data folder; make a full backup from Settings.",
-        page: Page::Presets,
-        action: None,
-    },
-    Step {
-        title: "You're ready",
-        body: "Warm up for a minute, then run a Standard calibration. Recalibrate every few weeks — your aim changes as you play.",
-        page: Page::Calibrate,
-        action: None,
-    },
+    Step { title: "Welcome to AimJuster", body: "A quick tour: follow the glowing spot and click what it shows. About a minute; skip any time.", target: Target::None },
+    Step { title: "Your setup", body: "Open Settings: your account, language, look, devices and sound all live here.", target: Target::Nav(Page::Settings) },
+    Step { title: "Make it feel like your game", body: "Open Calibrate and pick your game, mouse DPI and in-game sensitivity. Every round then turns exactly like your game.", target: Target::Nav(Page::Calibrate) },
+    Step { title: "Train", body: "Open the Training path: levels with stars, from first flicks to mastery. Click a level to play it.", target: Target::Nav(Page::Training) },
+    Step { title: "Skills and Minecraft", body: "Open Skills training: one skill at a time, plus Minecraft bridging and 1v1.", target: Target::Nav(Page::Skills) },
+    Step { title: "Compete", body: "Open Aim rank: four fixed rounds give you a rank. The daily challenge and the league are next to it.", target: Target::Nav(Page::Rank) },
+    Step { title: "See your progress", body: "Open Stats & progress: every round, your bests, and where your first clicks land.", target: Target::Nav(Page::Stats) },
+    Step { title: "Make it yours", body: "Open Design: fifteen looks, colours, your crosshair and how the 3D room looks.", target: Target::Nav(Page::Design) },
+    Step { title: "You're ready", body: "Play level 1 of the Training path to start. You can replay this tour any time from Settings.", target: Target::None },
 ];
 
-/// Draw the tutorial panel and handle its buttons.
+/// Remember where a tutorial target was drawn this frame (the sidebar calls this for its pages).
+pub fn mark(ctx: &egui::Context, page: Page, rect: Rect) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(("tut-nav", page as u32)), rect));
+}
+
+fn marked(ctx: &egui::Context, page: Page) -> Option<Rect> {
+    ctx.data(|d| d.get_temp::<Rect>(egui::Id::new(("tut-nav", page as u32))))
+}
+
+/// Draw the tutorial over everything and move it on.
 pub fn show(app: &mut App, ctx: &egui::Context) {
     let Some(i) = app.tutorial else { return };
     let i = i.min(STEPS.len() - 1);
     let step = &STEPS[i];
     let acc = app.acc();
-    let mut next = None;
+    let now = ctx.input(|inp| inp.time);
+    let screen = ctx.screen_rect();
+    // Step done by doing it: the page it points at is open.
+    if let Target::Nav(pg) = step.target {
+        if app.page == pg {
+            go(app, i + 1);
+            return;
+        }
+    }
+    // The spotlight zooms from the whole window onto its target over 0.45 s.
+    let started: f64 = ctx.data(|d| d.get_temp(egui::Id::new(("tut-start", i)))).unwrap_or_else(|| {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new(("tut-start", i)), now));
+        now
+    });
+    let k = (((now - started) / 0.45).clamp(0.0, 1.0)) as f32;
+    let e = 1.0 - (1.0 - k).powi(3);
+    let hole = match step.target {
+        Target::Nav(pg) => marked(ctx, pg).map(|r| r.expand(4.0)),
+        Target::None => None,
+    };
+    let shown_hole = hole.map(|h| Rect::from_min_max(screen.min + (h.min - screen.min) * e, screen.max + (h.max - screen.max) * e));
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("tutorial-dim"));
+    let p = ctx.layer_painter(layer);
+    let dim = Color32::from_black_alpha((255.0 * app.settings.feedback.tutorial_dim.clamp(0.2, 0.9)) as u8);
+    match shown_hole {
+        Some(h) => {
+            // Dim everything but the hole (four rectangles around it).
+            for r in [
+                Rect::from_min_max(screen.min, pos2(screen.right(), h.top())),
+                Rect::from_min_max(pos2(screen.left(), h.bottom()), screen.max),
+                Rect::from_min_max(pos2(screen.left(), h.top()), pos2(h.left(), h.bottom())),
+                Rect::from_min_max(pos2(h.right(), h.top()), pos2(screen.right(), h.bottom())),
+            ] {
+                p.rect_filled(r, 0.0, dim);
+            }
+            // A soft pulse around the spot.
+            let pulse = ((now * 2.2).sin() * 0.5 + 0.5) as f32;
+            p.rect_stroke(h, 8.0, Stroke::new(2.0, acc));
+            p.rect_stroke(h.expand(3.0 + 5.0 * pulse), 10.0, Stroke::new(2.0, see_through(acc, 0.5 * (1.0 - pulse))));
+        }
+        None => {
+            p.rect_filled(screen, 0.0, dim);
+        }
+    }
+    ctx.request_repaint_after(std::time::Duration::from_millis(33));
+    // The note: next to the spot (or in the middle), with an arrow to it.
+    let w = 360.0;
+    let note_pos = match hole {
+        Some(h) => {
+            let x = if h.right() + w + 40.0 < screen.right() { h.right() + 28.0 } else { (h.left() - w - 28.0).max(screen.left() + 12.0) };
+            pos2(x, (h.center().y - 70.0).clamp(screen.top() + 12.0, screen.bottom() - 220.0))
+        }
+        None => pos2(screen.center().x - w / 2.0, screen.center().y - 110.0),
+    };
+    let mut next: Option<usize> = None;
     let mut close = false;
-    let mut action = None;
-    egui::Window::new("tutorial")
-        .title_bar(false)
-        .resizable(false)
-        .collapsible(false)
-        .anchor(Align2::RIGHT_BOTTOM, egui::vec2(-24.0, -24.0))
-        .fixed_size(egui::vec2(400.0, 0.0))
-        .frame(egui::Frame::window(&ctx.style()).fill(CARD_HI()).stroke(egui::Stroke::new(1.0, acc.linear_multiply(0.6))).inner_margin(egui::Margin::same(18.0)))
-        .show(ctx, |ui| {
+    let area = egui::Area::new(egui::Id::new("tutorial-note")).order(egui::Order::Tooltip).fixed_pos(note_pos).show(ctx, |ui| {
+        egui::Frame::none().fill(opaque(CARD_HI())).stroke(Stroke::new(1.0, acc.linear_multiply(0.7))).rounding(12.0).inner_margin(16.0).show(ui, |ui| {
+            ui.set_width(w);
             ui.horizontal(|ui| {
-                pill(ui, &format!("Tutorial {}/{}", i + 1, STEPS.len()), acc);
+                // Step dots.
+                for d in 0..STEPS.len() {
+                    let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), egui::Sense::hover());
+                    ui.painter().circle_filled(r.center(), if d == i { 4.0 } else { 3.0 }, if d <= i { acc } else { FAINT() });
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Skip").clicked() {
+                    if ui.small_button(super::i18n::t("Skip tour")).clicked() {
                         close = true;
                     }
                 });
             });
-            ui.add_space(4.0);
-            ui.label(RichText::new(step.title).font(strong_font(17.0)).color(TEXT()));
-            ui.label(RichText::new(step.body).color(DIM()));
+            ui.add_space(6.0);
+            ui.label(RichText::new(super::i18n::t(step.title)).font(strong_font(17.0)).color(TEXT()));
+            ui.label(RichText::new(super::i18n::t(step.body)).color(DIM()));
             ui.add_space(8.0);
-            if let Some((label, a)) = step.action {
-                if primary(ui, label, acc).clicked() {
-                    action = Some(a);
-                }
-                ui.add_space(4.0);
-            }
             ui.horizontal(|ui| {
                 if i > 0 && secondary(ui, "Back").clicked() {
                     next = Some(i - 1);
                 }
                 let last = i + 1 == STEPS.len();
-                if secondary(ui, if last { "Finish" } else { "Next" }).clicked() {
-                    if last {
-                        close = true;
-                    } else {
-                        next = Some(i + 1);
+                match step.target {
+                    Target::Nav(pg) => {
+                        if secondary(ui, "Show me").clicked() {
+                            app.page = pg;
+                        }
+                    }
+                    Target::None => {
+                        if primary(ui, if last { "Finish" } else if i == 0 { "Let's go" } else { "Next" }, acc).clicked() {
+                            if last {
+                                close = true;
+                            } else {
+                                next = Some(i + 1);
+                            }
+                        }
                     }
                 }
             });
         });
-    if let Some(n) = next {
-        app.tutorial = Some(n);
-        app.page = STEPS[n].page;
+    });
+    // Arrow from the note to the spot.
+    if let Some(h) = hole {
+        let from = if note_pos.x > h.right() { pos2(area.response.rect.left(), area.response.rect.top() + 40.0) } else { pos2(area.response.rect.right(), area.response.rect.top() + 40.0) };
+        let to = if note_pos.x > h.right() { pos2(h.right() + 6.0, h.center().y) } else { pos2(h.left() - 6.0, h.center().y) };
+        let ap = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tutorial-arrow")));
+        ap.line_segment([from, to], Stroke::new(2.0, acc));
+        let dir = (to - from).normalized();
+        let side = vec2(-dir.y, dir.x);
+        ap.add(egui::Shape::convex_polygon(vec![to, to - dir * 10.0 + side * 5.0, to - dir * 10.0 - side * 5.0], acc, Stroke::NONE));
     }
-    match action {
-        Some(Action::Practice) => {
-            app.start_trainer(Kind::Practice, Profile::IDENTITY);
-            if let Some(t) = &mut app.trainer {
-                t.limit = Some(10);
-                t.tip = Some("Tutorial practice — not recorded".into());
-            }
-            app.tutorial = Some(i + 1);
-        }
-        Some(Action::Calibrate) => {
-            app.tutorial = None;
-            app.settings.tutorial_done = true;
-            app.save_settings();
-            app.start_trainer(Kind::Calibration, Profile::IDENTITY);
-        }
-        None => {}
+    if ctx.input(|inp| inp.key_pressed(egui::Key::Escape)) {
+        close = true;
+    }
+    if let Some(n) = next {
+        go(app, n);
     }
     if close {
         app.tutorial = None;
@@ -163,8 +173,26 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+fn opaque(c: Color32) -> Color32 {
+    Color32::from_rgb(c.r(), c.g(), c.b())
+}
+
+fn go(app: &mut App, n: usize) {
+    if n >= STEPS.len() {
+        app.tutorial = None;
+        app.settings.tutorial_done = true;
+        app.save_settings();
+        return;
+    }
+    app.tutorial = Some(n);
+    if app.settings.feedback.tutorial_sounds {
+        let fb = aimjuster::core::store::FeedbackPrefs { ui_sounds: true, ..app.settings.feedback.clone() };
+        super::feedback::play(&fb, super::feedback::Sfx::Tick);
+    }
+}
+
 /// Start (or restart) the tutorial from the first step.
 pub fn start(app: &mut App) {
     app.tutorial = Some(0);
-    app.page = STEPS[0].page;
+    app.page = Page::Home;
 }

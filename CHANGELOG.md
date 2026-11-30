@@ -2,6 +2,70 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.2.0 (2026-11-30)
+
+The training update: a full aim trainer in a 3D room, Minecraft practice, an AI-cleaned microphone, accounts, 25 languages and a new look from the first start.
+
+### Training
+- **Training path**: 6 chapters of 7 levels from first flicks to mastery, 1 to 3 stars per level, each star opening the next.
+- **Skills training**: 23 skills with three difficulties each: flicking, clicking, switching, tracking, precision, wide flicks, vertical, reflex, laser tracking, health targets, quickscope, strafe & shoot, strafe tracking, hold the zone, moving targets, both moving, six game cards and Minecraft PvP. Point at a card to see how the exercise moves.
+- **Training for your game**: VALORANT (head level, counter-strafe peeks), CS2 (crosshair placement, stop and shoot), Overwatch 2 and Apex Legends (tracking, health targets, strafe tracking), Fortnite (wide and vertical) and Rainbow Six Siege (precision).
+- **Every round turns like your game**: your game, DPI and sensitivity set the exact turn per mouse count and the field of view.
+- **Laser tracking**: hold the trigger and keep the beam on a moving target; only beam time on target counts. The beam leaves the gun's barrel.
+- **Health targets**: burn a target down with the beam; it breaks and a new one appears elsewhere (track, flick, track).
+- **Quickscope**: right-click to scope, then shoot; only scoped shots count.
+- **Movement training**: strafe with A and D; shots only count once you've stopped (counter-strafe), with a speed meter. Hold the zone: walk into a ring on the floor with WASD, shoot only from inside it, and it moves every 3 hits. Moving targets slide while you aim, and in Both moving you strafe too.
+- **Daily challenge, Aim rank and League**: one seeded round for everyone each day with a streak, a rank from four fixed rounds (Novice to Grandmaster), and a weekly league (rivals are labelled bots until online play opens).
+- **Scores that mean the same everywhere**: 100 points is par for the target's size and distance (Fitts's law), 3 stars means you beat it.
+- **Guns modelled in Blender**: pistol, rifle, SMG, sniper, shotgun, laser, revolver, marksman and LMG with recoil and muzzle flash, in your left or right hand.
+- **3D world look**: six room presets (night grid, daylight, void, neon, concrete, meadow), light or dark, every colour, and targets as orbs, cubes, voxels or rings.
+- **Feel**: hit marker, target pop, combo counter, synth sounds for hits, misses, stars and bests (7 hit sounds, a level for each, presets), controller rumble.
+
+### Results and progress
+- **Results screen after every round**: points counting up, stars, new best, hits, accuracy, time to hit, first-click hits, overshoot and undershoot (time on target for tracking), your rank on ranked rounds and a leaderboard of your best runs. R plays again, N goes to the next level.
+- **Stats & progress**: best and last plays, trends, where your first clicks land.
+
+### Minecraft
+- **Bridging**: Bridge 30, Speed bridge 50 and Free build on Minecraft Java's movement rules (walking, sprinting, sneaking, jumping, sneak stops at edges, 4.5-block reach, placing every 4 ticks), with your best times.
+- **1v1 against a bot**: Minecraft 1.8's reach, knockback, sprint-hits and w-taps; Shift sneaks and Space jumps; knock the bot off the platform. Easy, Normal or Hard.
+- **A real 3D player model**: the gray dummy, your own uploaded skin (64×64 or legacy 64×32, with its outer layer) or the AimJuster character, with walking, Minecraft's sneak pose, punches and a jump pose.
+
+### Audio and microphone (Windows)
+- **Clean microphone for every game and Discord**: AI noise removal (RNNoise's neural network), AimJuster's own voice isolation that learns your room's noise print, a keyboard-click remover, a voice gate, auto-gain that makes you louder and steady, a 3-band EQ, a compressor and a limiter, sent to a virtual microphone (VB-CABLE).
+- **Set it up for me**: finds your devices, checks the virtual cable end to end with test tones, measures your room and your voice and tunes everything.
+- **Voice changer**: Deep, High, Robot, Radio, Echo, Monster or your own pitch, robot and echo.
+- **Mic check**: hear yourself, record 5 seconds and play it before and after the cleanup.
+- **Push to talk / push to mute**: any key or a mouse side button; works while a game has focus without sending anything to it.
+- **App volume mixer**: volume, mute and a live level for every app, and ducking that turns other apps down while Discord plays sound.
+- **Output switch and game EQ**: swap headphones and speakers with one click or a shortcut, and a footsteps / voices / bass EQ for game sound.
+
+### Accounts and profile
+- **Optional account**: sign in with email and password, create one (username, email, password) or stay a guest; you stay signed in safely (Windows encryption).
+- **Profile**: banner, avatar, name, bio, joined date and your training stats; guests keep a local profile.
+
+### App and looks
+- **Sidebar**: slides shut to icons (button or Ctrl+B) and sits left, right or on top; custom icons for every page.
+- **Fifteen designs**: eight new (Arctic, Forest, Ember, Mono, Pixel, Hacker, Decomposed, Synthwave), each with its own motion.
+- **Fonts**: five built in, or drop your own .ttf or .otf on the window.
+- **Home banner**: rotating slides with the Discord server, game training, FrSpeefe's links, the low-delay check and support.
+- **Rebindable shortcuts**: twelve actions (pages, replay, mute, zoom, audio switch) you can change in Settings.
+- **Use everything with a controller**: stick pointer, A to click, B back, bumpers change page, only while AimJuster is the active window.
+- **Your devices**: names your mouse, keyboard and controller with their real polling rate, and an A–Z device list.
+- **Low delay**: checks the power plan, Game Mode, GPU scheduling, mouse acceleration and USB sleep, with one-click fixes, plus a ping, jitter and packet-loss test. No placebo tweaks.
+- **Save and share your settings**: export and import everything, or just the settings.
+
+### First start and help
+- **Welcome and quick setup**: sign in or play as a guest, then language, look, your game, your devices and how it should feel, with smooth steps, a progress track and keyboard control.
+- **Follow-along tour**: a spotlight that zooms onto each part of the app, skippable and replayable.
+- **Help & support**: searchable answers and the Discord server for everything else.
+
+### Languages
+- **25 languages**: English (UK and US), Portuguese (Portugal and Brazil), German, Spanish (Spain and Latin America), French, Italian, Dutch, Polish, Turkish, Russian, Ukrainian, Czech, Swedish, Norwegian, Danish, Finnish, Japanese, Korean, Chinese (simplified and traditional), Indonesian and Vietnamese. Machine-translated; corrections are welcome.
+
+### Speed and safety
+- **Light on your PC**: under 1% of one core while the window sits open, about 70 MB of memory, the window open in under 0.2 s.
+- **Safer imports**: a shared settings file can't point AimJuster at programs or folders, and session names, fonts and skins from files are checked. Chat and accounts keep their own server-side rules.
+
 ## v1.1.1 (2026-11-30)
 
 Bug fixes and speed: lighter on your PC, nothing you change is ever lost, and AimJuster Driver now comes with the Windows install.

@@ -16,6 +16,8 @@ pub const AUTHOR: &str = "FrDevSpeefe";
 /// The project page (from Cargo.toml's `repository`).
 pub const REPO_URL: &str = env!("CARGO_PKG_REPOSITORY");
 /// Support the developer (4Fund).
-pub const DONATE_URL: &str = "https://4fund.com/z/FrDevSpeefe";
+pub const DONATE_URL: &str = "https://4fund.com/6etmng";
 /// The developer's socials.
 pub const SOCIALS_URL: &str = "https://linktr.ee/FrSpeefe";
+/// The AimJuster Discord server.
+pub const DISCORD_URL: &str = "https://discord.com/invite/4K9pHzcAfx";

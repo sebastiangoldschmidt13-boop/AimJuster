@@ -1,6 +1,6 @@
 [package]
 name = "aimjuster"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2021"
 description = "AimJuster - measures how your aim overshoots in each direction and builds a directional sensitivity profile that runs without any background app."
 authors = ["FrDevSpeefe"]
@@ -28,6 +28,22 @@ egui = "0.29"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 dirs = "5"
+# Already used by egui to read fonts; used directly to check a font you add before egui loads it
+# (egui stops the app on a broken font file).
+ab_glyph = "0.2"
+# Already used by egui; decodes the Blender gun frames carried in the exe.
+png = "0.18"
+# Voice cleanup: RNNoise's small neural network (pure Rust port, BSD-3-Clause), 48 kHz.
+nnnoiseless = { version = "0.5", default-features = false }
+# AimJuster's own voice isolation (spectral noise print) runs on an FFT; already pulled in by
+# nnnoiseless (MIT / Apache-2.0).
+rustfft = "6"
+
+# Windows audio: microphone in, cleaned voice out to a virtual cable, the app mixer and the
+# default-device switch. cpal is cross-platform but only Windows uses the audio page.
+[target.'cfg(windows)'.dependencies]
+cpal = "0.15"
+windows = { version = "0.54", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [profile.dev]
 opt-level = 1

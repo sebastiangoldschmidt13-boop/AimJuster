@@ -1,0 +1,42 @@
+[
+  {
+    "brand": "8BitDo",
+    "model": "Ultimate 2 Wireless",
+    "year": null,
+    "connection": "2.4G, wired USB, Bluetooth",
+    "polling_hz": 1000,
+    "stick_type": "TMR",
+    "back_buttons": 2,
+    "trigger_stops": null,
+    "usb_ids": [],
+    "source": "https://www.8bitdo.com/ultimate-2-wireless-controller/"
+  },
+  {
+    "brand": "Microsoft",
+    "model": "Xbox Elite Wireless Controller Series 2",
+    "year": null,
+    "connection": "Xbox Wireless, Bluetooth, USB-C",
+    "polling_hz": null,
+    "stick_type": null,
+    "back_buttons": 4,
+    "trigger_stops": null,
+    "usb_ids": [
+      "045E:0B00"
+    ],
+    "source": "https://www.xbox.com/en-US/accessories/controllers/elite-wireless-controller-series-2"
+  },
+  {
+    "brand": "Sony",
+    "model": "DualSense Wireless Controller",
+    "year": null,
+    "connection": "USB-C, Bluetooth",
+    "polling_hz": null,
+    "stick_type": null,
+    "back_buttons": null,
+    "trigger_stops": null,
+    "usb_ids": [
+      "054C:0CE6"
+    ],
+    "source": "https://www.playstation.com/en-us/accessories/dualsense-wireless-controller/"
+  }
+]

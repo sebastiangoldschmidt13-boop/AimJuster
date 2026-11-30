@@ -83,7 +83,7 @@ fn copy_row(ui: &mut egui::Ui, label: &str, value: &str) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(label).color(DIM()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Copy").clicked() {
+            if ui.small_button(crate::app::i18n::s("Copy")).clicked() {
                 ui.ctx().copy_text(value.to_string());
             }
             ui.label(RichText::new(value).font(strong_font(15.0)).color(TEXT()));
@@ -125,6 +125,8 @@ impl App {
 
     pub fn page_home(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
+        self.promo_banner(ui);
+        ui.add_space(14.0);
         heading(ui, "Directional aim calibration", "AimJuster measures where your flicks land in every direction and builds a profile that cancels your steady overshoot.");
         if !self.settings.seen_intro {
             card(ui, "How it works", |ui| {
@@ -197,7 +199,7 @@ impl App {
                             ui.label(RichText::new(sub).size(12.0).color(DIM()));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Open").clicked() {
+                            if ui.button(crate::app::i18n::s("Open")).clicked() {
                                 self.page = page;
                             }
                         });
@@ -213,7 +215,7 @@ impl App {
                 copy_row(ui, "cm / 360°", &format!("{:.1}", self.cm360()));
                 let (t, c) = status_text(self.ra.status);
                 ui.horizontal(|ui| pill(ui, t, c));
-                if ui.link("Change setup").clicked() {
+                if ui.link(crate::app::i18n::s("Change setup")).clicked() {
                     self.page = Page::Settings;
                 }
             });
@@ -222,7 +224,7 @@ impl App {
                 card(ui, "Last calibration", |ui| {
                     ui.label(format!("{} clean flicks of {}.", r.n_valid, r.n_trials));
                     ui.label(RichText::new(format!("First-flick error {:.1}% → {:.1}% on unseen flicks.", r.driver.cv_error_before * 100.0, r.driver.cv_error_after * 100.0)).color(DIM()));
-                    if ui.link("See results").clicked() {
+                    if ui.link(crate::app::i18n::s("See results")).clicked() {
                         self.page = Page::Results;
                     }
                 });
@@ -232,11 +234,11 @@ impl App {
 
     // ------------------------------------------------------------------ Calibrate
 
-    fn setup_fields(&mut self, ui: &mut egui::Ui) -> bool {
+    pub(super) fn setup_fields(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = false;
         let games = self.games();
         egui::Grid::new("setup").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-            ui.label(RichText::new("Game").color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Game")).color(DIM()));
             let cur = self.game();
             egui::ComboBox::from_id_salt("game").selected_text(&cur.name).width(260.0).show_ui(ui, |ui| {
                 for g in &games {
@@ -247,7 +249,7 @@ impl App {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("Mouse DPI").color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Mouse DPI")).color(DIM()));
             changed |= ui.add(egui::DragValue::new(&mut self.settings.dpi).range(50.0..=32000.0).speed(10.0)).changed();
             ui.end_row();
             let g = self.game();
@@ -255,14 +257,14 @@ impl App {
                 ui.label(RichText::new(format!("In-game {}", g.sens_label)).color(DIM()));
                 changed |= ui.add(egui::DragValue::new(&mut self.settings.game_sens).range(0.001..=100.0).speed(0.005).max_decimals(4)).changed();
             } else {
-                ui.label(RichText::new("cm per 360° turn").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("cm per 360° turn")).color(DIM()));
                 changed |= ui.add(egui::DragValue::new(&mut self.settings.cm360).range(5.0..=200.0).speed(0.1).max_decimals(2)).changed();
             }
             ui.end_row();
-            ui.label(RichText::new("Horizontal FOV").color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Horizontal FOV")).color(DIM()));
             changed |= ui.add(egui::Slider::new(&mut self.settings.fov_h, 60.0..=130.0).step_by(1.0).suffix("°")).changed();
             ui.end_row();
-            ui.label(RichText::new("Result").color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Result")).color(DIM()));
             ui.label(RichText::new(format!("{:.1} cm/360°  ·  {:.4}° per count", self.cm360(), self.deg_per_count())).color(self.acc()));
             ui.end_row();
         });
@@ -295,10 +297,10 @@ impl App {
                         self.save_settings();
                     }
                 }
-                ui.label(RichText::new("Standard is the sweet spot. Precision narrows the intervals for players with very steady aim.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Standard is the sweet spot. Precision narrows the intervals for players with very steady aim.")).size(12.0).color(FAINT()));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Target size").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Target size")).color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.target_size, 0.6..=1.8).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
@@ -336,7 +338,7 @@ impl App {
             }
             if !self.session_trials.is_empty() {
                 ui.label(RichText::new(format!("This session has {} flicks.", self.session_trials.len())).color(DIM()));
-                if ui.link("Start a fresh session").clicked() {
+                if ui.link(crate::app::i18n::s("Start a fresh session")).clicked() {
                     self.new_session();
                 }
             }
@@ -359,7 +361,7 @@ impl App {
         }
         let Some(r) = self.result.clone() else {
             card(ui, "No calibration yet", |ui| {
-                ui.label(RichText::new("Run a calibration to see where your flicks land.").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Run a calibration to see where your flicks land.")).color(DIM()));
                 if primary(ui, "Go to Calibrate", acc).clicked() {
                     self.page = Page::Calibrate;
                 }
@@ -398,7 +400,7 @@ impl App {
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Where your first flick lands", |ui| {
-                ui.label(RichText::new("Outside the white ring = overshoot in that direction, inside = undershoot. Bars show your middle 50%.").size(12.0).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Outside the white ring = overshoot in that direction, inside = undershoot. Bars show your middle 50%.")).size(12.0).color(DIM()));
                 let model = r.driver.profile;
                 let fit_line = |a: f64| {
                     let u = V2::from_angle_deg(a);
@@ -407,20 +409,20 @@ impl App {
                 charts::polar(ui, 380.0, &[Layer { label: "Fitted", color: VIOLET, dashed: false, f: &fit_line }], Some(&r.bins), acc);
             });
             card(&mut cols[1], "Your profile", |ui| {
-                ui.label(RichText::new("How much each direction gets scaled once applied.").size(12.0).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("How much each direction gets scaled once applied.")).size(12.0).color(DIM()));
                 profile_chart(ui, 380.0, &rec, "Recommended", acc);
             });
         });
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Expected effect", |ui| {
-                ui.label(RichText::new("Measured on flicks the fit never saw (cross-validation), at full strength.").size(12.0).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Measured on flicks the fit never saw (cross-validation), at full strength.")).size(12.0).color(DIM()));
                 ui.add_space(4.0);
                 charts::before_after(ui, "Distance from target after the first flick (median)", r.driver.cv_error_before, r.driver.cv_error_after, acc);
                 ui.add_space(6.0);
                 ui.label(format!("{:.0}% of unseen flicks would have landed closer.", r.driver.cv_improved_share * 100.0));
                 if r.driver.mask.count() == 0 {
-                    ui.label(RichText::new("No correction is supported by your data, so nothing changes. That's a good sign.").color(GOOD));
+                    ui.label(RichText::new(crate::app::i18n::s("No correction is supported by your data, so nothing changes. That's a good sign.")).color(GOOD));
                 }
             });
             let ui = &mut cols[1];
@@ -459,12 +461,12 @@ impl App {
                 let _ = fitted;
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Strength").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Strength")).color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.strength, 0.0..=1.0).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
                 });
-                if ui.checkbox(&mut self.settings.include_overall, "Also change overall sensitivity (otherwise only the direction balance)").changed() {
+                if ui.checkbox(&mut self.settings.include_overall, crate::app::i18n::s("Also change overall sensitivity (otherwise only the direction balance)")).changed() {
                     self.save_settings();
                 }
                 if self.settings.include_overall {
@@ -475,7 +477,7 @@ impl App {
         if let Some(cf) = r.curve.clone() {
             ui.add_space(12.0);
             card(ui, "Automatic distance correction", |ui| {
-                ui.label(RichText::new("Corrects flicks that go too far or fall short depending on their size, by giving fast (long) flicks a little more gain and slow (short) ones a little less. It works on the mouse signal only, like any acceleration curve, in every game.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Corrects flicks that go too far or fall short depending on their size, by giving fast (long) flicks a little more gain and slow (short) ones a little less. It works on the mouse signal only, like any acceleration curve, in every game.")).size(12.5).color(DIM()));
                 ui.add_space(4.0);
                 match cf.curve {
                     Some(c) => {
@@ -488,16 +490,16 @@ impl App {
                             pill(ui, "Helps on flicks it never saw", GOOD);
                         } else if cf.cv_after < cf.cv_before * aimjuster::core::methods::HELP_MARGIN {
                             pill(ui, "A plain sensitivity change does as well: curve not used", WARN);
-                            ui.label(RichText::new("Your flicks are mostly too fast or too slow overall, not different by distance. Turn on \"Also change overall sensitivity\" above to correct that.").size(12.0).color(DIM()));
+                            ui.label(RichText::new(crate::app::i18n::s("Your flicks are mostly too fast or too slow overall, not different by distance. Turn on \"Also change overall sensitivity\" above to correct that.")).size(12.0).color(DIM()));
                         } else {
                             pill(ui, "Wouldn't help on unseen flicks: not used", WARN);
                         }
                     }
                     None => {
-                        ui.label(RichText::new("No distance pattern to correct in this calibration.").color(GOOD));
+                        ui.label(RichText::new(crate::app::i18n::s("No distance pattern to correct in this calibration.")).color(GOOD));
                     }
                 }
-                if ui.checkbox(&mut self.settings.distance_correction, "Use the distance correction when it helps").changed() {
+                if ui.checkbox(&mut self.settings.distance_correction, crate::app::i18n::s("Use the distance correction when it helps")).changed() {
                     self.save_settings();
                 }
             });
@@ -505,7 +507,7 @@ impl App {
         if !r.methods.is_empty() {
             ui.add_space(12.0);
             card(ui, "Calculation method", |ui| {
-                ui.label(RichText::new("Same flicks, different maths. Each method is scored on flicks it never saw (lower is better).").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Same flicks, different maths. Each method is scored on flicks it never saw (lower is better).")).size(12.5).color(DIM()));
                 ui.add_space(4.0);
                 let auto = aimjuster::core::methods::auto_pick(&r.methods).map(|m| m.method);
                 let best = r.methods.iter().min_by(|a, b| a.cv_error.partial_cmp(&b.cv_error).unwrap_or(std::cmp::Ordering::Equal)).map(|m| m.method);
@@ -543,7 +545,7 @@ impl App {
                 let _ = auto;
                 ui.add_space(4.0);
                 ui.label(RichText::new(self.settings.method.description()).size(12.0).color(FAINT()));
-                ui.label(RichText::new("In held-out testing on simulated players with known biases, Robust had the lowest error on mixed players and by far the fewest false corrections, so it is the default.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("In held-out testing on simulated players with known biases, Robust had the lowest error on mixed players and by far the fewest false corrections, so it is the default.")).size(12.0).color(FAINT()));
             });
         }
         ui.add_space(12.0);
@@ -597,15 +599,15 @@ impl App {
             return;
         }
         card(ui, "Calibration history", |ui| {
-            ui.label(RichText::new("Every calibration is saved on this PC with all raw flicks, so it can be re-analysed later.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Every calibration is saved on this PC with all raw flicks, so it can be re-analysed later.")).size(12.5).color(DIM()));
             let mut load: Option<PathBuf> = None;
             let mut delete: Option<PathBuf> = None;
             for (path, line) in self.session_summaries.iter().take(12) {
                 ui.horizontal(|ui| {
-                    if ui.small_button("Load").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Load")).clicked() {
                         load = Some(path.clone());
                     }
-                    if ui.small_button(RichText::new("Delete").color(BAD)).clicked() {
+                    if ui.small_button(RichText::new(crate::app::i18n::s("Delete")).color(BAD)).clicked() {
                         delete = Some(path.clone());
                     }
                     ui.label(RichText::new(line).size(12.5).color(DIM()));
@@ -618,21 +620,21 @@ impl App {
                         self.result = s.result;
                         self.session_base = s.measured_on;
                         self.refresh_coach();
-                        self.toast("Session loaded.", self.acc());
+                        self.toast(crate::app::i18n::s("Session loaded."), self.acc());
                     }
-                    None => self.toast("That session file couldn't be read.", BAD),
+                    None => self.toast(crate::app::i18n::s("That session file couldn't be read."), BAD),
                 }
             }
             if let Some(p) = delete {
                 match store::delete_session(&p) {
                     Ok(()) => {
                         self.refresh_sessions();
-                        self.toast("Session deleted.", DIM());
+                        self.toast(crate::app::i18n::s("Session deleted."), DIM());
                     }
                     Err(e) => self.toast(e, BAD),
                 }
             }
-            if ui.link("Open the sessions folder").clicked() {
+            if ui.link(crate::app::i18n::s("Open the sessions folder")).clicked() {
                 let _ = std::fs::create_dir_all(store::sessions_dir(&self.dir));
                 open_in_explorer(&store::sessions_dir(&self.dir));
             }
@@ -650,11 +652,11 @@ impl App {
             ui.label(RichText::new(p.summary()).size(12.5).color(DIM()));
             ui.add_space(6.0);
             if p == Profile::IDENTITY && self.active.curve.is_none() {
-                ui.label(RichText::new("The active profile is Neutral — pick or create one first (Results or Presets).").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("The active profile is Neutral — pick or create one first (Results or Presets).")).color(WARN));
             } else if primary(ui, "Start blind check", acc).clicked() {
                 self.start_trainer(Kind::Verify, p);
             }
-            ui.label(RichText::new("The first flicks with a new profile feel different; the check measures that first-day effect honestly.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("The first flicks with a new profile feel different; the check measures that first-day effect honestly.")).size(12.0).color(FAINT()));
         });
         if let Some(rep) = self.verify.clone() {
             ui.add_space(12.0);
@@ -691,15 +693,15 @@ impl App {
         let prof = self.active.profile;
         let axes = self.active_axes();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Applying").color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Applying")).color(DIM()));
             ui.label(RichText::new(&self.active.name).font(strong_font(15.0)).color(acc));
             ui.label(RichText::new(prof.summary()).size(12.5).color(FAINT()));
             if self.active.curve.is_some() {
-                ui.label(RichText::new("+ automatic distance correction").size(12.5).color(acc));
+                ui.label(RichText::new(crate::app::i18n::s("+ automatic distance correction")).size(12.5).color(acc));
             }
         });
         if self.active.curve.is_some() {
-            ui.label(RichText::new("The distance correction goes in with the profile through AimJuster Driver or Raw Accel. Mouse onboard memory and in-game settings can't carry it.").size(12.0).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("The distance correction goes in with the profile through AimJuster Driver or Raw Accel. Mouse onboard memory and in-game settings can't carry it.")).size(12.0).color(DIM()));
         }
         ui.add_space(8.0);
         if cfg!(windows) {
@@ -708,15 +710,15 @@ impl App {
             self.rawaccel_card(ui, prof);
         } else {
             card(ui, "On this system", |ui| {
-                ui.label(RichText::new("The mouse drivers AimJuster writes to (Raw Accel and AimJuster Driver) are Windows-only, and Linux and macOS have no driver that corrects each direction separately. Use your mouse's X/Y DPI (works in every game, on every PC) or your game's vertical setting below: together they cover overall speed and the vertical difference.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("The mouse drivers AimJuster writes to (Raw Accel and AimJuster Driver) are Windows-only, and Linux and macOS have no driver that corrects each direction separately. Use your mouse's X/Y DPI (works in every game, on every PC) or your game's vertical setting below: together they cover overall speed and the vertical difference.")).size(12.5).color(DIM()));
             });
         }
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Mouse software (onboard memory)", |ui| {
-                ui.label(RichText::new("Most gaming mice can store separate X and Y DPI. Set these in your mouse's software and save to the mouse.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Most gaming mice can store separate X and Y DPI. Set these in your mouse's software and save to the mouse.")).size(12.5).color(DIM()));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("DPI step").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("DPI step")).color(DIM()));
                     for s in [1.0, 10.0, 50.0, 100.0] {
                         if ui.selectable_label(self.settings.dpi_step == s, format!("{s:.0}")).clicked() {
                             self.settings.dpi_step = s;
@@ -730,10 +732,10 @@ impl App {
                 let err = (ratio / axes.yx - 1.0) * 100.0;
                 ui.label(RichText::new(format!("Vertical {} (target {}), rounding error {:+.2}%.", pct(ratio), pct(axes.yx), err)).size(12.0).color(FAINT()));
                 if err.abs() > 1.0 {
-                    ui.label(RichText::new("This DPI step is too coarse for your ratio. Pick a smaller step if your mouse software allows it, or use Raw Accel.").size(12.0).color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("This DPI step is too coarse for your ratio. Pick a smaller step if your mouse software allows it, or use Raw Accel.")).size(12.0).color(WARN));
                 }
                 if (prof.left - 1.0).abs() > 0.005 || (prof.up - 1.0).abs() > 0.005 || prof.rotation.abs() > 0.2 {
-                    ui.label(RichText::new("Mouse DPI only covers the vertical part. Left/up differences and rotation need Raw Accel.").size(12.0).color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("Mouse DPI only covers the vertical part. Left/up differences and rotation need Raw Accel.")).size(12.0).color(WARN));
                 }
             });
             card(&mut cols[1], "In-game settings", |ui| {
@@ -760,7 +762,7 @@ impl App {
                     });
                 }
                 if matches!(g.vertical, Vertical::None) {
-                    ui.label(RichText::new("This game has no vertical setting. Use Raw Accel (every direction) or your mouse's X/Y DPI.").color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("This game has no vertical setting. Use Raw Accel (every direction) or your mouse's X/Y DPI.")).color(WARN));
                 }
                 for (k, v) in games::game_values(&g, &axes, self.settings.game_sens, self.settings.vertical_now, self.settings.include_overall) {
                     if k != "Vertical" {
@@ -768,7 +770,7 @@ impl App {
                     }
                 }
                 ui.label(RichText::new(&g.note).size(12.0).color(FAINT()));
-                if ui.link("Pick a different game").clicked() {
+                if ui.link(crate::app::i18n::s("Pick a different game")).clicked() {
                     self.page = Page::Settings;
                 }
             });
@@ -796,17 +798,17 @@ impl App {
             if self.ra.status == DriverStatus::Running {
                 pill(ui, "Raw Accel driver is running: a written profile is active in all games right now", GOOD);
             }
-            ui.label(RichText::new("Pick one place per setting: stacking the same correction in the driver and the mouse doubles it.").size(12.0).color(WARN));
+            ui.label(RichText::new(crate::app::i18n::s("Pick one place per setting: stacking the same correction in the driver and the mouse doubles it.")).size(12.0).color(WARN));
         });
         ui.add_space(12.0);
         card(ui, "Share", |ui| {
             let code = store::share_code(&self.active);
-            ui.label(RichText::new("Send this code to a friend or keep it as a backup. Import it on the Presets page.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Send this code to a friend or keep it as a backup. Import it on the Presets page.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut code.clone()).desired_width(640.0).font(egui::TextStyle::Monospace));
-                if ui.button("Copy").clicked() {
+                if ui.button(crate::app::i18n::s("Copy")).clicked() {
                     ui.ctx().copy_text(code.clone());
-                    self.toast("Share code copied.", acc);
+                    self.toast(crate::app::i18n::s("Share code copied."), acc);
                 }
             });
         });
@@ -816,7 +818,7 @@ impl App {
         use aimjuster::core::ajdriver::{self, Status};
         let acc = self.acc();
         card(ui, "AimJuster Driver (our own driver, beta)", |ui| {
-            ui.label(RichText::new("AimJuster's own mouse filter driver (ajdrv.sys). It applies your full profile — overall, vertical, left, up, rotation and the distance correction — below Windows Raw Input, so the desktop cursor and every game get it with nothing running.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("AimJuster's own mouse filter driver (ajdrv.sys). It applies your full profile — overall, vertical, left, up, rotation and the distance correction — below Windows Raw Input, so the desktop cursor and every game get it with nothing running.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let (t, c) = match self.aj_status {
                     Status::Running => ("Driver loaded", GOOD),
@@ -825,7 +827,7 @@ impl App {
                     Status::Unknown => ("Status unknown", DIM()),
                 };
                 pill(ui, t, c);
-                if ui.small_button("Refresh").clicked() {
+                if ui.small_button(crate::app::i18n::s("Refresh")).clicked() {
                     self.aj_status = ajdriver::status();
                 }
             });
@@ -865,13 +867,13 @@ impl App {
                             });
                         }
                     });
-                    ui.label(RichText::new("Windows asks for administrator permission once per change. Don't stack it with Raw Accel: use one driver.").size(12.0).color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("Windows asks for administrator permission once per change. Don't stack it with Raw Accel: use one driver.")).size(12.0).color(FAINT()));
                     if self.active.curve.is_some() {
-                        ui.label(RichText::new("Includes your automatic distance correction (speed curve), applied per mouse report like Raw Accel.").size(12.0).color(acc));
+                        ui.label(RichText::new(crate::app::i18n::s("Includes your automatic distance correction (speed curve), applied per mouse report like Raw Accel.")).size(12.0).color(acc));
                     }
                 }
                 _ => {
-                    ui.label(RichText::new("Comes with AimJuster: the one-click install puts it in the driver folder beside the program (and it's in the Windows .zip). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Comes with AimJuster: the one-click install puts it in the driver folder beside the program (and it's in the Windows .zip). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.")).size(12.5).color(DIM()));
                 }
             }
             #[cfg(windows)]
@@ -880,19 +882,19 @@ impl App {
                 let have = folder.join("ajdrv.sys").is_file();
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(if have { format!("Driver files: {}", show_path(&folder)) } else { "Driver files: install AimJuster to get the driver folder.".into() }).size(12.0).color(FAINT()));
-                    if have && ui.small_button("Open folder").clicked() {
+                    if have && ui.small_button(crate::app::i18n::s("Open folder")).clicked() {
                         open_in_explorer(&folder);
                     }
                 });
                 if have {
                     ui.horizontal(|ui| {
-                        if self.aj_status == Status::Missing && secondary(ui, "Install driver…").on_hover_text("Runs install.ps1 as administrator in a window you can read. It refuses unsigned drivers and a test signature without test-signing mode, so your mouse can't end up dead.").clicked() {
+                        if self.aj_status == Status::Missing && secondary(ui, "Install driver…").on_hover_text(crate::app::i18n::s("Runs install.ps1 as administrator in a window you can read. It refuses unsigned drivers and a test signature without test-signing mode, so your mouse can't end up dead.")).clicked() {
                             self.aj_msg = Some(match super::driver_files::run_script("install.ps1") {
                                 Ok(()) => ("The installer runs in its own window: read what it says, then press Refresh.".into(), acc),
                                 Err(e) => (e, BAD),
                             });
                         }
-                        if self.aj_status != Status::Missing && ui.small_button("Remove driver…").clicked() {
+                        if self.aj_status != Status::Missing && ui.small_button(crate::app::i18n::s("Remove driver…")).clicked() {
                             self.aj_msg = Some(match super::driver_files::run_script("uninstall.ps1") {
                                 Ok(()) => ("The removal runs in its own window. Restart Windows afterwards.".into(), acc),
                                 Err(e) => (e, BAD),
@@ -910,21 +912,21 @@ impl App {
     fn rawaccel_card(&mut self, ui: &mut egui::Ui, prof: Profile) {
         let acc = self.acc();
         card(ui, "Raw Accel driver (recommended: covers every direction)", |ui| {
-            ui.label(RichText::new("Raw Accel is a free, Microsoft-signed mouse driver used by many players. Once AimJuster writes your profile and the driver loads it, it works in every game. Install it and test that it really changes your mouse on the Extra tools page.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Raw Accel is a free, Microsoft-signed mouse driver used by many players. Once AimJuster writes your profile and the driver loads it, it works in every game. Install it and test that it really changes your mouse on the Extra tools page.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let (t, c) = status_text(self.ra.status);
                 pill(ui, t, c);
-                if ui.small_button("Refresh").clicked() {
+                if ui.small_button(crate::app::i18n::s("Refresh")).clicked() {
                     self.ra.status = rawaccel::driver_status();
                     self.reload_rawaccel();
                 }
-                if ui.link("Install or test Raw Accel (Extra tools)").clicked() {
+                if ui.link(crate::app::i18n::s("Install or test Raw Accel (Extra tools)")).clicked() {
                     self.page = Page::Tools;
                 }
             });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Raw Accel folder").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Raw Accel folder")).color(DIM()));
                 // The screenshot tour shows the folder without the account name.
                 let mut shown = show_path(std::path::Path::new(&self.ra.dir));
                 let field = if self.tour.is_some() { &mut shown } else { &mut self.ra.dir };
@@ -934,7 +936,7 @@ impl App {
                     self.save_settings();
                     self.reload_rawaccel();
                 }
-                if ui.button("Browse…").clicked() {
+                if ui.button(crate::app::i18n::s("Browse…")).clicked() {
                     if let Some(p) = dialog("folder", "", "") {
                         self.ra.dir = p.display().to_string();
                         self.settings.rawaccel_dir = self.ra.dir.clone();
@@ -942,7 +944,7 @@ impl App {
                         self.reload_rawaccel();
                     }
                 }
-                if ui.button("Find it").clicked() {
+                if ui.button(crate::app::i18n::s("Find it")).clicked() {
                     self.ra.installs = rawaccel::find_installs();
                     self.ra.searched = true;
                     if let Some(first) = self.ra.installs.first() {
@@ -954,21 +956,21 @@ impl App {
                 }
             });
             if self.ra.searched && self.ra.installs.is_empty() {
-                ui.label(RichText::new("No Raw Accel folder found. Install it on the Extra tools page, or use Browse….").size(12.0).color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("No Raw Accel folder found. Install it on the Extra tools page, or use Browse….")).size(12.0).color(WARN));
             }
             let dir = PathBuf::from(self.ra.dir.trim());
             let has_writer = !self.ra.dir.trim().is_empty() && dir.join("writer.exe").is_file();
             if !self.ra.dir.trim().is_empty() && !has_writer {
-                ui.label(RichText::new("That folder has no writer.exe. Pick the folder you unzipped Raw Accel into.").size(12.0).color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("That folder has no writer.exe. Pick the folder you unzipped Raw Accel into.")).size(12.0).color(WARN));
             }
             if has_writer && self.ra.file.is_none() {
-                ui.label(RichText::new("No settings.json yet. Open Raw Accel once (rawaccel.exe) so it creates one, or let AimJuster create a neutral file.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("No settings.json yet. Open Raw Accel once (rawaccel.exe) so it creates one, or let AimJuster create a neutral file.")).size(12.5).color(DIM()));
                 if secondary(ui, "Create settings.json").clicked() {
                     let f = rawaccel::RaFile { path: dir.join("settings.json"), json: rawaccel::default_settings("1.7.1") };
                     match rawaccel::save_with_backup(&f, &store::now_stamp().replace([':', ' '], "-")) {
                         Ok(_) => {
                             self.reload_rawaccel();
-                            self.toast("Created a neutral settings.json.", acc);
+                            self.toast(crate::app::i18n::s("Created a neutral settings.json."), acc);
                         }
                         Err(e) => self.toast(e, BAD),
                     }
@@ -978,7 +980,7 @@ impl App {
                 let idx = self.settings.rawaccel_profile.min(self.ra.profiles.len() - 1);
                 let current = self.ra.profiles[idx].current;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Raw Accel profile").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Raw Accel profile")).color(DIM()));
                     egui::ComboBox::from_id_salt("ra-prof").selected_text(&self.ra.profiles[idx].name).show_ui(ui, |ui| {
                         for p in &self.ra.profiles {
                             if ui.selectable_label(p.index == idx, &p.name).clicked() {
@@ -994,10 +996,10 @@ impl App {
                 match base {
                     Some(b) => {
                         ui.label(RichText::new(format!("This calibration was recorded with a driver profile active ({}). AimJuster writes your correction combined with it.", b.summary())).size(12.0).color(FAINT()));
-                        ui.checkbox(&mut self.ra.ignore_base, "Ignore that and write the correction on its own");
+                        ui.checkbox(&mut self.ra.ignore_base, crate::app::i18n::s("Ignore that and write the correction on its own"));
                     }
                     None => {
-                        ui.label(RichText::new("No driver profile was active when this was measured, so AimJuster writes it as is. Writing again gives the same values.").size(12.0).color(FAINT()));
+                        ui.label(RichText::new(crate::app::i18n::s("No driver profile was active when this was measured, so AimJuster writes it as is. Writing again gives the same values.")).size(12.0).color(FAINT()));
                     }
                 }
                 let merge = if base.is_some() && !self.ra.ignore_base { Merge::Combine } else { Merge::Replace };
@@ -1083,7 +1085,7 @@ impl App {
                         for b in backups.iter().take(10) {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(b.file_name().and_then(|n| n.to_str()).unwrap_or("?")).size(12.5).color(DIM()));
-                                if ui.small_button("Restore").clicked() {
+                                if ui.small_button(crate::app::i18n::s("Restore")).clicked() {
                                     let target = dir.join("settings.json");
                                     match std::fs::copy(b, &target) {
                                         Ok(_) => {
@@ -1137,7 +1139,7 @@ impl App {
             card(ui, "Import", |ui| {
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.share_input).hint_text("paste an AJ1-… share code").desired_width(300.0));
-                    if ui.button("Import code").clicked() {
+                    if ui.button(crate::app::i18n::s("Import code")).clicked() {
                         match store::parse_share_code(&self.share_input) {
                             Ok(mut p) => {
                                 while self.all_presets().iter().any(|x| x.name == p.name) {
@@ -1158,7 +1160,7 @@ impl App {
                         }
                     }
                 });
-                if ui.button("Import a preset file…").clicked() {
+                if ui.button(crate::app::i18n::s("Import a preset file…")).clicked() {
                     if let Some(path) = dialog("open", "AimJuster preset (*.json)|*.json", "") {
                         match std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Preset>(&t).ok()).filter(|p| p.profile.is_finite()) {
                             Some(mut p) => {
@@ -1168,7 +1170,7 @@ impl App {
                                 self.reload_presets();
                                 self.toast(format!("Imported \"{}\".", p.name), GOOD);
                             }
-                            None => self.toast("That file isn't an AimJuster preset.", BAD),
+                            None => self.toast(crate::app::i18n::s("That file isn't an AimJuster preset."), BAD),
                         }
                     }
                 }
@@ -1178,11 +1180,11 @@ impl App {
                 let selected = all.iter().find(|p| Some(p.name.as_str()) == self.selected_preset.as_deref()).cloned();
                 let builtin = selected.as_ref().map(|p| p.source == "built-in").unwrap_or(false);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Name").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Name")).color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.edit_name).desired_width(280.0));
                 });
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Notes").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Notes")).color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.edit_notes).desired_width(280.0));
                 });
                 ui.add_space(4.0);
@@ -1192,7 +1194,7 @@ impl App {
                 pct_slider(ui, "Left", &mut self.edit.left, lim.ratio_max - 1.0);
                 pct_slider(ui, "Up", &mut self.edit.up, lim.ratio_max - 1.0);
                 ui.horizontal(|ui| {
-                    ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new("Rotation").color(DIM())));
+                    ui.add_sized([96.0, 20.0], egui::Label::new(RichText::new(crate::app::i18n::s("Rotation")).color(DIM())));
                     ui.add(egui::Slider::new(&mut self.edit.rotation, -lim.rotation_max..=lim.rotation_max).step_by(0.1).suffix("°"));
                 });
                 self.edit = self.edit.clamped(&lim);
@@ -1209,7 +1211,7 @@ impl App {
                             self.reload_presets();
                         }
                         self.set_active(p);
-                        self.toast("Active profile changed. Apply it on the Apply page.", GOOD);
+                        self.toast(crate::app::i18n::s("Active profile changed. Apply it on the Apply page."), GOOD);
                     }
                     let can_save = !name.is_empty() && store::builtin_presets().iter().all(|b| b.name != name);
                     if ui.add_enabled(can_save, egui::Button::new("Save")).on_disabled_hover_text("Built-in names can't be overwritten; pick a new name.").clicked() {
@@ -1226,10 +1228,10 @@ impl App {
                             Err(err) => self.toast(err, BAD),
                         }
                     }
-                    if ui.button("Practice with it").clicked() {
+                    if ui.button(crate::app::i18n::s("Practice with it")).clicked() {
                         self.start_trainer(Kind::Practice, e);
                     }
-                    if ui.button("Export file…").clicked() {
+                    if ui.button(crate::app::i18n::s("Export file…")).clicked() {
                         if let Some(path) = dialog("save", "AimJuster preset (*.json)|*.json", &format!("{name}.json")) {
                             match store::write_json(&path, &make("manual")) {
                                 Ok(()) => self.toast("Exported.", GOOD),
@@ -1237,11 +1239,11 @@ impl App {
                             }
                         }
                     }
-                    if ui.button("Copy share code").clicked() {
+                    if ui.button(crate::app::i18n::s("Copy share code")).clicked() {
                         ui.ctx().copy_text(store::share_code(&make("manual")));
-                        self.toast("Share code copied.", acc);
+                        self.toast(crate::app::i18n::s("Share code copied."), acc);
                     }
-                    if !builtin && selected.is_some() && ui.button(RichText::new("Delete").color(BAD)).clicked() {
+                    if !builtin && selected.is_some() && ui.button(RichText::new(crate::app::i18n::s("Delete")).color(BAD)).clicked() {
                         if let Some(s) = &selected {
                             let _ = store::delete_preset(&self.dir, &s.name);
                             self.reload_presets();
@@ -1262,7 +1264,7 @@ impl App {
         heading(ui, "Coach", "Finds the patterns behind your misses and turns each one into a fix: your profile, a personal drill, or a habit. It learns only from flicks in AimJuster's trainer and never touches a game.");
         let Some(report) = self.coach.clone() else {
             card(ui, "No calibration to coach yet", |ui| {
-                ui.label(RichText::new("Run a calibration first. The Coach studies every flick of it.").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Run a calibration first. The Coach studies every flick of it.")).color(DIM()));
                 if primary(ui, "Go to Calibrate", acc).clicked() {
                     self.page = Page::Calibrate;
                 }
@@ -1282,7 +1284,7 @@ impl App {
             let ui = &mut cols[0];
             card(ui, "What holds your aim back", |ui| {
                 if report.findings.is_empty() {
-                    ui.label(RichText::new("Nothing stands out: your flicks are steady and on target. Keep warming up and recalibrate every few weeks.").color(GOOD));
+                    ui.label(RichText::new(crate::app::i18n::s("Nothing stands out: your flicks are steady and on target. Keep warming up and recalibrate every few weeks.")).color(GOOD));
                 }
                 for f in &report.findings {
                     egui::Frame::none().fill(CARD_HI()).rounding(10.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
@@ -1311,7 +1313,7 @@ impl App {
                                 self.start_drill(focus);
                             }
                         }
-                        if f.fix == FixKind::Profile && ui.link("Open Apply").clicked() {
+                        if f.fix == FixKind::Profile && ui.link(crate::app::i18n::s("Open Apply")).clicked() {
                             self.page = Page::Apply;
                         }
                     });
@@ -1320,7 +1322,7 @@ impl App {
             });
             let ui = &mut cols[1];
             card(ui, "Drills", |ui| {
-                ui.label(RichText::new("40 targets, built from your weak spots, with your active profile applied. Afterwards the Coach compares the same measure with your calibration.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("40 targets, built from your weak spots, with your active profile applied. Afterwards the Coach compares the same measure with your calibration.")).size(12.5).color(DIM()));
                 if let Some(plan) = &report.drill {
                     if primary(ui, &format!("Recommended: {}", plan.title), acc).clicked() {
                         self.start_drill(plan.focus);
@@ -1387,19 +1389,33 @@ impl App {
     pub fn page_settings(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         heading(ui, "Settings", "");
+        self.account_card(ui);
+        ui.add_space(12.0);
+        self.share_card(ui);
+        ui.add_space(12.0);
+        self.devices_card(ui);
+        ui.add_space(12.0);
+        self.low_delay_card(ui);
+        ui.add_space(12.0);
+        self.layout_card(ui);
+        ui.add_space(12.0);
+        self.feedback_card(ui);
+        ui.add_space(12.0);
+        self.shortcuts_card(ui);
+        ui.add_space(12.0);
         self.mousepad_card(ui);
         ui.add_space(12.0);
         card(ui, "Look and feel", |ui| {
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Interface size").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Interface size")).color(DIM()));
                 let mut pct = (self.settings.ui_zoom * 100.0).round();
                 if ui.add(egui::Slider::new(&mut pct, 80.0..=150.0).step_by(5.0).suffix("%")).changed() {
                     self.settings.ui_zoom = pct / 100.0;
                     changed = true;
                 }
             });
-            changed |= ui.checkbox(&mut self.settings.reduce_motion, "Fewer animations (pages and cards appear at once)").changed();
+            changed |= ui.checkbox(&mut self.settings.reduce_motion, crate::app::i18n::s("Fewer animations (pages and cards appear at once)")).changed();
             if changed {
                 self.save_settings();
             }
@@ -1447,20 +1463,20 @@ impl App {
             });
             card(&mut cols[1], "Profile options", |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Correction strength").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Correction strength")).color(DIM()));
                     if ui.add(egui::Slider::new(&mut self.settings.strength, 0.0..=1.0).step_by(0.05).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
                         self.save_settings();
                     }
                 });
-                ui.label(RichText::new("100% applies the full measured correction. Lower values are gentler while you get used to it.").size(12.0).color(FAINT()));
-                if ui.checkbox(&mut self.settings.include_overall, "Also change overall sensitivity").changed() {
+                ui.label(RichText::new(crate::app::i18n::s("100% applies the full measured correction. Lower values are gentler while you get used to it.")).size(12.0).color(FAINT()));
+                if ui.checkbox(&mut self.settings.include_overall, crate::app::i18n::s("Also change overall sensitivity")).changed() {
                     self.save_settings();
                 }
-                if ui.checkbox(&mut self.settings.show_trails, "Show the flick path after each target").changed() {
+                if ui.checkbox(&mut self.settings.show_trails, crate::app::i18n::s("Show the flick path after each target")).changed() {
                     self.save_settings();
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("Accent").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Accent")).color(DIM()));
                 ui.horizontal(|ui| {
                     for (rgb, name) in theme_accents() {
                         let col = accent(rgb);
@@ -1476,7 +1492,7 @@ impl App {
                             self.save_settings();
                         }
                     }
-                    if ui.link("Own colour, background and designs →").clicked() {
+                    if ui.link(crate::app::i18n::s("Own colour, background and designs →")).clicked() {
                         self.page = Page::Design;
                     }
                 });
@@ -1485,18 +1501,18 @@ impl App {
         ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Add a game", |ui| {
-                ui.label(RichText::new("For games that aren't listed. Saved in games.json in your data folder.").size(12.5).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("For games that aren't listed. Saved in games.json in your data folder.")).size(12.5).color(DIM()));
                 egui::Grid::new("newgame").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Name").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Name")).color(DIM()));
                     ui.add(egui::TextEdit::singleline(&mut self.new_game.name).desired_width(240.0));
                     ui.end_row();
-                    ui.label(RichText::new("Yaw (deg/count at sens 1)").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Yaw (deg/count at sens 1)")).color(DIM()));
                     let mut yaw = self.new_game.yaw.unwrap_or(0.0);
                     if ui.add(egui::DragValue::new(&mut yaw).range(0.0..=10.0).speed(0.0005).max_decimals(5)).changed() {
                         self.new_game.yaw = if yaw > 0.0 { Some(yaw) } else { None };
                     }
                     ui.end_row();
-                    ui.label(RichText::new("Vertical setting").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Vertical setting")).color(DIM()));
                     let kinds = ["None", "Multiplier", "Separate X/Y"];
                     let cur = match self.new_game.vertical {
                         Vertical::None | Vertical::PitchYaw { .. } => 0,
@@ -1529,7 +1545,7 @@ impl App {
                             self.settings.game_id = g.id;
                             self.save_settings();
                             self.new_game.name.clear();
-                            self.toast("Game added and selected.", GOOD);
+                            self.toast(crate::app::i18n::s("Game added and selected."), GOOD);
                         }
                         Err(e) => self.toast(e, BAD),
                     }
@@ -1538,7 +1554,7 @@ impl App {
                 for g in customs {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&g.name).color(DIM()));
-                        if ui.small_button("Remove").clicked() {
+                        if ui.small_button(crate::app::i18n::s("Remove")).clicked() {
                             self.custom_games.retain(|x| x.id != g.id);
                             let _ = store::save_custom_games(&self.dir, &self.custom_games);
                         }
@@ -1548,41 +1564,41 @@ impl App {
             card(&mut cols[1], "Data", |ui| {
                 ui.label(RichText::new(format!("Everything is stored locally in {}", show_path(&self.dir))).size(12.5).color(DIM()));
                 ui.horizontal(|ui| {
-                    if ui.button("Open data folder").clicked() {
+                    if ui.button(crate::app::i18n::s("Open data folder")).clicked() {
                         let _ = std::fs::create_dir_all(&self.dir);
                         open_in_explorer(&self.dir);
                     }
                     if !self.confirm_reset {
-                        if ui.button(RichText::new("Reset settings…").color(WARN)).clicked() {
+                        if ui.button(RichText::new(crate::app::i18n::s("Reset settings…")).color(WARN)).clicked() {
                             self.confirm_reset = true;
                         }
                     } else {
-                        ui.label(RichText::new("Reset all settings? Presets and sessions stay.").color(WARN));
-                        if ui.button("Yes, reset").clicked() {
+                        ui.label(RichText::new(crate::app::i18n::s("Reset all settings? Presets and sessions stay.")).color(WARN));
+                        if ui.button(crate::app::i18n::s("Yes, reset")).clicked() {
                             self.settings = store::Settings::default();
                             self.settings.seen_intro = true;
                             self.restyle(ui.ctx());
                             self.save_settings();
                             self.confirm_reset = false;
-                            self.toast("Settings reset.", acc);
+                            self.toast(crate::app::i18n::s("Settings reset."), acc);
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(crate::app::i18n::s("Cancel")).clicked() {
                             self.confirm_reset = false;
                         }
                     }
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Export full backup…").clicked() {
+                    if ui.button(crate::app::i18n::s("Export full backup…")).clicked() {
                         let name = format!("aimjuster-backup-{}.json", store::now_stamp().replace([':', ' '], "-"));
                         if let Some(path) = dialog("save", "AimJuster backup (*.json)|*.json", &name) {
                             match store::write_json(&path, &store::make_backup(&self.dir)) {
-                                Ok(()) => self.toast("Backup saved: settings, presets, games and every session.", GOOD),
+                                Ok(()) => self.toast(crate::app::i18n::s("Backup saved: settings, presets, games and every session."), GOOD),
                                 Err(e) => self.toast(e, BAD),
                             }
                         }
                     }
-                    if ui.button("Restore a backup…").clicked() {
+                    if ui.button(crate::app::i18n::s("Restore a backup…")).clicked() {
                         if let Some(path) = dialog("open", "AimJuster backup (*.json)|*.json", "") {
                             match store::load_backup(&path).and_then(|b| store::restore_backup(&self.dir, &b, true)) {
                                 Ok(report) => {
@@ -1598,8 +1614,8 @@ impl App {
                         }
                     }
                 });
-                ui.label(RichText::new("Settings save the moment you change them. Every calibration is saved automatically.").size(12.0).color(FAINT()));
-                ui.label(RichText::new("Put an empty file named portable.txt next to AimJuster.exe to keep data in a data folder beside it instead.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Settings save the moment you change them. Every calibration is saved automatically.")).size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Put an empty file named portable.txt next to AimJuster.exe to keep data in a data folder beside it instead.")).size(12.0).color(FAINT()));
             });
         });
     }
@@ -1617,28 +1633,28 @@ impl App {
         card(ui, &format!("On \"{}\"", self.active.name), |ui| {
             ui.horizontal(|ui| {
                 let mut fl = on;
-                if ui.checkbox(&mut fl, RichText::new("Flick curve").size(15.0)).changed() {
+                if ui.checkbox(&mut fl, RichText::new(crate::app::i18n::s("Flick curve")).size(15.0)).changed() {
                     self.save_flick(if fl { Some(f) } else { None });
                 }
                 ui.add_space(24.0);
                 let mut sn = self.active.angle_snap > 0.0;
-                if ui.checkbox(&mut sn, RichText::new("Straight lines").size(15.0)).changed() {
+                if ui.checkbox(&mut sn, RichText::new(crate::app::i18n::s("Straight lines")).size(15.0)).changed() {
                     let v = if sn { self.snap_edit.max(1.0) } else { 0.0 };
                     self.save_snap(v);
                 }
                 ui.add_space(24.0);
                 let mut dc = self.settings.distance_correction;
-                if ui.checkbox(&mut dc, RichText::new("Automatic distance correction").size(15.0)).changed() {
+                if ui.checkbox(&mut dc, RichText::new(crate::app::i18n::s("Automatic distance correction")).size(15.0)).changed() {
                     self.settings.distance_correction = dc;
                     self.save_settings();
                 }
             });
-            ui.label(RichText::new("Each switch is saved on the preset and sent to Raw Accel right away (when it runs), so it works in every game and on the desktop.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Each switch is saved on the preset and sent to Raw Accel right away (when it runs), so it works in every game and on the desktop.")).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, "Test & set up automatically", |ui| {
-            ui.label(RichText::new("A 48-target round without any correction. AimJuster measures how your error changes with flick speed and distance and calculates the flick curve that fits you, checked on flicks it never saw.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("A 48-target round without any correction. AimJuster measures how your error changes with flick speed and distance and calculates the flick curve that fits you, checked on flicks it never saw.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 if primary(ui, "Run the flick test", acc).clicked() {
                     self.flick_test = true;
@@ -1797,7 +1813,7 @@ impl App {
             let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
             ui.label(RichText::new(format!("Now: {:.1} counts/ms ({:.0} cm/s) → {:.2}x   ·   recent peak {:.1} counts/ms ({:.0} cm/s)", self.flick_speed, cms(self.flick_speed), f.gain(self.flick_speed.max(1e-6)), self.flick_peak, cms(self.flick_peak))).size(12.5).color(DIM()));
             if self.flick_probe.is_none() && self.tour.is_none() {
-                ui.label(RichText::new("Live mouse reading isn't available right now.").size(12.0).color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Live mouse reading isn't available right now.")).size(12.0).color(WARN));
             }
         });
         ui.add_space(12.0);
@@ -1819,11 +1835,11 @@ impl App {
 
         card(ui, "Tune it", |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Shape").color(DIM()));
-                if ui.selectable_label(f.points.is_none(), "Four sliders").clicked() {
+                ui.label(RichText::new(crate::app::i18n::s("Shape")).color(DIM()));
+                if ui.selectable_label(f.points.is_none(), crate::app::i18n::s("Four sliders")).clicked() {
                     f.points = None;
                 }
-                if ui.selectable_label(f.points.is_some(), "AimJuster Curve (drag points)").clicked() && f.points.is_none() {
+                if ui.selectable_label(f.points.is_some(), crate::app::i18n::s("AimJuster Curve (drag points)")).clicked() && f.points.is_none() {
                     f.points = Some(aimjuster::core::flick::CurvePoints::from_curve(&f, 7));
                 }
             });
@@ -1844,16 +1860,16 @@ impl App {
                 return;
             }
             egui::Grid::new("flick-sliders").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
-                ui.label(RichText::new("Slow movements").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Slow movements")).color(DIM()));
                 ui.add(egui::Slider::new(&mut f.slow, 0.4..=1.2).fixed_decimals(2).suffix("x"));
                 ui.end_row();
-                ui.label(RichText::new("Fast flicks").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Fast flicks")).color(DIM()));
                 ui.add(egui::Slider::new(&mut f.fast, 0.8..=3.0).fixed_decimals(2).suffix("x"));
                 ui.end_row();
-                ui.label(RichText::new("Slow up to").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Slow up to")).color(DIM()));
                 ui.add(egui::Slider::new(&mut f.low, 0.1..=20.0).logarithmic(true).fixed_decimals(2).suffix(" counts/ms"));
                 ui.end_row();
-                ui.label(RichText::new("Fast from").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Fast from")).color(DIM()));
                 ui.add(egui::Slider::new(&mut f.high, 0.5..=200.0).logarithmic(true).fixed_decimals(1).suffix(" counts/ms"));
                 ui.end_row();
             });
@@ -1869,17 +1885,17 @@ impl App {
             if f.fast >= 2.2 || f.slow <= 0.55 {
                 ui.label(RichText::new(format!("Strong values: x{:.2} on fast and x{:.2} on slow movement change your aim a lot. Most players start around x1.2-1.6 fast and x0.8-0.9 slow.", f.fast, f.slow)).size(12.5).color(WARN));
             }
-            ui.label(RichText::new("Tip: move the way you aim in your game and watch the dot. Your micro-adjustments should sit in the blue zone, your flicks in the orange one.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Tip: move the way you aim in your game and watch the dot. Your micro-adjustments should sit in the blue zone, your flicks in the orange one.")).size(12.0).color(FAINT()));
         });
         self.flick_edit = f;
         self.keep_flick_drafts();
         ui.add_space(12.0);
 
         card(ui, "Straight lines", |ui| {
-            ui.label(RichText::new("When your hand wobbles on a straight horizontal or vertical sweep, movements within this angle of the axis are put exactly on it (Raw Accel's angle snapping). Diagonal movement is untouched. Small values (2–6°) feel natural; big ones make diagonals feel sticky.").size(12.5).color(DIM()));
-            ui.label(RichText::new("Smoothing (averaging your movement over time) is left out on purpose: it always adds delay between hand and crosshair. This snap acts on each report alone, so it adds none.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("When your hand wobbles on a straight horizontal or vertical sweep, movements within this angle of the axis are put exactly on it (Raw Accel's angle snapping). Diagonal movement is untouched. Small values (2–6°) feel natural; big ones make diagonals feel sticky.")).size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Smoothing (averaging your movement over time) is left out on purpose: it always adds delay between hand and crosshair. This snap acts on each report alone, so it adds none.")).size(12.0).color(FAINT()));
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Snap within").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Snap within")).color(DIM()));
                 ui.add(egui::Slider::new(&mut self.snap_edit, 1.0..=15.0).fixed_decimals(1).suffix("°"));
                 let saved = (self.active.angle_snap - self.snap_edit).abs() < 1e-9;
                 if primary(ui, if self.active.angle_snap > 0.0 && saved { "Saved" } else { "Use on this preset" }, acc).clicked() && !saved {
@@ -1887,26 +1903,26 @@ impl App {
                     self.save_snap(v);
                 }
             });
-            ui.label(RichText::new("Goes to Raw Accel or AimJuster Driver (and the practice preview here).").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Goes to Raw Accel or AimJuster Driver (and the practice preview here).")).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, &format!("Use it on \"{}\"", self.active.name), |ui| {
             // Strength: the same shape, stronger or gentler (every multiplier k times as far from 1.0x).
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Strength").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Strength")).color(DIM()));
                 ui.add(egui::Slider::new(&mut self.flick_strength, 0.25..=3.0).fixed_decimals(2).suffix("x"));
                 if (self.flick_strength - 1.0).abs() > 1e-3 {
                     let preview = f.scaled(self.flick_strength);
                     let cms = |v: f64| v * 1000.0 / self.settings.dpi.max(1.0) * 2.54;
                     ui.label(RichText::new(if preview.points.is_some() { "points scaled".to_string() } else { format!("→ x{:.2} slow, x{:.2} fast (below {:.0} / above {:.0} cm/s)", preview.slow, preview.fast, cms(preview.low), cms(preview.high)) }).size(12.0).color(acc));
-                    if ui.small_button("Apply to the curve").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Apply to the curve")).clicked() {
                         f = preview;
                         self.flick_strength = 1.0;
                     }
                 }
             });
-            ui.label(RichText::new("Can't feel your curve? Make it stronger: a gentle curve (within ±20%) feels like a small sensitivity change in games.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Can't feel your curve? Make it stronger: a gentle curve (within ±20%) feels like a small sensitivity change in games.")).size(12.0).color(FAINT()));
             let changed = self.active.flick.map(|a| a != f).unwrap_or(true);
             ui.horizontal(|ui| {
                 if primary(ui, if on && changed { "Save changes" } else if on { "Saved" } else { "Turn on for this preset" }, acc).clicked() && (changed || !on) {
@@ -1916,7 +1932,7 @@ impl App {
                     self.save_flick(None);
                 }
                 if let Some(prev) = self.flick_undo {
-                    if ui.small_button("Undo last change").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Undo last change")).clicked() {
                         self.flick_undo = None;
                         if let Some(p) = prev {
                             f = p;
@@ -1927,7 +1943,7 @@ impl App {
                 }
             });
             ui.label(RichText::new(if self.live.is_some() { "Game mode is on: saving puts it into the driver right away." } else { "Saving sends it to Raw Accel at once when Raw Accel runs (see Extra tools), so your mouse uses it on the desktop and in games. Game mode can switch it per game." }).size(12.0).color(DIM()));
-            ui.label(RichText::new("Practice and Coach drills use it too, so they feel like your game. Calibration always measures without it.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Practice and Coach drills use it too, so they feel like your game. Calibration always measures without it.")).size(12.0).color(FAINT()));
             if secondary(ui, "Test it on your hand (Extra tools)").clicked() {
                 self.page = Page::Tools;
             }
@@ -1951,7 +1967,7 @@ impl App {
             row(ui, wc.pointer_precision, "\"Enhance pointer precision\" is off (no hidden Windows acceleration).", "\"Enhance pointer precision\" is on: Windows adds its own acceleration on the desktop and in games that don't use raw input, on top of any curve.");
             if wc.pointer_precision && secondary(ui, "Turn it off").clicked() {
                 if !super::winsettings::fix_pointer_precision() {
-                    self.toast("Windows refused the change.", BAD);
+                    self.toast(crate::app::i18n::s("Windows refused the change."), BAD);
                 }
                 self.win_checks = None;
             }
@@ -1959,11 +1975,11 @@ impl App {
             row(ui, acc_bad, "Sticky Keys, Filter Keys and Toggle Keys can't pop up mid-game.", "Sticky / Filter / Toggle Keys shortcuts are on: pressing Shift five times or holding right Shift in a game opens a dialog and steals focus.");
             if acc_bad && secondary(ui, "Turn the shortcuts off").clicked() {
                 if !super::winsettings::fix_accessibility_shortcuts() {
-                    self.toast("Windows refused some of the changes.", BAD);
+                    self.toast(crate::app::i18n::s("Windows refused some of the changes."), BAD);
                 }
                 self.win_checks = None;
             }
-            if ui.small_button("Check again").clicked() {
+            if ui.small_button(crate::app::i18n::s("Check again")).clicked() {
                 self.win_checks = None;
             }
         });
@@ -1981,10 +1997,10 @@ impl App {
                 ui.label(RichText::new(format!("Polling rate: about {:.0} Hz (looks like a {:.0} Hz mouse)", hz, nominal)).font(strong_font(16.0)).color(acc));
                 ui.label(RichText::new(format!("Report spacing: median {:.2} ms, steadiest 10% {:.2} ms, slowest 10% {:.2} ms.", med, p10, p90)).size(12.5).color(DIM()));
                 if nominal < 500.0 {
-                    ui.label(RichText::new("Under 500 Hz: if your mouse supports 1000 Hz, set it in the mouse's own software for smoother tracking.").size(12.5).color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("Under 500 Hz: if your mouse supports 1000 Hz, set it in the mouse's own software for smoother tracking.")).size(12.5).color(WARN));
                 }
             } else {
-                ui.label(RichText::new("Move your mouse in circles for a second to measure its real report rate.").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Move your mouse in circles for a second to measure its real report rate.")).color(DIM()));
             }
             ui.label(RichText::new(format!("DPI set in AimJuster: {:.0} (the real value lives in your mouse; set it there and keep this the same). cm per 360°: {:.1}", self.settings.dpi, self.cm360())).size(12.0).color(FAINT()));
         });
@@ -2017,8 +2033,8 @@ impl App {
         };
 
         card(ui, "Key and mouse-button remap, game binds", |ui| {
-            ui.label(RichText::new("Make a key or a mouse side button act as another key: e.g. Caps Lock as Ctrl, Mouse 4 as F. Pick a game to make it a game bind: it works only while that game is in front, and wins over an everywhere-remap of the same key (jump or crouch on a side button in one game, something else on the desktop). One input gives one output, which games tolerate. Not applied in games with kernel anti-cheat (VALORANT), where software-sent keys are an unknown risk.").size(12.5).color(DIM()));
-            if ui.checkbox(&mut self.settings.keys.remap_enabled, "Remapping on").changed() {
+            ui.label(RichText::new(crate::app::i18n::s("Make a key or a mouse side button act as another key: e.g. Caps Lock as Ctrl, Mouse 4 as F. Pick a game to make it a game bind: it works only while that game is in front, and wins over an everywhere-remap of the same key (jump or crouch on a side button in one game, something else on the desktop). One input gives one output, which games tolerate. Not applied in games with kernel anti-cheat (VALORANT), where software-sent keys are an unknown risk.")).size(12.5).color(DIM()));
+            if ui.checkbox(&mut self.settings.keys.remap_enabled, crate::app::i18n::s("Remapping on")).changed() {
                 changed = true;
             }
             let mut remove = None;
@@ -2026,7 +2042,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("{}  →  {}", key_name(r.from), key_name(r.to))).color(TEXT()));
                     ui.label(RichText::new(place(&r.only)).size(12.0).color(if r.only.is_empty() { FAINT() } else { acc }));
-                    if ui.small_button("Remove").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Remove")).clicked() {
                         remove = Some(i);
                     }
                 });
@@ -2037,10 +2053,10 @@ impl App {
             }
             ui.horizontal(|ui| {
                 combo(ui, "remap-from", &mut self.key_from, &sources);
-                ui.label("acts as");
+                ui.label(crate::app::i18n::s("acts as"));
                 combo(ui, "remap-to", &mut self.key_to, &keys_all);
                 egui::ComboBox::from_id_salt("remap-where").width(150.0).selected_text(place(&self.key_only)).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.key_only, Vec::new(), "everywhere");
+                    ui.selectable_value(&mut self.key_only, Vec::new(), crate::app::i18n::s("everywhere"));
                     for (es, n) in &bind_games {
                         ui.selectable_value(&mut self.key_only, es.clone(), format!("only in {n}"));
                     }
@@ -2051,15 +2067,15 @@ impl App {
                 }
             });
             if bind_games.is_empty() {
-                ui.label(RichText::new("Game binds list the games on the Game mode page; add yours there to bind keys for it.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Game binds list the games on the Game mode page; add yours there to bind keys for it.")).size(12.0).color(FAINT()));
             }
         });
         ui.add_space(12.0);
 
         card(ui, "Last input wins (A/D, W/S)", |ui| {
-            ui.label(RichText::new("Holding A and pressing D makes you move right at once (A is released for the game); letting go of D gives A back. Like Razer Snap Tap / Wooting Snappy Tappy, for any keyboard.").size(12.5).color(DIM()));
-            ui.label(RichText::new("Always off in CS2 (Valve kicks players for it on official servers) and off in kernel anti-cheat games. ESL tournaments restrict it too; check the rules of your league.").size(12.5).color(WARN));
-            if ui.checkbox(&mut self.settings.keys.socd_enabled, "Last input wins on").changed() {
+            ui.label(RichText::new(crate::app::i18n::s("Holding A and pressing D makes you move right at once (A is released for the game); letting go of D gives A back. Like Razer Snap Tap / Wooting Snappy Tappy, for any keyboard.")).size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Always off in CS2 (Valve kicks players for it on official servers) and off in kernel anti-cheat games. ESL tournaments restrict it too; check the rules of your league.")).size(12.5).color(WARN));
+            if ui.checkbox(&mut self.settings.keys.socd_enabled, crate::app::i18n::s("Last input wins on")).changed() {
                 changed = true;
             }
             let pairs: Vec<String> = self.settings.keys.socd_pairs.iter().map(|(a, b)| format!("{} / {}", key_name(*a), key_name(*b))).collect();
@@ -2068,15 +2084,15 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Text macros (desktop only)", |ui| {
-            ui.label(RichText::new("A key types a saved text (an e-mail, a greeting, a command). Never inside games: macros that automate gameplay are banned in almost every game.").size(12.5).color(DIM()));
-            if ui.checkbox(&mut self.settings.keys.macros_enabled, "Macros on").changed() {
+            ui.label(RichText::new(crate::app::i18n::s("A key types a saved text (an e-mail, a greeting, a command). Never inside games: macros that automate gameplay are banned in almost every game.")).size(12.5).color(DIM()));
+            if ui.checkbox(&mut self.settings.keys.macros_enabled, crate::app::i18n::s("Macros on")).changed() {
                 changed = true;
             }
             let mut remove = None;
             for (i, m) in self.settings.keys.macros.iter().enumerate() {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("{}  types  \"{}\"", key_name(m.trigger), m.text)).color(TEXT()));
-                    if ui.small_button("Remove").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Remove")).clicked() {
                         remove = Some(i);
                     }
                 });
@@ -2115,7 +2131,7 @@ impl App {
                     super::winsettings::open(super::winsettings::SettingsPage::Lighting);
                 }
             });
-            ui.label(RichText::new("Lighting opens Windows 11 Dynamic Lighting, which sets one static colour (or off) on compatible RGB keyboards and mice of any brand. Devices it doesn't list keep their lighting in their own software. Do not disturb: turn on \"when playing a game\" so pop-ups stay away mid-round.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Lighting opens Windows 11 Dynamic Lighting, which sets one static colour (or off) on compatible RGB keyboards and mice of any brand. Devices it doesn't list keep their lighting in their own software. Do not disturb: turn on \"when playing a game\" so pop-ups stay away mid-round.")).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
@@ -2128,7 +2144,7 @@ impl App {
             ] {
                 ui.label(RichText::new(format!("•  {t}")).color(DIM()));
             }
-            ui.label(RichText::new("AimJuster can't change these from Windows for every brand, so it doesn't pretend to. The mouse check above tells you what your mouse really reports.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("AimJuster can't change these from Windows for every brand, so it doesn't pretend to. The mouse check above tells you what your mouse really reports.")).size(12.0).color(FAINT()));
             if secondary(ui, "Extra tools: Raw Accel, driver test, DPI").clicked() {
                 self.page = Page::Tools;
             }
@@ -2223,16 +2239,16 @@ impl App {
         let mut changed = false;
 
         card(ui, "Automatic switching", |ui| {
-            if ui.checkbox(&mut self.settings.live_enabled, "Switch presets per game while AimJuster is open").changed() {
+            if ui.checkbox(&mut self.settings.live_enabled, crate::app::i18n::s("Switch presets per game while AimJuster is open")).changed() {
                 changed = true;
             }
             let backend = self.live_backend();
             match &backend {
                 Some(super::live::Backend::Driver) => {
-                    ui.label(RichText::new("Driver: AimJuster Driver (instant switching; needs AimJuster started as administrator).").size(12.5).color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Driver: AimJuster Driver (instant switching; needs AimJuster started as administrator).")).size(12.5).color(DIM()));
                     if !super::tray::elevated() {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("AimJuster isn't running as administrator, so it can't talk to the driver.").color(WARN));
+                            ui.label(RichText::new(crate::app::i18n::s("AimJuster isn't running as administrator, so it can't talk to the driver.")).color(WARN));
                             if secondary(ui, "Restart as administrator").clicked() && super::tray::restart_elevated() {
                                 self.force_quit = true;
                                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -2244,7 +2260,7 @@ impl App {
                     ui.label(RichText::new(format!("Driver: Raw Accel profile {} in {} (about 0.2 s per switch). One backup of your settings.json is made per run.", index + 1, show_path(&dir))).size(12.5).color(DIM()));
                 }
                 None => {
-                    ui.label(RichText::new("No driver to switch yet: set your Raw Accel folder on the Apply page (or install AimJuster Driver).").color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("No driver to switch yet: set your Raw Accel folder on the Apply page (or install AimJuster Driver).")).color(WARN));
                     if secondary(ui, "Open Apply").clicked() {
                         self.page = Page::Apply;
                     }
@@ -2254,17 +2270,17 @@ impl App {
                 let s = l.snapshot();
                 ui.add_space(4.0);
                 egui::Grid::new("live-status").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                    ui.label(RichText::new("In front").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("In front")).color(FAINT()));
                     ui.label(if s.foreground.is_empty() { "—".to_string() } else { s.foreground.clone() });
                     ui.end_row();
-                    ui.label(RichText::new("In the driver").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("In the driver")).color(FAINT()));
                     ui.label(RichText::new(if s.current.is_empty() { "—".to_string() } else { s.current.clone() }).color(if s.off { WARN } else { acc }));
                     ui.end_row();
-                    ui.label(RichText::new("Switches").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("Switches")).color(FAINT()));
                     ui.label(format!("{}", s.switches));
                     ui.end_row();
                     if !s.last.is_empty() {
-                        ui.label(RichText::new("Last hotkey").color(FAINT()));
+                        ui.label(RichText::new(crate::app::i18n::s("Last hotkey")).color(FAINT()));
                         ui.label(&s.last);
                         ui.end_row();
                     }
@@ -2277,14 +2293,14 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Games", |ui| {
-            ui.label(RichText::new("Pick a preset for each game. Calibrate in a game's setup and save it as a preset first for the best result.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Pick a preset for each game. Calibrate in a game's setup and save it as a preset first for the best result.")).size(12.5).color(DIM()));
             ui.add_space(4.0);
             let mut rules = self.live_rules();
             let combo = |ui: &mut egui::Ui, id: String, value: &mut String, none: &str| -> bool {
                 let mut ch = false;
                 let shown = if value.is_empty() { none.to_string() } else { value.clone() };
                 egui::ComboBox::from_id_salt(id).width(240.0).selected_text(shown).show_ui(ui, |ui| {
-                    if ui.selectable_label(value.is_empty(), none).clicked() {
+                    if ui.selectable_label(value.is_empty(), crate::app::i18n::s(none)).clicked() {
                         value.clear();
                         ch = true;
                     }
@@ -2311,14 +2327,14 @@ impl App {
                         rules_changed = true;
                     }
                     let builtin = game_names.contains(&r.label);
-                    if !builtin && ui.small_button("Remove").clicked() {
+                    if !builtin && ui.small_button(crate::app::i18n::s("Remove")).clicked() {
                         remove = Some(i);
                     } else {
                         ui.label("");
                     }
                     ui.end_row();
                 }
-                ui.label(RichText::new("Desktop and other programs").color(TEXT()));
+                ui.label(RichText::new(crate::app::i18n::s("Desktop and other programs")).color(TEXT()));
                 ui.label("");
                 if combo(ui, "rule-desktop".into(), &mut self.settings.live_desktop_preset, "Leave the driver alone") {
                     changed = true;
@@ -2331,7 +2347,7 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Add a program").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Add a program")).color(DIM()));
                 let r = ui.add(egui::TextEdit::singleline(&mut self.live_new_exe).desired_width(220.0).hint_text("e.g. TheFinals.exe"));
                 let add = secondary(ui, "Add").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                 let exe = aimjuster::core::switcher::exe_name(&self.live_new_exe);
@@ -2341,7 +2357,7 @@ impl App {
                     rules_changed = true;
                 }
             });
-            ui.label(RichText::new("The program name is the game's own .exe (Task Manager → Details shows it), not its launcher.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("The program name is the game's own .exe (Task Manager → Details shows it), not its launcher.")).size(12.0).color(FAINT()));
             if rules_changed {
                 self.settings.live_rules = rules;
                 changed = true;
@@ -2350,7 +2366,7 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Hotkeys (work inside games)", |ui| {
-            if ui.checkbox(&mut self.settings.live_hotkeys, "Global hotkeys while AimJuster is open").changed() {
+            if ui.checkbox(&mut self.settings.live_hotkeys, crate::app::i18n::s("Global hotkeys while AimJuster is open")).changed() {
                 changed = true;
                 // Hotkeys are registered when the worker starts.
                 if let Some(l) = self.live.take() {
@@ -2358,20 +2374,20 @@ impl App {
                 }
             }
             egui::Grid::new("hotkeys").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                ui.label(RichText::new("Ctrl + Alt + F9").font(strong_font(13.5)));
-                ui.label("Correction off / on (off = neutral driver, like no AimJuster at all)");
+                ui.label(RichText::new(crate::app::i18n::s("Ctrl + Alt + F9")).font(strong_font(13.5)));
+                ui.label(crate::app::i18n::s("Correction off / on (off = neutral driver, like no AimJuster at all)"));
                 ui.end_row();
-                ui.label(RichText::new("Ctrl + Alt + F10").font(strong_font(13.5)));
-                ui.label("Next preset from the list below (holds until another program comes to the front)");
+                ui.label(RichText::new(crate::app::i18n::s("Ctrl + Alt + F10")).font(strong_font(13.5)));
+                ui.label(crate::app::i18n::s("Next preset from the list below (holds until another program comes to the front)"));
                 ui.end_row();
             });
             if let Some(l) = &self.live {
                 if self.settings.live_hotkeys && !l.snapshot().hotkeys_ok {
-                    ui.label(RichText::new("Windows refused the hotkeys: another program already uses Ctrl+Alt+F9 or F10.").color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("Windows refused the hotkeys: another program already uses Ctrl+Alt+F9 or F10.")).color(WARN));
                 }
             }
             ui.add_space(4.0);
-            ui.label(RichText::new("Presets for Ctrl+Alt+F10").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Presets for Ctrl+Alt+F10")).size(12.5).color(DIM()));
             ui.horizontal_wrapped(|ui| {
                 for n in &names {
                     let mut on = self.settings.live_cycle.contains(n);
@@ -2390,13 +2406,13 @@ impl App {
 
         let mut background_changed = false;
         card(ui, "Background", |ui| {
-            if ui.checkbox(&mut self.settings.run_in_background, "Keep running in the tray when I close the window (game mode and learning keep working)").changed() {
+            if ui.checkbox(&mut self.settings.run_in_background, crate::app::i18n::s("Keep running in the tray when I close the window (game mode and learning keep working)")).changed() {
                 background_changed = true;
             }
-            if ui.checkbox(&mut self.settings.start_with_windows, "Start with Windows, hidden in the tray").changed() {
+            if ui.checkbox(&mut self.settings.start_with_windows, crate::app::i18n::s("Start with Windows, hidden in the tray")).changed() {
                 background_changed = true;
             }
-            ui.label(RichText::new("The tray icon's menu has Open, Correction off / on and Quit. AimJuster uses almost no CPU in the background: one check of the window in front every quarter second, and the mouse reports only while a game from your list is in front.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("The tray icon's menu has Open, Correction off / on and Quit. AimJuster uses almost no CPU in the background: one check of the window in front every quarter second, and the mouse reports only while a game from your list is in front.")).size(12.0).color(FAINT()));
         });
         if background_changed {
             self.save_settings();
@@ -2406,20 +2422,20 @@ impl App {
         ui.add_space(12.0);
 
         card(ui, "Learn while you play (real-time error repair)", |ui| {
-            ui.label(RichText::new("While a game from the list above is in front, AimJuster watches your own mouse: a flick, a small correction, a moment of stillness, a click. Where you clicked is where you meant to go, so each of those tells it how far your hand over- or undershot, per direction and distance. When enough of them prove a better correction (same strict check as calibration), it improves that game's preset and puts it into the driver right away. It never looks at the game: only your mouse reports and clicks, and they stay on this PC.").size(12.5).color(DIM()));
-            if ui.checkbox(&mut self.settings.learn_in_game, "Learn from my games and improve their presets").changed() {
+            ui.label(RichText::new(crate::app::i18n::s("While a game from the list above is in front, AimJuster watches your own mouse: a flick, a small correction, a moment of stillness, a click. Where you clicked is where you meant to go, so each of those tells it how far your hand over- or undershot, per direction and distance. When enough of them prove a better correction (same strict check as calibration), it improves that game's preset and puts it into the driver right away. It never looks at the game: only your mouse reports and clicks, and they stay on this PC.")).size(12.5).color(DIM()));
+            if ui.checkbox(&mut self.settings.learn_in_game, crate::app::i18n::s("Learn from my games and improve their presets")).changed() {
                 changed = true;
             }
             if let Some(l) = &self.live {
                 let s = l.snapshot();
                 egui::Grid::new("learn-status").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Learning for").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("Learning for")).color(FAINT()));
                     ui.label(RichText::new(if s.learning.is_empty() { "— (no game from the list in front)".to_string() } else { s.learning.clone() }).color(if s.learning.is_empty() { FAINT() } else { acc }));
                     ui.end_row();
-                    ui.label(RichText::new("Flicks collected").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("Flicks collected")).color(FAINT()));
                     ui.label(format!("{} (checks from {}, then every 40)", s.learn_pool, aimjuster::core::tune::MIN_FLICKS));
                     ui.end_row();
-                    ui.label(RichText::new("This session").color(FAINT()));
+                    ui.label(RichText::new(crate::app::i18n::s("This session")).color(FAINT()));
                     ui.label(format!("{} clicks after a flick, {} clean aim flicks kept", s.learn_seen, s.learn_kept));
                     ui.end_row();
                 });
@@ -2427,24 +2443,24 @@ impl App {
                     ui.label(RichText::new(&s.learn_msg).size(12.5).color(DIM()));
                 }
             } else {
-                ui.label(RichText::new("Turn on automatic switching above: learning runs inside game mode.").size(12.5).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Turn on automatic switching above: learning runs inside game mode.")).size(12.5).color(FAINT()));
             }
-            ui.label(RichText::new("Each game needs its own preset (not a built-in one) to be improved. Every improvement keeps the old version as \"<name> (before learning)\".").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Each game needs its own preset (not a built-in one) to be improved. Every improvement keeps the old version as \"<name> (before learning)\".")).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         card(ui, "Auto-tune (automatic correction)", |ui| {
-            ui.label(RichText::new("Every practice and Coach drill round runs with your active preset. Auto-tune measures what is still off in those flicks and, when the change helps on flicks it never saw, updates the preset. Steady aim leaves it alone; Undo puts the old one back.").size(12.5).color(DIM()));
-            if ui.checkbox(&mut self.settings.auto_tune, "Auto-tune the active preset from practice and drills").changed() {
+            ui.label(RichText::new(crate::app::i18n::s("Every practice and Coach drill round runs with your active preset. Auto-tune measures what is still off in those flicks and, when the change helps on flicks it never saw, updates the preset. Steady aim leaves it alone; Undo puts the old one back.")).size(12.5).color(DIM()));
+            if ui.checkbox(&mut self.settings.auto_tune, crate::app::i18n::s("Auto-tune the active preset from practice and drills")).changed() {
                 changed = true;
             }
-            if ui.checkbox(&mut self.settings.auto_tune_apply, "Put the improved preset straight into the driver (when game mode is on)").changed() {
+            if ui.checkbox(&mut self.settings.auto_tune_apply, crate::app::i18n::s("Put the improved preset straight into the driver (when game mode is on)")).changed() {
                 changed = true;
             }
             let n = if self.tune_pool_for == self.active.name { self.tune_pool.len() } else { 0 };
             ui.label(RichText::new(format!("{} flicks collected for \"{}\" (checks from {}).", n, self.active.name, aimjuster::core::tune::MIN_FLICKS)).size(12.5).color(FAINT()));
             if self.tuning.is_some() {
-                ui.label(RichText::new("Checking…").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Checking…")).color(WARN));
             }
             if let Some((m, c)) = &self.tune_msg {
                 ui.label(RichText::new(m).color(*c));
@@ -2532,13 +2548,17 @@ impl App {
         card(ui, "Credits and licence", |ui| {
             ui.label(RichText::new(format!("Made by {}.", aimjuster::AUTHOR)).font(strong_font(17.0)).color(acc));
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("AimJuster is free. If it helps your aim, you can support it:").color(DIM()));
-                if ui.link("Support on 4Fund").clicked() {
+                ui.label(RichText::new(crate::app::i18n::s("AimJuster is free. If it helps your aim, you can support it:")).color(DIM()));
+                if ui.link(crate::app::i18n::s("Support on 4Fund")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::DONATE_URL));
                 }
                 ui.label(RichText::new("·").color(FAINT()));
-                if ui.link("Socials (Linktree)").clicked() {
+                if ui.link(crate::app::i18n::s("Socials (Linktree)")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::SOCIALS_URL));
+                }
+                ui.label(RichText::new("·").color(FAINT()));
+                if ui.link(crate::app::i18n::s("Discord server")).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::DISCORD_URL));
                 }
             });
             ui.add_space(2.0);
@@ -2554,16 +2574,16 @@ impl App {
             }
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if ui.link("Project page").clicked() {
+                if ui.link(crate::app::i18n::s("Project page")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::REPO_URL));
                 }
-                if ui.link("Licence").clicked() {
+                if ui.link(crate::app::i18n::s("Licence")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(format!("{}/blob/main/LICENSE", aimjuster::REPO_URL)));
                 }
-                if ui.link("Third-party notices").clicked() {
+                if ui.link(crate::app::i18n::s("Third-party notices")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(format!("{}/blob/main/THIRD_PARTY_NOTICES.md", aimjuster::REPO_URL)));
                 }
-                if ui.link("Start the tutorial again").clicked() {
+                if ui.link(crate::app::i18n::s("Start the tutorial again")).clicked() {
                     super::tutorial::start(self);
                 }
             });

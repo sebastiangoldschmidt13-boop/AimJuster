@@ -50,18 +50,18 @@ impl App {
             .collect();
         match sensfind::analyze(&levels, &tagged, (self.time * 1000.0) as u64) {
             Some(r) => self.sens_result = Some(r),
-            None => self.toast("Not enough clean flicks at every sensitivity: try the finder again.", WARN),
+            None => self.toast(crate::app::i18n::s("Not enough clean flicks at every sensitivity: try the finder again."), WARN),
         }
     }
 
     pub fn sens_finder_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         card(ui, "Find my best sensitivity", |ui| {
-            ui.label(RichText::new("One round of 60 targets (about two minutes) that mixes five sensitivities, from about 30% slower to 40% faster than now, in a shuffled order so warm-up and tiredness hit them all equally. AimJuster compares how accurate your first flick is, how fast you click and how often you hit at each one, and fits the sensitivity you aim best with.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("One round of 60 targets (about two minutes) that mixes five sensitivities, from about 30% slower to 40% faster than now, in a shuffled order so warm-up and tiredness hit them all equally. AimJuster compares how accurate your first flick is, how fast you click and how often you hit at each one, and fits the sensitivity you aim best with.")).size(12.5).color(DIM()));
             if self.settings.pad_width_cm > 0.0 {
                 ui.label(RichText::new(format!("Your {:.0} cm mousepad is taken into account: only sensitivities where a 180° turn fits on it are tried.", self.settings.pad_width_cm)).size(12.0).color(FAINT()));
             } else {
-                ui.label(RichText::new("Tip: measure your mousepad (Settings) first, so the finder only tries sensitivities that fit it.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Tip: measure your mousepad (Settings) first, so the finder only tries sensitivities that fit it.")).size(12.0).color(FAINT()));
             }
             if primary(ui, "Find my best sensitivity", acc).clicked() {
                 self.start_sens_finder();
@@ -103,16 +103,16 @@ impl App {
                             self.reload_presets();
                             self.set_active(p);
                             match self.push_active_to_rawaccel() {
-                                Some(Ok(())) => self.toast("New sensitivity saved and sent to Raw Accel: it works in every game now.", GOOD),
+                                Some(Ok(())) => self.toast(crate::app::i18n::s("New sensitivity saved and sent to Raw Accel: it works in every game now."), GOOD),
                                 Some(Err(e)) => self.toast(format!("Saved, but Raw Accel didn't take it: {e}"), BAD),
-                                None => self.toast("Saved on the preset. It reaches your games through Raw Accel (Extra tools) or Game mode.", acc),
+                                None => self.toast(crate::app::i18n::s("Saved on the preset. It reaches your games through Raw Accel (Extra tools) or Game mode."), acc),
                             }
                             self.sens_result = None;
                         }
                         Err(e) => self.toast(e, BAD),
                     }
                 }
-                ui.label(RichText::new("Prefer to change it in the game instead? Multiply your in-game sensitivity by the same factor and leave the driver alone.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Prefer to change it in the game instead? Multiply your in-game sensitivity by the same factor and leave the driver alone.")).size(12.0).color(FAINT()));
             }
         });
     }

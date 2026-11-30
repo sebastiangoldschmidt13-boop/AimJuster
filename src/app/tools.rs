@@ -794,7 +794,7 @@ impl App {
         let busy = self.tools_job.is_some();
 
         card(ui, "Raw Accel (free, recommended)", |ui| {
-            ui.label(RichText::new("A free, open-source mouse driver signed by Microsoft. AimJuster writes your direction profile, flick curve and straight lines into it, and it applies them to every game and the desktop, including games with anti-cheat (its makers report it working in FACEIT and VALORANT).").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("A free, open-source mouse driver signed by Microsoft. AimJuster writes your direction profile, flick curve and straight lines into it, and it applies them to every game and the desktop, including games with anti-cheat (its makers report it working in FACEIT and VALORANT).")).size(12.5).color(DIM()));
             let status = self.ra.status;
             let dir = PathBuf::from(self.ra.dir.trim());
             let has = !self.ra.dir.trim().is_empty() && dir.join("writer.exe").is_file();
@@ -806,7 +806,7 @@ impl App {
                     DriverStatus::Unknown => ("Status unknown", DIM()),
                 };
                 pill(ui, t, c);
-                if ui.small_button("Refresh").clicked() {
+                if ui.small_button(crate::app::i18n::s("Refresh")).clicked() {
                     self.ra.status = rawaccel::driver_status();
                     if self.ra.dir.trim().is_empty() && rawaccel_home().join("writer.exe").is_file() {
                         self.ra.dir = rawaccel_home().display().to_string();
@@ -832,7 +832,7 @@ impl App {
                 if secondary(ui, "Official page").clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(RAWACCEL_RELEASES));
                 }
-                if has && status != DriverStatus::Missing && ui.small_button("Uninstall").clicked() && !busy {
+                if has && status != DriverStatus::Missing && ui.small_button(crate::app::i18n::s("Uninstall")).clicked() && !busy {
                     let d = dir.clone();
                     let (tx, rx) = std::sync::mpsc::channel();
                     std::thread::spawn(move || {
@@ -841,7 +841,7 @@ impl App {
                     self.tools_job = Some(Job::Uninstall(rx));
                 }
             });
-            ui.label(RichText::new("Install downloads the latest release from Raw Accel's official GitHub, checks it against GitHub's checksum and checks the driver's Microsoft signature before anything runs. It needs the Visual C++ 2019 runtime and .NET Framework 4.7.2, which Windows 11 normally has.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Install downloads the latest release from Raw Accel's official GitHub, checks it against GitHub's checksum and checks the driver's Microsoft signature before anything runs. It needs the Visual C++ 2019 runtime and .NET Framework 4.7.2, which Windows 11 normally has.")).size(12.0).color(FAINT()));
             ui.add_space(4.0);
             let autostart = self.settings.start_with_windows;
             ui.label(RichText::new(format!("{}  Raw Accel's driver forgets its settings when Windows restarts. AimJuster puts them back each time it starts{}.", if autostart { "✔" } else { "●" }, if autostart { " (it starts with Windows)" } else { ", but it doesn't start with Windows yet" })).size(12.5).color(if autostart { GOOD } else { WARN }));
@@ -877,7 +877,7 @@ impl App {
                     _ => "Install Raw Accel first (above).",
                 }).color(WARN));
             } else if self.live.is_some() {
-                ui.label(RichText::new("Turn Game mode off for the test (both would write to Raw Accel at once).").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Turn Game mode off for the test (both would write to Raw Accel at once).")).color(WARN));
             } else if primary(ui, "Test the driver", acc).clicked() {
                 match DriverTest::start(&dir, self.settings.rawaccel_profile) {
                     Ok(t) => {
@@ -914,11 +914,11 @@ impl App {
                     self.curve_test = None;
                 }
             } else if !g.is_some() {
-                ui.label(RichText::new("The active preset has no flick curve yet: set one on the Flick curve page.").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("The active preset has no flick curve yet: set one on the Flick curve page.")).color(WARN));
             } else if !ready {
-                ui.label(RichText::new("Raw Accel needs to run first (above).").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Raw Accel needs to run first (above).")).color(WARN));
             } else if self.live.is_some() {
-                ui.label(RichText::new("Turn Game mode off for the test.").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Turn Game mode off for the test.")).color(WARN));
             } else if primary(ui, "Test my flick curve", acc).clicked() {
                 match CurveTest::start(&dir, self.settings.rawaccel_profile, g) {
                     Ok(t) => {
@@ -936,14 +936,14 @@ impl App {
             };
             match &self.curve_result {
                 Some(CurveOutcome::Works(p)) => {
-                    ui.label(RichText::new("✔ The driver applies your curve: slow and fast movements get the multipliers the curve says, so every game gets them too.").color(GOOD));
+                    ui.label(RichText::new(crate::app::i18n::s("✔ The driver applies your curve: slow and fast movements get the multipliers the curve says, so every game gets them too.")).color(GOOD));
                     table(ui, p);
                     if p.iter().all(|(_, _, e)| (e - 1.0).abs() < 0.2) {
-                        ui.label(RichText::new("Your curve is gentle (all within ±20%), so in games it can feel like a small sensitivity change. For a clearer feel, try the Flick preset or raise the fast multiplier.").size(12.0).color(FAINT()));
+                        ui.label(RichText::new(crate::app::i18n::s("Your curve is gentle (all within ±20%), so in games it can feel like a small sensitivity change. For a clearer feel, try the Flick preset or raise the fast multiplier.")).size(12.0).color(FAINT()));
                     }
                 }
                 Some(CurveOutcome::NoEffect(p)) => {
-                    ui.label(RichText::new("✖ The driver didn't change your movement at any speed. Restart Windows (or restart the mouse in Windows), and make sure no other mouse driver runs.").color(BAD));
+                    ui.label(RichText::new(crate::app::i18n::s("✖ The driver didn't change your movement at any speed. Restart Windows (or restart the mouse in Windows), and make sure no other mouse driver runs.")).color(BAD));
                     table(ui, p);
                 }
                 Some(CurveOutcome::Unclear(m, p)) => {
@@ -964,12 +964,12 @@ impl App {
                 _ => ("Not loaded", DIM()),
             };
             pill(ui, t, c);
-            ui.label(RichText::new("Our own Rust/C driver: same corrections, about 10 ns per mouse report. Windows only loads it with test signing (Secure Boot off) until it has a Microsoft signature, so Raw Accel is the way today. Use one driver at a time.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Our own Rust/C driver: same corrections, about 10 ns per mouse report. Windows only loads it with test signing (Secure Boot off) until it has a Microsoft signature, so Raw Accel is the way today. Use one driver at a time.")).size(12.5).color(DIM()));
         });
         ui.add_space(12.0);
 
         card(ui, "Custom Curve (paid, another acceleration tool)", |ui| {
-            ui.label(RichText::new("A paid program (you buy a key) with its own Microsoft-signed driver and a spline curve editor. Its makers say to run it alone, not next to another mouse driver, so don't install it next to Raw Accel. AimJuster can't write into it; its flick curve covers the same idea for free.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("A paid program (you buy a key) with its own Microsoft-signed driver and a spline curve editor. Its makers say to run it alone, not next to another mouse driver, so don't install it next to Raw Accel. AimJuster can't write into it; its flick curve covers the same idea for free.")).size(12.5).color(DIM()));
             if secondary(ui, "Open its website").clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(CUSTOM_CURVE_SITE));
             }

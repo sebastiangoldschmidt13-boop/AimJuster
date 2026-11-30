@@ -20,7 +20,7 @@ pub struct Pad {
 }
 
 #[cfg(windows)]
-mod xinput {
+pub(super) mod xinput {
     #![allow(non_snake_case)]
     use std::sync::OnceLock;
 

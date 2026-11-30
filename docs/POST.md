@@ -43,7 +43,7 @@ mouse driver so it works in every game. 3D flick test, key layout, controller ch
 mouse / cursor overlays for OBS, one-click install and automatic updates. No cheats, never touches a
 game. Made by FrDevSpeefe.
 https://github.com/sebastiangoldschmidt13-boop/AimJuster
-Support: https://4fund.com/z/FrDevSpeefe · Socials: https://linktr.ee/FrSpeefe
+Support: https://4fund.com/6etmng · Socials: https://linktr.ee/FrSpeefe
 
 ---
 
@@ -75,7 +75,7 @@ recoil control, no gameplay macros, nothing in kernel anti-cheat games.
 
 Download, screenshots and source: https://github.com/sebastiangoldschmidt13-boop/AimJuster
 Bug reports and ideas welcome on the Issues page. It's free; if it helps you, support it here:
-https://4fund.com/z/FrDevSpeefe · more from me: https://linktr.ee/FrSpeefe
+https://4fund.com/6etmng · more from me: https://linktr.ee/FrSpeefe
 
 ---
 
@@ -101,5 +101,5 @@ AimJuster v1.1.0 by FrDevSpeefe: a free, open-source (MIT) aim tool for Windows 
 
 No cheats: AimJuster never reads or changes a game.
 Download: https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
-Support AimJuster: https://4fund.com/z/FrDevSpeefe
+Support AimJuster: https://4fund.com/6etmng
 Socials: https://linktr.ee/FrSpeefe

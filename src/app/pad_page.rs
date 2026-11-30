@@ -43,9 +43,9 @@ impl App {
 
         if pads.is_empty() {
             card(ui, "No controller found", |ui| {
-                ui.label(RichText::new("Plug a controller in with a USB cable or pair it over Bluetooth, then press a button. Xbox controllers (and anything that acts as one) are read through XInput; PlayStation DualShock 4 and DualSense from their own reports.").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Plug a controller in with a USB cable or pair it over Bluetooth, then press a button. Xbox controllers (and anything that acts as one) are read through XInput; PlayStation DualShock 4 and DualSense from their own reports.")).color(DIM()));
                 if !PadReader::xinput_available() {
-                    ui.label(RichText::new("XInput isn't available on this Windows, so Xbox controllers can't be read.").color(WARN));
+                    ui.label(RichText::new(crate::app::i18n::s("XInput isn't available on this Windows, so Xbox controllers can't be read.")).color(WARN));
                 }
             });
             ui.add_space(12.0);
@@ -152,7 +152,7 @@ impl App {
             };
             ui.label(RichText::new(format!("{}  ·  {battery}", p.id)).size(12.5).color(DIM()));
             if matches!(s.kind, pad::PadKind::DualShock4 | pad::PadKind::DualSense) {
-                ui.label(RichText::new("PlayStation reading follows the controllers' published report layout and hasn't been tried with a real pad on the test PC yet. If a button or stick looks wrong, tell us.").size(12.0).color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("PlayStation reading follows the controllers' published report layout and hasn't been tried with a real pad on the test PC yet. If a button or stick looks wrong, tell us.")).size(12.0).color(WARN));
             }
             if let Some(slot) = p.xinput_slot {
                 ui.horizontal(|ui| {
@@ -189,14 +189,14 @@ impl App {
                 }
             });
             ui.label(RichText::new(if missing.is_empty() { "Every button answered: none are dead or stuck.".to_string() } else { format!("{} left to press. A button that never lights up may be broken or remapped by other software.", missing.len()) }).size(12.5).color(if missing.is_empty() { GOOD } else { DIM() }));
-            if ui.small_button("Start over").clicked() {
+            if ui.small_button(crate::app::i18n::s("Start over")).clicked() {
                 self.pad_seen = 0;
             }
         });
         ui.add_space(12.0);
 
         card(ui, "Stick checks", |ui| {
-            ui.label(RichText::new("Drift: let go of both sticks and press Measure (3 s). Range: then push both sticks all the way round, slowly, for 6 s.").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Drift: let go of both sticks and press Measure (3 s). Range: then push both sticks all the way round, slowly, for 6 s.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let busy = self.pad_measure.is_some();
                 if primary(ui, if busy && self.pad_measure.as_ref().map(|m| m.kind) == Some(MeasureKind::Drift) { "Hands off…" } else { "Measure drift" }, acc).clicked() && !busy {
@@ -213,7 +213,7 @@ impl App {
                         None => RichText::new(format!("{name} stick: not enough samples.")).color(DIM()),
                     });
                 }
-                ui.label(RichText::new("The yellow ring on the live view shows that deadzone. Smaller is more responsive; too small and the crosshair creeps on its own.").size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("The yellow ring on the live view shows that deadzone. Smaller is more responsive; too small and the crosshair creeps on its own.")).size(12.0).color(FAINT()));
             }
             if let Some((l, r)) = self.pad_results.range {
                 for (name, g) in [("Left", l), ("Right", r)] {

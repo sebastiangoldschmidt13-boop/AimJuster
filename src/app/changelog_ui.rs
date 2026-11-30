@@ -100,38 +100,129 @@ pub fn split_versions(md: &str) -> Vec<String> {
     out
 }
 
-/// The release banner ("image for the update"): a gradient band with the app icon, the version
-/// and how many changes it brings. Drawn, so every version gets its own without image files.
+/// What a version is about, for its banner: the intro line's words before the colon ("The
+/// training update"), if short.
+pub fn tagline(section: &str) -> String {
+    let intro = section.lines().skip(1).find(|l| !l.trim().is_empty() && !l.starts_with('#')).unwrap_or("");
+    match intro.split_once(':') {
+        Some((t, _)) if t.len() <= 40 => t.trim().to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The 1.2 banner's highlight chips (other versions show none).
+fn highlights(version: &str) -> &'static [&'static str] {
+    if version.starts_with("1.2") {
+        &["3D aim training", "Minecraft practice", "AI clean mic", "25 languages"]
+    } else {
+        &[]
+    }
+}
+
+/// The release banner ("image for the update"), drawn so every version gets its own without
+/// image files: a deep gradient with a soft light, the app icon, the version and its tagline,
+/// the number of changes, highlight chips, and on the right a flick trail landing on a target,
+/// a results card with stars and a voice waveform.
 pub fn banner(ui: &mut egui::Ui, height: f32, version: &str, changes: usize, acc: Color32, icon: Option<&egui::TextureHandle>) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
     let p = ui.painter_at(rect);
-    // Diagonal gradient: the accent fading into the dark card colour.
+    let s = height / 160.0;
+    // Background: accent-tinted top left into deep navy, a violet hint at the bottom right.
+    let deep = Color32::from_rgb(10, 13, 22);
+    let mid = Color32::from_rgb((acc.r() as u16 * 3 / 10 + 8) as u8, (acc.g() as u16 * 3 / 10 + 10) as u8, (acc.b() as u16 * 3 / 10 + 18) as u8);
+    let violet = Color32::from_rgb(34, 22, 60);
     let mut mesh = egui::Mesh::default();
-    let dark = Color32::from_rgb(16, 20, 30);
-    let mid = Color32::from_rgb((acc.r() as u16 * 2 / 5 + 10) as u8, (acc.g() as u16 * 2 / 5 + 12) as u8, (acc.b() as u16 * 2 / 5 + 18) as u8);
-    let corners = [(rect.left_top(), mid), (rect.right_top(), dark), (rect.right_bottom(), dark), (rect.left_bottom(), Color32::from_rgb(20, 26, 38))];
-    for (pos, c) in corners {
+    for (pos, c) in [(rect.left_top(), mid), (rect.right_top(), deep), (rect.right_bottom(), violet), (rect.left_bottom(), deep)] {
         mesh.colored_vertex(pos, c);
     }
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
     p.add(egui::Shape::mesh(mesh));
-    // Soft rings behind the text (a nod to the aim target).
-    let c = rect.right_center() - egui::vec2(height * 0.9, 0.0);
-    for (i, r) in [0.35f32, 0.6, 0.85, 1.1].iter().enumerate() {
-        p.circle_stroke(c, height * r, egui::Stroke::new(1.5, acc.linear_multiply(0.22 - i as f32 * 0.045)));
+    // A faint dot grid and a soft light behind the art.
+    let mut dots = egui::Mesh::default();
+    let step = 22.0 * s;
+    let mut y = rect.top() + step * 0.5;
+    while y < rect.bottom() {
+        let mut x = rect.left() + step * 0.5;
+        while x < rect.right() {
+            dots.add_colored_rect(egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(1.6 * s, 1.6 * s)), Color32::from_white_alpha(10));
+            x += step;
+        }
+        y += step;
     }
-    p.circle_filled(c, height * 0.08, acc.linear_multiply(0.6));
-    let s = height / 160.0;
-    let mut x = rect.left() + 28.0 * s;
+    p.add(dots);
+    let art = egui::Rect::from_min_max(egui::pos2(rect.left() + rect.width() * 0.62, rect.top()), egui::pos2(rect.right() - 18.0 * s, rect.bottom()));
+    super::theme::soft_blob(&p, art.center(), height * 0.9, acc, 0.16);
+    // Text block.
+    let mut x = rect.left() + 26.0 * s;
     if let Some(tex) = icon {
-        let r = egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 36.0 * s), egui::vec2(72.0 * s, 72.0 * s));
+        let r = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 24.0 * s), egui::vec2(52.0 * s, 52.0 * s));
         p.image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
-        x += 90.0 * s;
+        p.text(egui::pos2(r.right() + 12.0 * s, r.center().y), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(26.0 * s), TEXT());
+        x = rect.left() + 26.0 * s;
     }
-    p.text(egui::pos2(x, rect.center().y - 22.0 * s), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(34.0 * s), TEXT());
-    p.text(egui::pos2(x, rect.center().y + 16.0 * s), egui::Align2::LEFT_CENTER, format!("v{version}  ·  {changes} changes"), strong_font(20.0 * s), acc);
-    p.text(egui::pos2(x, rect.center().y + 44.0 * s), egui::Align2::LEFT_CENTER, format!("by {}", aimjuster::AUTHOR), egui::FontId::proportional(14.0 * s), DIM());
+    let sec = latest_section();
+    let tag = if section_version(sec) == version { tagline(sec) } else { String::new() };
+    let headline = if tag.is_empty() { format!("v{version}") } else { format!("v{version}  ·  {tag}") };
+    p.text(egui::pos2(x, rect.top() + 98.0 * s), egui::Align2::LEFT_CENTER, headline, strong_font(24.0 * s), acc);
+    p.text(egui::pos2(x, rect.top() + 122.0 * s), egui::Align2::LEFT_CENTER, format!("{changes} changes  ·  free & open source  ·  by {}", aimjuster::AUTHOR), egui::FontId::proportional(12.5 * s), DIM());
+    let mut cx = x;
+    for h in highlights(version) {
+        let g = p.layout_no_wrap(h.to_string(), egui::FontId::proportional(11.5 * s), TEXT());
+        let r = egui::Rect::from_min_size(egui::pos2(cx, rect.top() + 136.0 * s), g.size() + egui::vec2(16.0 * s, 6.0 * s));
+        if r.right() > art.left() {
+            break;
+        }
+        p.rect_filled(r, 9.0 * s, Color32::from_white_alpha(16));
+        p.rect_stroke(r, 9.0 * s, egui::Stroke::new(1.0, acc.linear_multiply(0.5)));
+        p.galley(r.min + egui::vec2(8.0 * s, 3.0 * s), g, TEXT());
+        cx = r.right() + 6.0 * s;
+    }
+    // Art: target with a flick trail.
+    let tc = egui::pos2(art.left() + art.width() * 0.38, art.center().y);
+    for (i, r) in [44.0f32, 31.0, 18.0].iter().enumerate() {
+        p.circle_stroke(tc, r * s, egui::Stroke::new(2.0 * s, acc.linear_multiply(0.35 + i as f32 * 0.25)));
+    }
+    p.circle_filled(tc, 7.0 * s, acc);
+    let start = tc + egui::vec2(-90.0 * s, 40.0 * s);
+    for i in 0..14 {
+        let k = i as f32 / 14.0;
+        let e = 1.0 - (1.0 - k).powi(3);
+        let q = start + (tc - start) * e + egui::vec2(0.0, -26.0 * s * (k * std::f32::consts::PI).sin());
+        p.circle_filled(q, (1.2 + 2.6 * k) * s, Color32::from_white_alpha((40.0 + 160.0 * k) as u8));
+    }
+    // Results card with stars.
+    let card = egui::Rect::from_min_size(egui::pos2(art.right() - 96.0 * s, art.top() + 22.0 * s), egui::vec2(96.0 * s, 58.0 * s));
+    p.rect_filled(card, 8.0 * s, Color32::from_rgba_unmultiplied(20, 26, 40, 230));
+    p.rect_stroke(card, 8.0 * s, egui::Stroke::new(1.0, Color32::from_white_alpha(30)));
+    p.text(card.left_top() + egui::vec2(10.0 * s, 8.0 * s), egui::Align2::LEFT_TOP, "140", strong_font(20.0 * s), acc);
+    for i in 0..3 {
+        let c = card.left_top() + egui::vec2((16.0 + i as f32 * 22.0) * s, 44.0 * s);
+        let pts: Vec<egui::Pos2> = (0..10)
+            .map(|j| {
+                let a = -std::f32::consts::FRAC_PI_2 + j as f32 * std::f32::consts::PI / 5.0;
+                let r = if j % 2 == 0 { 7.0 * s } else { 3.0 * s };
+                c + egui::vec2(a.cos() * r, a.sin() * r)
+            })
+            .collect();
+        let mut m = egui::Mesh::default();
+        m.colored_vertex(c, Color32::from_rgb(255, 205, 80));
+        for q in &pts {
+            m.colored_vertex(*q, Color32::from_rgb(255, 205, 80));
+        }
+        for j in 0..10u32 {
+            m.add_triangle(0, j + 1, (j + 1) % 10 + 1);
+        }
+        p.add(m);
+    }
+    // Voice waveform (the clean mic).
+    let wy = art.bottom() - 30.0 * s;
+    let wx = art.right() - 18.0 * 6.0 * s;
+    for i in 0..18 {
+        let hgt = (((i as f32 * 1.7).sin() * 0.5 + 0.5) * 18.0 + 4.0) * s * if (5..13).contains(&i) { 1.0 } else { 0.45 };
+        let bx = wx + i as f32 * 6.0 * s;
+        p.rect_filled(egui::Rect::from_center_size(egui::pos2(bx, wy), egui::vec2(3.0 * s, hgt)), 1.5 * s, acc.linear_multiply(0.85));
+    }
 }
 
 /// The version string of a "## v1.0.0 (date)" section.
@@ -173,7 +264,7 @@ impl App {
                 let notes = if since.trim().is_empty() { latest_section().to_string() } else { since };
                 banner(ui, 170.0, aimjuster::APP_VERSION, count_changes(&notes), acc, self.icon.as_ref());
                 egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| render(ui, &notes, acc));
-                ui.label(RichText::new("Every earlier version's update log stays on the About page.").size(12.5).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Every earlier version's update log stays on the About page.")).size(12.5).color(FAINT()));
                 ui.add_space(8.0);
                 if primary(ui, "Got it", acc).clicked() {
                     close = true;

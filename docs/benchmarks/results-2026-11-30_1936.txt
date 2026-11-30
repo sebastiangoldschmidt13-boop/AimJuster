@@ -1,0 +1,30 @@
+AimJuster benchmark  2026-11-30 19:36
+PC: Intel(R) Core(TM) Ultra 9 275HX, 24 threads, 95 GB RAM, NVIDIA GeForce RTX 5080 Laptop GPU
+Windows: Microsoft Windows 11 Home 10.0.26300
+App: aimjuster.exe  (12.3 MB)
+
+== From zero (fresh data folder each) ==
+selftest         exit      5.0s  SELFTEST PASS
+setup-check      exit      4.4s  SETUP PASS
+save-check       exit      1.2s  SAVE CHECK PASS
+online-check     exit      1.6s  ONLINE CHECK PASS
+
+== Accuracy benchmark (simulated players with known hidden biases) ==
+bench            exit    121.1s  (120.8 s)
+    players 40 (failed 0), usable flicks 97%
+    median primary error   none 10.47%  AimJuster 8.29%  perfect 7.98%
+    mean |overshoot|       none 10.74%  AimJuster 7.56%  perfect 7.43%
+    improvement captured   96% of what a perfect profile gets
+    players made worse     1 (largest change +4.06% error)
+    false corrections      0 of 12 unbiased players (largest 0.84)
+    parameter error        vertical 1.08%  left 1.58%  up 1.04%  rotation 0.09Â°
+    systematic bias        overall +0.05%  vertical +0.08%
+    distance curve used    0 players
+    (120.8 s)
+
+== Idle (window open, nothing touched) ==
+classic-still    window in   357 ms   CPU   0.0% of one core (0.00% of all 24)   RAM    88 MB working set,    69 MB private
+aurora-moving    window in   177 ms   CPU  52.5% of one core (2.19% of all 24)   RAM    90 MB working set,    70 MB private
+hacker-moving    window in   175 ms   CPU  46.9% of one core (1.95% of all 24)   RAM    89 MB working set,    68 MB private
+
+Scratch folder: %TEMP%\aimjuster-bench-2026-11-30_1936

@@ -99,9 +99,9 @@ impl App {
                 _ => {}
             }
             if !cfg!(windows) {
-                ui.label(RichText::new("On this system AimJuster measures your aim and gives you the numbers to set: your game's sensitivity and vertical setting, or your mouse's X/Y DPI. The Raw Accel driver, key layout, overlays and controller tools are Windows-only.").size(12.0).color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("On this system AimJuster measures your aim and gives you the numbers to set: your game's sensitivity and vertical setting, or your mouse's X/Y DPI. The Raw Accel driver, key layout, overlays and controller tools are Windows-only.")).size(12.0).color(DIM()));
             } else if !self.ra.status.eq(&DriverStatus::Running) {
-                ui.label(RichText::new("Your settings only reach games through a mouse driver: install Raw Accel on the Extra tools page (free, about a minute).").size(12.0).color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Your settings only reach games through a mouse driver: install Raw Accel on the Extra tools page (free, about a minute).")).size(12.0).color(WARN));
             }
         });
     }

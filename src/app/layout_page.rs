@@ -91,7 +91,7 @@ impl App {
 
         if super::keyboard::paused() {
             card(ui, "Paused", |ui| {
-                ui.label(RichText::new("Ctrl+Alt+End paused every keyboard and mouse-button feature. Your keys work normally until you resume.").color(WARN));
+                ui.label(RichText::new(crate::app::i18n::s("Ctrl+Alt+End paused every keyboard and mouse-button feature. Your keys work normally until you resume.")).color(WARN));
                 if primary(ui, "Resume", acc).clicked() {
                     super::keyboard::set_paused(false);
                 }
@@ -146,15 +146,15 @@ impl App {
         let mut clicked: Option<u32> = None;
         card(ui, "Keyboard and mouse (live)", |ui| {
             ui.horizontal(|ui| {
-                if ui.checkbox(&mut self.settings.keys.bindings_enabled, "Layout on").changed() {
+                if ui.checkbox(&mut self.settings.keys.bindings_enabled, crate::app::i18n::s("Layout on")).changed() {
                     changed = true;
                 }
-                ui.checkbox(&mut self.layout_heatmap, "Heatmap (which keys you press most)");
+                ui.checkbox(&mut self.layout_heatmap, crate::app::i18n::s("Heatmap (which keys you press most)"));
                 if primary(ui, if self.layout_capture == 1 { "Press any key…" } else { "Pick by pressing a key" }, acc).clicked() {
                     self.layout_capture = if self.layout_capture == 1 { 0 } else { 1 };
                 }
             });
-            ui.label(RichText::new("Keys light up as you press them, here and in any other window. Outlined keys have something set. Ctrl+Alt+End always pauses everything (it can't be rebound).").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Keys light up as you press them, here and in any other window. Outlined keys have something set. Ctrl+Alt+End always pauses everything (it can't be rebound).")).size(12.0).color(FAINT()));
             ui.add_space(6.0);
             let rows = keys::layout();
             let units = rows.iter().map(|r| r.iter().map(|k| k.2).sum::<f32>()).fold(0.0f32, f32::max);
@@ -242,7 +242,7 @@ impl App {
                 p.line_segment([to(w[0].0, w[0].1), to(w[1].0, w[1].1)], egui::Stroke::new(2.0, acc.linear_multiply(1.0 - age)));
             }
             p.circle_filled(to(mpos.0, mpos.1), 4.5, acc);
-            ui.label(RichText::new("Mouse: middle button and the two side buttons (back, forward) can do anything. Left and right click stay as they are, so a mistake can never lock you out.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Mouse: middle button and the two side buttons (back, forward) can do anything. Left and right click stay as they are, so a mistake can never lock you out.")).size(12.0).color(FAINT()));
         });
         if let Some(vk) = clicked {
             let bindings = self.settings.keys.bindings.clone();
@@ -265,7 +265,7 @@ impl App {
             card(ui, &format!("{}", keys::key_name(key)), |ui| {
                 let e = &mut self.layout;
                 egui::Grid::new("layout-edit").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Does").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Does")).color(DIM()));
                     egui::ComboBox::from_id_salt("layout-kind").width(260.0).selected_text(KINDS[e.kind]).show_ui(ui, |ui| {
                         for (i, k) in KINDS.iter().enumerate() {
                             ui.selectable_value(&mut e.kind, i, *k);
@@ -274,7 +274,7 @@ impl App {
                     ui.end_row();
                     match e.kind {
                         1 => {
-                            ui.label(RichText::new("Acts as").color(DIM()));
+                            ui.label(RichText::new(crate::app::i18n::s("Acts as")).color(DIM()));
                             ui.horizontal(|ui| {
                                 egui::ComboBox::from_id_salt("layout-to").width(200.0).selected_text(keys::key_name(e.to)).show_ui(ui, |ui| {
                                     for &k in &all_keys {
@@ -288,12 +288,12 @@ impl App {
                             ui.end_row();
                         }
                         3 => {
-                            ui.label(RichText::new("Text").color(DIM()));
+                            ui.label(RichText::new(crate::app::i18n::s("Text")).color(DIM()));
                             ui.add(egui::TextEdit::singleline(&mut e.text).desired_width(320.0).hint_text("what the key types"));
                             ui.end_row();
                         }
                         4 => {
-                            ui.label(RichText::new("Shortcut").color(DIM()));
+                            ui.label(RichText::new(crate::app::i18n::s("Shortcut")).color(DIM()));
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(if e.combo.is_empty() { "(add keys)".to_string() } else { e.combo.iter().map(|k| keys::key_name(*k)).collect::<Vec<_>>().join(" + ") }).color(TEXT()));
                                 egui::ComboBox::from_id_salt("layout-combo").width(140.0).selected_text(keys::key_name(e.combo_pick)).show_ui(ui, |ui| {
@@ -301,10 +301,10 @@ impl App {
                                         ui.selectable_value(&mut e.combo_pick, k, keys::key_name(k));
                                     }
                                 });
-                                if ui.small_button("Add").clicked() && e.combo.len() < 5 && !e.combo.contains(&e.combo_pick) {
+                                if ui.small_button(crate::app::i18n::s("Add")).clicked() && e.combo.len() < 5 && !e.combo.contains(&e.combo_pick) {
                                     e.combo.push(e.combo_pick);
                                 }
-                                if !e.combo.is_empty() && ui.small_button("Clear").clicked() {
+                                if !e.combo.is_empty() && ui.small_button(crate::app::i18n::s("Clear")).clicked() {
                                     e.combo.clear();
                                 }
                                 if ui.small_button(if self.layout_capture == 3 { "done typing" } else { "type it" }).clicked() {
@@ -317,7 +317,7 @@ impl App {
                             ui.end_row();
                         }
                         5 => {
-                            ui.label(RichText::new("Function").color(DIM()));
+                            ui.label(RichText::new(crate::app::i18n::s("Function")).color(DIM()));
                             egui::ComboBox::from_id_salt("layout-app").width(220.0).selected_text(APP_ACTIONS[e.app]).show_ui(ui, |ui| {
                                 for (i, a) in APP_ACTIONS.iter().enumerate() {
                                     ui.selectable_value(&mut e.app, i, *a);
@@ -325,7 +325,7 @@ impl App {
                             });
                             ui.end_row();
                             if e.app == 2 {
-                                ui.label(RichText::new("Preset").color(DIM()));
+                                ui.label(RichText::new(crate::app::i18n::s("Preset")).color(DIM()));
                                 egui::ComboBox::from_id_salt("layout-preset").width(220.0).selected_text(if e.preset.is_empty() { "pick one" } else { e.preset.as_str() }).show_ui(ui, |ui| {
                                     for n in &names {
                                         ui.selectable_value(&mut e.preset, n.clone(), n);
@@ -337,13 +337,13 @@ impl App {
                         _ => {}
                     }
                     if e.kind != 0 {
-                        ui.label(RichText::new("Where").color(DIM()));
+                        ui.label(RichText::new(crate::app::i18n::s("Where")).color(DIM()));
                         let place = match e.only.first() {
                             None => "everywhere".to_string(),
                             Some(o) => format!("only in {}", games.iter().find(|(es, _)| es.contains(o)).map(|(_, n)| n.clone()).unwrap_or_else(|| o.clone())),
                         };
                         egui::ComboBox::from_id_salt("layout-only").width(220.0).selected_text(place).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut e.only, Vec::new(), "everywhere");
+                            ui.selectable_value(&mut e.only, Vec::new(), crate::app::i18n::s("everywhere"));
                             for (es, n) in &games {
                                 ui.selectable_value(&mut e.only, es.clone(), format!("only in {n}"));
                             }
@@ -363,7 +363,7 @@ impl App {
                     if primary(ui, if e.kind == 0 { "Set back to normal" } else { "Save" }, acc).clicked() && ok {
                         save = true;
                     }
-                    if ui.small_button("Close").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Close")).clicked() {
                         e.key = None;
                     }
                 });
@@ -417,18 +417,18 @@ impl App {
                 } else if let Some(c) = self.cps_result {
                     ui.label(RichText::new(format!("{c:.1} clicks per second")).font(strong_font(16.0)).color(acc));
                 }
-                if ui.small_button("Reset counts").clicked() {
+                if ui.small_button(crate::app::i18n::s("Reset counts")).clicked() {
                     self.live_keys = Default::default();
                 }
             });
-            ui.label(RichText::new("Only real keyboards and mice count; keys sent by software light up but aren't counted.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Only real keyboards and mice count; keys sent by software light up but aren't counted.")).size(12.0).color(FAINT()));
         });
         ui.add_space(12.0);
 
         // ------------------------------------------------------------ everything set
         card(ui, "Everything set", |ui| {
             if self.settings.keys.bindings.is_empty() {
-                ui.label(RichText::new("Nothing yet. Click a key above.").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Nothing yet. Click a key above.")).color(DIM()));
             }
             let mut drop = None;
             for (i, b) in self.settings.keys.bindings.iter().enumerate() {
@@ -438,7 +438,7 @@ impl App {
                     if let Some(o) = b.only.first() {
                         ui.label(RichText::new(format!("only in {o}")).size(12.0).color(acc));
                     }
-                    if ui.small_button("Remove").clicked() {
+                    if ui.small_button(crate::app::i18n::s("Remove")).clicked() {
                         drop = Some(i);
                     }
                 });

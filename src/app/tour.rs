@@ -21,12 +21,15 @@ pub struct Tour {
     /// Set before a shot that stays on the same step (a second picture of one page).
     stay: bool,
     distance_shot: bool,
+    rounds_before: usize,
+    round_started: Option<Instant>,
+    shot_taken: bool,
 }
 
 impl Tour {
     pub fn new(dir: PathBuf) -> Tour {
         let _ = std::fs::create_dir_all(&dir);
-        Tour { dir, step: 0, frames: 0, waiting: None, done: false, log: Vec::new(), started: Instant::now(), bias: Profile { sens: 0.91, yx: 0.93, left: 1.05, up: 0.97, rotation: 0.0 }, stay: false, distance_shot: false }
+        Tour { dir, step: 0, frames: 0, waiting: None, done: false, log: Vec::new(), started: Instant::now(), bias: Profile { sens: 0.91, yx: 0.93, left: 1.05, up: 0.97, rotation: 0.0 }, stay: false, distance_shot: false, rounds_before: 0, round_started: None, shot_taken: false }
     }
 
     fn shoot(&mut self, ctx: &egui::Context, name: &str) {
@@ -99,6 +102,12 @@ impl Tour {
                     // tour also exercises the automatic distance correction.
                     p.range_effect = -0.15;
                     app.sim_player = Some(p);
+                    // AIMJUSTER_TOUR_FROM=44: skip to that step (to shoot only the newest pages).
+                    if let Some(n) = std::env::var("AIMJUSTER_TOUR_FROM").ok().and_then(|v| v.parse::<usize>().ok()) {
+                        self.step = n;
+                        self.frames = 0;
+                        return;
+                    }
                 }
                 if f > 20 {
                     self.shoot(ctx, "01_home");
@@ -493,8 +502,8 @@ impl Tour {
                     self.shoot(ctx, "29_design_export");
                 }
             }
-            32..=38 => {
-                // Every design, on the Home page.
+            32..=42 => {
+                // Every design (eleven), on the Home page.
                 let d = aimjuster::core::design::Design::ALL[(self.step - 32) as usize];
                 if f == 1 {
                     app.scroll_frac = Some(0.0);
@@ -507,9 +516,654 @@ impl Tour {
                     self.shoot(ctx, &name);
                 }
             }
-            39 => {
+            43 => {
                 app.settings.design = aimjuster::core::design::DesignSettings::default();
                 app.restyle(ctx);
+                app.scroll_frac = None;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            44 => {
+                // 1.2.0 training: a made-up week of rounds so the pages show real numbers
+                // (kept in memory only; the tour runs on a scratch data folder).
+                if f == 1 {
+                    app.page = Page::Training;
+                    app.scroll_frac = Some(0.0);
+                    app.training.progress = Some(super::training_page::sample_progress());
+                }
+                if f > 14 {
+                    self.shoot(ctx, "40_training_path");
+                }
+            }
+            45 => {
+                if f == 1 {
+                    app.page = Page::Skills;
+                    app.scroll_frac = Some(0.0);
+                }
+                if f > 12 {
+                    self.shoot(ctx, "41_skills");
+                }
+            }
+            46 => {
+                if f == 1 {
+                    app.training.detail = aimjuster::core::training::Progress::find("skill-flick-2");
+                    app.training.show_last = false;
+                }
+                if f > 45 {
+                    self.shoot(ctx, "42_exercise_window");
+                }
+            }
+            47 => {
+                if f == 1 {
+                    app.training.detail = None;
+                app.results.open = false;
+                    app.page = Page::Challenge;
+                }
+                if f > 12 {
+                    self.shoot(ctx, "43_daily_challenge");
+                }
+            }
+            48 => {
+                if f == 1 {
+                    app.page = Page::Rank;
+                }
+                if f > 12 {
+                    self.shoot(ctx, "44_aim_rank");
+                }
+            }
+            49 => {
+                if f == 1 {
+                    app.page = Page::League;
+                }
+                if f > 12 {
+                    self.shoot(ctx, "45_league");
+                }
+            }
+            50 => {
+                if f == 1 {
+                    app.page = Page::Stats;
+                    app.scroll_frac = Some(0.0);
+                }
+                if f > 12 {
+                    self.shoot(ctx, "46_stats");
+                }
+            }
+            51 => {
+                if f == 1 {
+                    app.page = Page::Sensitivity;
+                    app.scroll_frac = Some(0.0);
+                }
+                if f > 12 {
+                    self.shoot(ctx, "47_sensitivity");
+                }
+            }
+            52 => {
+                if f == 1 {
+                    app.page = Page::Settings;
+                    app.scroll_frac = Some(0.0);
+                }
+                if f > 12 {
+                    self.shoot(ctx, "48_settings_layout");
+                }
+            }
+            53 => {
+                // The gun preview (rifle, left hand), further down Settings.
+                if f == 1 {
+                    app.page = Page::Settings;
+                    app.settings.layout.gun = 2;
+                    app.settings.layout.hand = aimjuster::core::store::Hand::Left;
+                    app.scroll_frac = Some(0.22);
+                }
+                if f > 14 {
+                    self.shoot(ctx, "52_settings_gun");
+                }
+            }
+            54 => {
+                // The sidebar slid shut.
+                if f == 1 {
+                    app.page = Page::Training;
+                    app.settings.layout.tucked = true;
+                }
+                if f > 14 {
+                    self.shoot(ctx, "49_sidebar_tucked");
+                }
+            }
+            55 => {
+                // On the right, with another font.
+                if f == 1 {
+                    app.settings.layout.tucked = false;
+                    app.settings.layout.side = aimjuster::core::store::NavSide::Right;
+                    super::theme::install_fonts(ctx, "bahnschrift", &app.dir);
+                }
+                if f > 14 {
+                    self.shoot(ctx, "50_sidebar_right_font");
+                }
+            }
+            56 => {
+                // Across the top.
+                if f == 1 {
+                    app.settings.layout.side = aimjuster::core::store::NavSide::Top;
+                    super::theme::install_fonts(ctx, "segoe", &app.dir);
+                }
+                if f > 14 {
+                    self.shoot(ctx, "51_sidebar_top");
+                }
+            }
+            58 | 60 | 62 => {
+                // Real rounds in the 3D room, played by the simulated player: a path level, a
+                // Minecraft round and a short tracking round. Silent and without rumble.
+                if f == 1 {
+                    app.settings.feedback.sounds = false;
+                    app.settings.feedback.rumble = false;
+                    app.settings.layout.gun = 2;
+                    app.training.detail = None;
+                app.results.open = false;
+                    if self.step == 58 {
+                        app.training.progress = None;
+                        self.rounds_before = aimjuster::core::training::Progress::load(&app.dir).history.len();
+                    }
+                    let s = match self.step {
+                        58 => aimjuster::core::training::path_levels()[0].clone(),
+                        60 => aimjuster::core::training::Progress::find("skill-mc-1").unwrap(),
+                        _ => {
+                            let mut t = aimjuster::core::training::Progress::find("skill-track-1").unwrap();
+                            t.duration = 5.0;
+                            t
+                        }
+                    };
+                    app.page = Page::Training;
+                    app.start_scenario_sim(s);
+                    self.round_started = Some(Instant::now());
+                    if app.arena.is_none() {
+                        self.log.push(format!("step {}: the round did not start", self.step));
+                        self.step += 1;
+                        self.frames = 0;
+                        return;
+                    }
+                }
+                if f % 200 == 0 {
+                    let st = app.arena.as_ref().map(|a| a.debug_state()).unwrap_or_else(|| "no round".into());
+                    self.log.push(format!("step {} frame {f}: {st}", self.step));
+                    self.save_log();
+                }
+                // Mid-round (frames are only a few ms here, so wait by the clock).
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 2.4).unwrap_or(false) {
+                    let name = match self.step {
+                        58 => "53_round_flick",
+                        60 => "55_round_minecraft",
+                        _ => "56_round_tracking",
+                    };
+                    self.shoot(ctx, name);
+                    // Only done once the shot is really on its way (a hidden window can't be
+                    // photographed; it's retried next frame).
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+                // The round ended before its picture: go on without it rather than wait forever.
+                if app.arena.is_none() && f > 5 && self.waiting.is_none() {
+                    self.log.push(format!("step {}: the round ended before its picture", self.step));
+                    self.round_started = None;
+                    self.step += 1;
+                    self.frames = 0;
+                }
+            }
+            59 | 61 | 63 => {
+                // Wait for the round to end, then for its result window to fade in.
+                if app.arena.is_some() {
+                    self.frames = 0;
+                    return;
+                }
+                if f > 50 {
+                    if self.step == 59 {
+                        self.shoot(ctx, "54_round_result");
+                    } else {
+                        self.step += 1;
+                        self.frames = 0;
+                    }
+                }
+            }
+            64 => {
+                // The rounds were saved: training.json in the (scratch) data folder has 3 more.
+                let after = aimjuster::core::training::Progress::load(&app.dir).history.len();
+                let ok = after >= self.rounds_before + 3;
+                self.log.push(format!("rounds saved: {} -> {} {}", self.rounds_before, after, if ok { "PASS" } else { "FAIL" }));
+                self.save_log();
+                app.training.detail = None;
+                app.results.open = false;
+                app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            65 | 66 => {
+                // The welcome screen: sign in, then create an account (with a few letters typed).
+                if f == 1 {
+                    app.open_account_screen(self.step == 66);
+                }
+                if f > 14 {
+                    self.shoot(ctx, if self.step == 65 { "57_welcome_sign_in" } else { "58_welcome_create" });
+                }
+            }
+            67 => {
+                app.account.open = false;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            68 => {
+                // Design: the 3D world card.
+                if f == 1 {
+                    app.page = Page::Design;
+                    app.scroll_frac = Some(0.3);
+                }
+                if f > 14 {
+                    self.shoot(ctx, "59_design_3d_world");
+                }
+            }
+            69 => {
+                // A round in another look: daylight with cubes.
+                if f == 1 {
+                    app.scroll_frac = None;
+                    app.settings.room = aimjuster::core::store::RoomLook { shape: aimjuster::core::store::TargetShape::Cube, ..aimjuster::core::store::RoomLook::preset("Daylight") };
+                    app.settings.feedback.sounds = false;
+                    app.settings.feedback.rumble = false;
+                    app.page = Page::Training;
+                    app.start_scenario_sim(aimjuster::core::training::path_levels()[0].clone());
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 2.4).unwrap_or(false) {
+                    self.shoot(ctx, "60_round_daylight_cubes");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            71 => {
+                // Block-game practice: halfway across a bridge, sneaked at the edge.
+                if f == 1 {
+                    app.start_bridge(super::mcbridge::BridgeMode::Bridge, true);
+                }
+                if f > 30 {
+                    self.shoot(ctx, "61_bridging");
+                }
+            }
+            72 => {
+                if let Some(mut m) = app.mc.take() {
+                    m.release(ctx);
+                }
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            73 | 75 => {
+                // 1v1: the gray dummy, then the Blender character.
+                if f == 1 {
+                    app.settings.mc.opponent = if self.step == 73 { "dummy".into() } else { "character".into() };
+                    app.start_duel(true);
+                }
+                if f > 30 {
+                    self.shoot(ctx, if self.step == 73 { "62_duel_dummy" } else { "63_duel_character" });
+                }
+            }
+            77..=80 => {
+                // The four newest designs (Pixel, Hacker, Decomposed, Synthwave) on the Home page.
+                let d = aimjuster::core::design::Design::ALL[11 + (self.step - 77)];
+                if f == 1 {
+                    app.page = Page::Home;
+                    app.scroll_frac = Some(0.0);
+                    app.settings.design.design = d;
+                    app.restyle(ctx);
+                }
+                if f > 40 {
+                    let name = format!("64_look_{}", d.name().to_lowercase());
+                    self.shoot(ctx, &name);
+                }
+            }
+            81 => {
+                app.settings.design = aimjuster::core::design::DesignSettings::default();
+                app.restyle(ctx);
+                app.scroll_frac = None;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            84 | 85 => {
+                // The quick setup: language, then your game.
+                if f == 1 {
+                    app.setup_step = Some(if self.step == 84 { 0 } else { 2 });
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.6).unwrap_or(false) {
+                    self.shoot(ctx, if self.step == 84 { "66_setup_language" } else { "67_setup_game" });
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            86 => {
+                app.setup_step = None;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            87 => {
+                // Movement training: strafe and shoot, with the speed meter (simulated strafing).
+                if f == 1 {
+                    app.settings.feedback.sounds = false;
+                    app.settings.feedback.rumble = false;
+                    app.training.detail = None;
+                app.results.open = false;
+                    let mut s = aimjuster::core::training::Progress::find("skill-move-1").unwrap();
+                    s.duration = 6.0;
+                    app.page = Page::Training;
+                    app.start_scenario_sim(s);
+                    self.round_started = Some(Instant::now());
+                    if app.arena.is_none() {
+                        self.log.push("step 87: the movement round did not start".into());
+                        self.step += 1;
+                        self.frames = 0;
+                        return;
+                    }
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 1.9).unwrap_or(false) {
+                    self.shoot(ctx, "72_round_movement");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+                if app.arena.is_none() && f > 5 && self.waiting.is_none() {
+                    self.log.push("step 87: the round ended before its picture".into());
+                    self.round_started = None;
+                    self.step += 1;
+                    self.frames = 0;
+                }
+            }
+            88 => {
+                if let Some(a) = app.arena.as_ref() {
+                    if f % 500 == 0 {
+                        self.log.push(format!("step 88: {} (moving shots {})", a.debug_state(), a.moving_shots));
+                        self.save_log();
+                    }
+                    if f < 20000 {
+                        return;
+                    }
+                    self.log.push("step 88: FAIL, the movement round did not finish".into());
+                    if let Some(mut a) = app.arena.take() {
+                        a.release(ctx);
+                    }
+                }
+                app.training.detail = None;
+                app.results.open = false;
+                self.log.push("movement round finished".into());
+                self.save_log();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            94..=97 => {
+                // Home with the rotating banner (two slides), Help & support, and the profile.
+                if f == 1 {
+                    app.settings.layout.promo = true;
+                    match self.step {
+                        94 => {
+                            app.page = Page::Home;
+                            app.promo.go_to(0, app.time - 5.0, 5);
+                            app.promo.prev = None;
+                        }
+                        95 => {
+                            app.promo.go_to(4, app.time - 5.0, 5);
+                            app.promo.prev = None;
+                        }
+                        96 => app.page = Page::Support,
+                        _ => {
+                            app.page = Page::Profile;
+                            app.settings.profile.name = "FrSpeefe".into();
+                            app.settings.profile.bio = "Aim trainer dev. Flicks over everything.".into();
+                            app.settings.profile.avatar = 1;
+                            app.settings.profile.banner = 1;
+                        }
+                    }
+                    app.scroll_frac = Some(0.0);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.7).unwrap_or(false) {
+                    self.shoot(ctx, match self.step {
+                        94 => "78_home_banner",
+                        95 => "79_home_banner_support",
+                        96 => "80_help_support",
+                        _ => "81_profile",
+                    });
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            98 => {
+                // Settings → Shortcuts and the sound levels.
+                if f == 1 {
+                    app.settings.profile = Default::default();
+                    app.page = Page::Settings;
+                    app.scroll_frac = Some(0.78);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.7).unwrap_or(false) {
+                    self.shoot(ctx, "82_settings_shortcuts");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            99 | 100 => {
+                // The quick setup's Feel step and the animated finish.
+                if f == 1 {
+                    app.setup_step = Some(if self.step == 99 { 4 } else { 5 });
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > if self.step == 100 { 1.8 } else { 0.7 }).unwrap_or(false) {
+                    self.shoot(ctx, if self.step == 99 { "83_setup_feel" } else { "84_setup_done" });
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            101 => {
+                app.setup_step = None;
+                app.page = Page::Home;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            102 => {
+                // Minecraft 1v1: the bot in Minecraft's sneak pose.
+                if f == 1 {
+                    app.settings.mc.opponent = "dummy".into();
+                    app.start_duel(true);
+                    if let Some(d) = app.duel.as_mut() {
+                        d.force_sneak = true;
+                    }
+                }
+                if f > 40 {
+                    self.shoot(ctx, "85_duel_sneak");
+                }
+            }
+            103 => {
+                if let Some(mut d) = app.duel.take() {
+                    d.release(ctx);
+                }
+                app.settings.mc = aimjuster::core::store::McPrefs::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            106 | 107 => {
+                // The results screen after a flick round (played by the simulated player).
+                if self.step == 106 {
+                    if f == 1 {
+                        app.settings.feedback.sounds = false;
+                        app.results.open = false;
+                        let s = aimjuster::core::training::Progress::find("skill-drift-1").unwrap();
+                        app.page = Page::Skills;
+                        app.start_scenario_sim(s);
+                    }
+                    if app.arena.is_some() || f < 10 {
+                        return;
+                    }
+                    self.step += 1;
+                    self.frames = 0;
+                    self.round_started = Some(Instant::now());
+                    return;
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 2.0).unwrap_or(false) {
+                    self.log.push(format!("results screen open: {}", app.results.open));
+                    self.shoot(ctx, "88_results");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            109 | 110 => {
+                // The Audio page: the clean microphone and the setup, then the mixer further down.
+                if f == 1 {
+                    app.page = Page::Audio;
+                    app.scroll_frac = Some(if self.step == 109 { 0.0 } else { 0.62 });
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, if self.step == 109 { "89_audio" } else { "90_audio_mixer" });
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            108 => {
+                app.results.open = false;
+                app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            93 => {
+                // Settings → Low delay (checks read from this PC; the ping test isn't run here).
+                if f == 1 {
+                    app.page = Page::Settings;
+                    app.scroll_frac = Some(0.13);
+                }
+                if f > 14 {
+                    self.shoot(ctx, "77_low_delay");
+                }
+            }
+            89..=92 | 104 | 105 => {
+                // The new training modes, played by the simulated player: laser (hold to fire),
+                // health targets, quickscope and Apex strafe-tracking. Each is shot mid-round and
+                // must then finish on its own.
+                let (id, name) = match self.step {
+                    89 => ("skill-laser-1", "73_round_laser"),
+                    90 => ("skill-hp-1", "74_round_health"),
+                    91 => ("skill-qs-1", "75_round_quickscope"),
+                    92 => ("game-apex-2", "76_round_apex_strafe"),
+                    104 => ("skill-zone-1", "86_round_zone"),
+                    _ => ("skill-both-2", "87_round_both_moving"),
+                };
+                if f == 1 && !self.shot_taken {
+                    app.settings.feedback.sounds = false;
+                    app.settings.feedback.rumble = false;
+                    app.training.detail = None;
+                app.results.open = false;
+                    let Some(mut s) = aimjuster::core::training::Progress::find(id) else {
+                        self.log.push(format!("step {}: FAIL, no level {id}", self.step));
+                        self.step += 1;
+                        self.frames = 0;
+                        return;
+                    };
+                    s.duration = s.duration.min(6.0);
+                    app.page = Page::Training;
+                    app.start_scenario_sim(s);
+                    self.round_started = Some(Instant::now());
+                }
+                if !self.shot_taken && self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 2.6).unwrap_or(false) {
+                    // Stay on this step after the picture: the round must still finish.
+                    self.stay = true;
+                    self.shoot(ctx, name);
+                    if self.waiting.is_some() {
+                        self.shot_taken = true;
+                    }
+                }
+                if f > 5 && self.waiting.is_none() {
+                    if let Some(a) = app.arena.as_ref() {
+                        if f % 500 == 0 {
+                            self.log.push(format!("step {}: {}", self.step, a.debug_state()));
+                        }
+                        if f < 20000 {
+                            return;
+                        }
+                        self.log.push(format!("step {}: FAIL, {id} did not finish", self.step));
+                        if let Some(mut a) = app.arena.take() {
+                            a.release(ctx);
+                        }
+                    } else {
+                        let r = aimjuster::core::training::Progress::load(&app.dir).history.last().map(|h| format!("{} score {:.0} stars {} on target {:.0}%", h.scenario, h.score, h.stars, h.on_target * 100.0)).unwrap_or_default();
+                        self.log.push(format!("step {}: {id} finished{} (last saved: {r})", self.step, if self.shot_taken { "" } else { " before its picture" }));
+                    }
+                    self.save_log();
+                    app.training.detail = None;
+                app.results.open = false;
+                    if self.step == 105 {
+                        app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
+                    }
+                    self.shot_taken = false;
+                    self.stay = false;
+                    self.step += 1;
+                    self.frames = 0;
+                    return;
+                }
+            }
+            82 => {
+                // The follow-along tour: the spotlight on Training path (after its zoom-in).
+                if f == 1 {
+                    app.page = Page::Home;
+                    app.tutorial = Some(3);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 1.0).unwrap_or(false) {
+                    self.shoot(ctx, "65_tutorial_spotlight");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            83 => {
+                app.tutorial = None;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            74 | 76 => {
+                if let Some(mut d) = app.duel.take() {
+                    d.release(ctx);
+                }
+                app.settings.mc = aimjuster::core::store::McPrefs::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            70 => {
+                if app.arena.is_some() {
+                    self.frames = 0;
+                    return;
+                }
+                app.training.detail = None;
+                app.results.open = false;
+                app.settings.room = aimjuster::core::store::RoomLook::default();
+                app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            57 => {
+                app.settings.layout = aimjuster::core::store::LayoutPrefs::default();
+                app.training.progress = None;
                 app.scroll_frac = None;
                 self.step += 1;
                 self.frames = 0;

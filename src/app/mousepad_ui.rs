@@ -47,9 +47,9 @@ impl App {
         }
 
         card(ui, "Mousepad", |ui| {
-            ui.label(RichText::new("Measure your pad with one slow sweep. AimJuster then tells you whether your sensitivity fits it and, if you know the pad's real width, how accurate your mouse's DPI really is (mice are often a few percent off).").size(12.5).color(DIM()));
+            ui.label(RichText::new(crate::app::i18n::s("Measure your pad with one slow sweep. AimJuster then tells you whether your sensitivity fits it and, if you know the pad's real width, how accurate your mouse's DPI really is (mice are often a few percent off).")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Your mouse is about").color(DIM()));
+                ui.label(RichText::new(crate::app::i18n::s("Your mouse is about")).color(DIM()));
                 if ui.add(egui::DragValue::new(&mut self.settings.mouse_width_cm).range(3.0..=12.0).speed(0.1).suffix(" cm wide")).changed() {
                     self.save_settings();
                 }
@@ -92,12 +92,12 @@ impl App {
                             self.settings.pad_height_cm = (measured * 10.0).round() / 10.0;
                         }
                         self.save_settings();
-                        self.toast("Mousepad size saved.", GOOD);
+                        self.toast(crate::app::i18n::s("Mousepad size saved."), GOOD);
                     }
                 });
                 if r.axis == 0 {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Know the real width (product page)? ").color(DIM()));
+                        ui.label(RichText::new(crate::app::i18n::s("Know the real width (product page)? ")).color(DIM()));
                         ui.add(egui::DragValue::new(&mut self.pad_known_w).range(0.0..=200.0).speed(0.5).suffix(" cm"));
                     });
                     if let Some(dpi) = mousepad::true_dpi(r.counts, self.pad_known_w, self.settings.mouse_width_cm) {
@@ -107,9 +107,9 @@ impl App {
                             self.settings.dpi = dpi.round();
                             self.settings.pad_width_cm = self.pad_known_w;
                             self.save_settings();
-                            self.toast("DPI and mousepad updated: cm/360 and every speed now use your real DPI.", GOOD);
+                            self.toast(crate::app::i18n::s("DPI and mousepad updated: cm/360 and every speed now use your real DPI."), GOOD);
                         }
-                        ui.label(RichText::new("Sweep slowly and straight; a second sweep should agree within about 1%.").size(12.0).color(FAINT()));
+                        ui.label(RichText::new(crate::app::i18n::s("Sweep slowly and straight; a second sweep should agree within about 1%.")).size(12.0).color(FAINT()));
                     }
                 }
             }

@@ -131,7 +131,7 @@ pub fn picker(ui: &mut egui::Ui, id: &str, c: &mut [u8; 3], acc: Color32) -> boo
                         changed = true;
                     }
                 }
-                if ui.selectable_label(st.keypad, "Key pad").on_hover_text("Type the hex code by clicking").clicked() {
+                if ui.selectable_label(st.keypad, crate::app::i18n::s("Key pad")).on_hover_text(crate::app::i18n::s("Type the hex code by clicking")).clicked() {
                     st.keypad = !st.keypad;
                 }
             });

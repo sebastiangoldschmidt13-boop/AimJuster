@@ -99,8 +99,8 @@ fn fetch(url: &str) -> Result<(u16, Vec<u8>), String> {
         return std::fs::read(&path).map(|b| (200, b)).or_else(|_| Ok((404, Vec::new())));
     }
     let out = std::env::temp_dir().join(format!("aimjuster-fetch-{}-{}", std::process::id(), FETCH_N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-    let mut cmd = std::process::Command::new("curl");
-    cmd.args(["-sSL", "-m", "120", "-H", "User-Agent: AimJuster", "-o"]).arg(&out).args(["-w", "%{http_code}", url]);
+    let mut cmd = std::process::Command::new(super::online::curl_path());
+    cmd.args(["-q", "-sSL", "-m", "120", "-H", "User-Agent: AimJuster", "-o"]).arg(&out).args(["-w", "%{http_code}", url]);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -310,7 +310,7 @@ impl App {
             ui.label(RichText::new(m).size(12.5).color(WARN));
         }
         if cfg!(windows) {
-            ui.label(RichText::new("Downloads the new version from GitHub, checks it against the release's checksums, replaces this copy and starts it again. Your settings, presets and sessions stay.").size(12.0).color(FAINT()));
+            ui.label(RichText::new(crate::app::i18n::s("Downloads the new version from GitHub, checks it against the release's checksums, replaces this copy and starts it again. Your settings, presets and sessions stay.")).size(12.0).color(FAINT()));
         }
     }
 
@@ -356,11 +356,11 @@ impl App {
                 self.update_actions(ui, &rel);
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.link("Later").clicked() {
+                    if ui.link(crate::app::i18n::s("Later")).clicked() {
                         later = true;
                     }
                     ui.label(RichText::new("·").color(FAINT()));
-                    if ui.link("Skip this version").clicked() {
+                    if ui.link(crate::app::i18n::s("Skip this version")).clicked() {
                         skip = true;
                     }
                 });
@@ -393,7 +393,7 @@ impl App {
             match self.update_result.clone() {
                 Some(Ok(UpdateState::Newer(rel))) => {
                     ui.label(RichText::new(format!("AimJuster {} is available.", rel.version)).font(strong_font(15.0)).color(GOOD));
-                    if ui.link("See what's new").clicked() {
+                    if ui.link(crate::app::i18n::s("See what's new")).clicked() {
                         self.settings.skipped_version.clear();
                         self.update_window = true;
                     }
@@ -403,14 +403,14 @@ impl App {
                     ui.label(RichText::new(format!("✔ You're up to date (newest release: {version}).")).color(GOOD));
                 }
                 Some(Ok(UpdateState::NoRelease)) => {
-                    ui.label(RichText::new("No release has been published on the project page yet.").color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("No release has been published on the project page yet.")).color(DIM()));
                 }
                 Some(Err(e)) => {
                     ui.label(RichText::new(e).color(WARN));
                 }
                 None => {}
             }
-            if ui.checkbox(&mut self.settings.auto_update_check, "Check for updates automatically (at start and every 12 hours)").changed() {
+            if ui.checkbox(&mut self.settings.auto_update_check, crate::app::i18n::s("Check for updates automatically (at start and every 12 hours)")).changed() {
                 self.save_settings();
             }
             ui.label(RichText::new(format!("The check asks GitHub ({}) for the newest release and its update log; nothing about you is sent.", aimjuster::REPO_URL)).size(12.0).color(FAINT()));

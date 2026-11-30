@@ -21,10 +21,43 @@ pub enum Design {
     Paper,
     /// Very round, soft, cards bounce in.
     Clay,
+    /// Light and cool: pale blue-white, slow frost drifting down, cards slide down softly.
+    Arctic,
+    /// Deep green-black with layered hills and mist, cards rise gently.
+    Forest,
+    /// Warm charcoal with a few embers rising, cards flicker in.
+    Ember,
+    /// Black and white, still background, an accent underline sweeps under each title.
+    Mono,
+    /// Chunky pixels: square corners, twinkling pixel squares, cards pop in in steps.
+    Pixel,
+    /// Code rain in the accent colour, monospace titles, cards decrypt in.
+    Hacker,
+    /// Broken grid pieces drifting apart, cards fly in from scattered spots and click together.
+    Decomposed,
+    /// Sunset purple, a striped sun and a neon grid rolling toward you.
+    Synthwave,
 }
 
 impl Design {
-    pub const ALL: [Design; 7] = [Design::Classic, Design::Glass, Design::Aurora, Design::Carbon, Design::Terminal, Design::Paper, Design::Clay];
+    /// Saved settings and the theme store the index into this list: only ever append.
+    pub const ALL: [Design; 15] = [
+        Design::Classic,
+        Design::Glass,
+        Design::Aurora,
+        Design::Carbon,
+        Design::Terminal,
+        Design::Paper,
+        Design::Clay,
+        Design::Arctic,
+        Design::Forest,
+        Design::Ember,
+        Design::Mono,
+        Design::Pixel,
+        Design::Hacker,
+        Design::Decomposed,
+        Design::Synthwave,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -35,6 +68,14 @@ impl Design {
             Design::Terminal => "Terminal",
             Design::Paper => "Paper",
             Design::Clay => "Clay",
+            Design::Arctic => "Arctic",
+            Design::Forest => "Forest",
+            Design::Ember => "Ember",
+            Design::Mono => "Mono",
+            Design::Pixel => "Pixel",
+            Design::Hacker => "Hacker",
+            Design::Decomposed => "Decomposed",
+            Design::Synthwave => "Synthwave",
         }
     }
 
@@ -47,6 +88,14 @@ impl Design {
             Design::Terminal => "Monospace and scanlines, cards type themselves open.",
             Design::Paper => "Light and calm, cards drop in.",
             Design::Clay => "Round and soft, cards bounce in.",
+            Design::Arctic => "Cool and light, frost drifts down.",
+            Design::Forest => "Deep green hills in slow mist, cards rise.",
+            Design::Ember => "Warm charcoal, embers rise, cards flicker in.",
+            Design::Mono => "Black and white, an accent line under titles.",
+            Design::Pixel => "Chunky pixels twinkle, cards pop in in steps.",
+            Design::Hacker => "Code rain and monospace, cards decrypt in.",
+            Design::Decomposed => "Pieces drift apart, cards fly in and click together.",
+            Design::Synthwave => "A striped sun and a neon grid rolling toward you.",
         }
     }
 
@@ -60,6 +109,14 @@ impl Design {
             Design::Terminal => [6, 10, 8],
             Design::Paper => [242, 240, 235],
             Design::Clay => [30, 28, 40],
+            Design::Arctic => [229, 237, 244],
+            Design::Forest => [9, 17, 13],
+            Design::Ember => [22, 17, 15],
+            Design::Mono => [3, 3, 3],
+            Design::Pixel => [20, 16, 36],
+            Design::Hacker => [2, 9, 5],
+            Design::Decomposed => [15, 15, 19],
+            Design::Synthwave => [22, 9, 36],
         }
     }
 
@@ -73,11 +130,19 @@ impl Design {
             Design::Terminal => 0.0,
             Design::Paper => 10.0,
             Design::Clay => 22.0,
+            Design::Arctic => 12.0,
+            Design::Forest => 18.0,
+            Design::Ember => 8.0,
+            Design::Mono => 4.0,
+            Design::Pixel => 0.0,
+            Design::Hacker => 0.0,
+            Design::Decomposed => 6.0,
+            Design::Synthwave => 10.0,
         }
     }
 
     pub fn monospace_headings(self) -> bool {
-        self == Design::Terminal
+        matches!(self, Design::Terminal | Design::Hacker)
     }
 }
 
@@ -141,10 +206,14 @@ pub fn palette(design: Design, own_bg: Option<[u8; 3]>) -> Palette {
     let alpha = match design {
         Design::Glass => 150,
         Design::Aurora => 215,
+        // Frosted: the drifting frost shows faintly through the cards.
+        Design::Arctic => 235,
         _ => 255,
     };
+    // Mono has no colour but the accent, so its text is neutral grey instead of blue-grey.
+    let mono = design == Design::Mono;
     if light {
-        let text = [24, 28, 36];
+        let text = if mono { [20, 20, 20] } else { [24, 28, 36] };
         Palette {
             bg,
             panel: shade(bg, -0.035),
@@ -161,7 +230,7 @@ pub fn palette(design: Design, own_bg: Option<[u8; 3]>) -> Palette {
         // Lift the surfaces from the background; very dark backgrounds need a bigger step.
         let step = if luma(bg) < 0.08 { 1.0 } else { 0.7 };
         let up = |k: f32| shade(bg, k * step);
-        let text = [230, 236, 243];
+        let text = if mono { [236, 236, 236] } else { [230, 236, 243] };
         Palette {
             bg,
             panel: up(0.025),
@@ -287,12 +356,60 @@ mod tests {
     }
 
     #[test]
+    fn every_design_has_a_palette() {
+        assert_eq!(Design::ALL.len(), 15);
+        // The theme saves the index into ALL: earlier designs must never move.
+        assert_eq!(&Design::ALL[7..11], &[Design::Arctic, Design::Forest, Design::Ember, Design::Mono]);
+        assert_eq!(&Design::ALL[..7], &[Design::Classic, Design::Glass, Design::Aurora, Design::Carbon, Design::Terminal, Design::Paper, Design::Clay]);
+        for (i, d) in Design::ALL.iter().enumerate() {
+            assert!(!d.name().is_empty() && !d.blurb().is_empty(), "{d:?}");
+            // The Design page cuts blurbs by bytes: they must stay plain ASCII.
+            assert!(d.blurb().is_ascii(), "{d:?}");
+            assert!(Design::ALL[i + 1..].iter().all(|o| o.name() != d.name()), "{d:?} name twice");
+            assert!(d.rounding() >= 0.0, "{d:?}");
+            let p = palette(*d, None);
+            assert_eq!(p.bg, d.default_bg(), "{d:?}");
+            assert_eq!(p.light, luma(p.bg) > 0.55, "{d:?}");
+            assert!((luma(p.text) - luma(p.bg)).abs() > 0.6, "{d:?}: text must read on the background");
+            assert!(p.card_alpha > 100, "{d:?}");
+        }
+    }
+
+    #[test]
+    fn light_designs_get_dark_text() {
+        assert!(palette(Design::Arctic, None).light);
+        assert!(palette(Design::Paper, None).light);
+        for d in [Design::Forest, Design::Ember, Design::Mono] {
+            assert!(!palette(d, None).light, "{d:?}");
+        }
+        for d in Design::ALL {
+            for own in [None, Some([250, 250, 250]), Some([200, 220, 235]), Some([10, 10, 10])] {
+                let p = palette(d, own);
+                if p.light {
+                    assert!(luma(p.text) < 0.2, "{d:?} {own:?}");
+                    assert!(luma(p.dim) < luma(p.bg) && luma(p.faint) < luma(p.bg), "{d:?} {own:?}");
+                } else {
+                    assert!(luma(p.text) > 0.8, "{d:?} {own:?}");
+                }
+            }
+        }
+        // Mono stays colourless.
+        let m = palette(Design::Mono, None);
+        assert!(m.text[0] == m.text[1] && m.text[1] == m.text[2]);
+        assert!(m.card[0] == m.card[1] && m.card[1] == m.card[2]);
+    }
+
+    #[test]
     fn surfaces_sit_above_the_background() {
         for d in Design::ALL {
-            let p = palette(d, None);
-            if !p.light {
-                assert!(luma(p.card) > luma(p.bg), "{d:?}");
-                assert!(luma(p.line) > luma(p.card), "{d:?}");
+            for own in [None, Some([0, 0, 0]), Some([30, 12, 40]), Some([60, 64, 70])] {
+                let p = palette(d, own);
+                if !p.light {
+                    assert!(luma(p.panel) > luma(p.bg), "{d:?} {own:?}");
+                    assert!(luma(p.card) > luma(p.bg), "{d:?} {own:?}");
+                    assert!(luma(p.card_hi) > luma(p.card), "{d:?} {own:?}");
+                    assert!(luma(p.line) > luma(p.card), "{d:?} {own:?}");
+                }
             }
         }
     }

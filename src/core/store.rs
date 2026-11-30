@@ -30,6 +30,12 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     parse(path).or_else(|| parse(&path.with_extension("json.bak")))
 }
 
+/// [`read_json`] for other modules (training progress): missing or damaged files fall back to
+/// the last good copy.
+pub fn read_json_pub<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+    read_json(path)
+}
+
 /// Save safely: write a temporary file, force it onto the disk, keep the previous version as
 /// `.bak`, then swap the new file in. A crash, a killed process or a power cut leaves either the
 /// old or the new file, never half of one, and the `.bak` covers the rest.
@@ -164,6 +170,237 @@ pub struct Settings {
     /// Edits not saved to a preset yet (flick curve editor, straight-lines angle), kept so a
     /// restart, an update or a crash never loses them.
     pub drafts: Drafts,
+    /// Sidebar groups you closed (by title); the group of the open page always shows.
+    pub nav_collapsed: Vec<String>,
+    /// Where the sidebar sits, tucked away or not, the font, the gun in the 3D room.
+    pub layout: LayoutPrefs,
+    /// Shortcuts you changed (None = removed); actions not listed use their default.
+    #[serde(default)]
+    pub shortcuts: std::collections::BTreeMap<String, Option<Shortcut>>,
+    #[serde(default)]
+    pub profile: LocalProfile,
+    /// Microphone, voice changer, mixer and game audio (the Audio page).
+    #[serde(default)]
+    pub voice: crate::core::voice::VoicePrefs,
+    /// Sounds, controller rumble, hit effects and using the app with a controller.
+    pub feedback: FeedbackPrefs,
+    /// First start: signed in, guest, or not chosen yet (the welcome screen asks).
+    pub account_mode: AccountMode,
+    /// How the 3D room looks (Design page).
+    pub room: RoomLook,
+    /// Block-game duels: how the bot looks and how hard it is.
+    pub mc: McPrefs,
+    /// The quick setup after the welcome screen was finished or skipped.
+    pub quick_setup_done: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct McPrefs {
+    /// "dummy" (gray training dummy), "character" (the Blender character) or "skin" (your skin file).
+    pub opponent: String,
+    /// 0 easy, 1 normal, 2 hard.
+    pub difficulty: u8,
+}
+
+impl Default for McPrefs {
+    fn default() -> Self {
+        McPrefs { opponent: "dummy".into(), difficulty: 1 }
+    }
+}
+
+/// The shape of the targets in the 3D room (only a look: hits are judged the same way).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum TargetShape {
+    #[default]
+    Orb,
+    Cube,
+    Voxel,
+    Ring,
+}
+
+/// The 3D room's colours and targets. `preset` names the starting point; any colour can be
+/// changed after.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoomLook {
+    pub preset: String,
+    pub sky_top: [u8; 3],
+    pub sky_bottom: [u8; 3],
+    /// Ground fill below the horizon (None = no fill, lines only).
+    pub ground: Option<[u8; 3]>,
+    pub grid: [u8; 3],
+    pub dome: [u8; 3],
+    pub show_grid: bool,
+    pub show_dome: bool,
+    pub shape: TargetShape,
+    /// Target colour (None = the accent colour).
+    pub target: Option<[u8; 3]>,
+}
+
+impl Default for RoomLook {
+    fn default() -> Self {
+        RoomLook::preset("Night grid")
+    }
+}
+
+impl RoomLook {
+    pub const PRESETS: [&'static str; 6] = ["Night grid", "Daylight", "Void", "Neon", "Concrete", "Meadow"];
+
+    pub fn preset(name: &str) -> RoomLook {
+        let base = |preset: &str, top, bottom, ground, grid, dome| RoomLook { preset: preset.into(), sky_top: top, sky_bottom: bottom, ground, grid, dome, show_grid: true, show_dome: true, shape: TargetShape::Orb, target: None };
+        match name {
+            "Daylight" => base("Daylight", [150, 196, 245], [222, 236, 250], Some([196, 204, 214]), [150, 160, 176], [190, 214, 240]),
+            "Void" => RoomLook { show_grid: false, show_dome: false, ..base("Void", [6, 7, 10], [6, 7, 10], None, [30, 34, 44], [24, 28, 36]) },
+            "Neon" => RoomLook { target: Some([255, 64, 200]), ..base("Neon", [18, 8, 36], [6, 2, 14], None, [150, 40, 220], [70, 20, 120]) },
+            "Concrete" => base("Concrete", [92, 98, 108], [140, 144, 150], Some([110, 112, 116]), [80, 84, 92], [120, 126, 134]),
+            "Meadow" => RoomLook { shape: TargetShape::Voxel, target: Some([92, 160, 64]), ..base("Meadow", [120, 168, 255], [178, 210, 255], Some([96, 160, 64]), [80, 140, 54], [150, 190, 250]) },
+            _ => base("Night grid", [20, 26, 40], [9, 11, 16], None, [38, 48, 66], [30, 38, 54]),
+        }
+    }
+
+    /// A light or dark room, keeping your target shape and colour.
+    pub fn light(&self) -> bool {
+        let l = |c: [u8; 3]| (c[0] as u32 * 3 + c[1] as u32 * 6 + c[2] as u32) / 10;
+        l(self.sky_bottom) > 120
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AccountMode {
+    /// Not chosen yet: the welcome screen shows.
+    #[default]
+    Unset,
+    /// Plays offline; not ranked, not on leaderboards.
+    Guest,
+    /// Signed in (the sign-in itself is kept encrypted in account.json, not here).
+    Online,
+}
+
+/// The sound a hit makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum HitSound {
+    #[default]
+    Pop,
+    Click,
+    Chime,
+    Tick,
+    Thud,
+    Ding,
+    Laser,
+}
+
+/// How loud each kind of sound is, 0-1, on top of the main volume (0 = that sound is off).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SoundLevels {
+    pub hit: f32,
+    pub miss: f32,
+    pub done: f32,
+    pub stars: f32,
+    pub best: f32,
+    pub ui: f32,
+}
+
+impl Default for SoundLevels {
+    fn default() -> Self {
+        SoundLevels { hit: 1.0, miss: 0.8, done: 1.0, stars: 1.0, best: 1.0, ui: 0.7 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedbackPrefs {
+    /// Sounds in training rounds (hits, misses, stars).
+    pub sounds: bool,
+    /// 0-1.
+    pub volume: f32,
+    pub hit_sound: HitSound,
+    /// Hits climb in pitch while your streak of first-click hits grows.
+    pub combo_pitch: bool,
+    /// Soft ticks when you switch pages and toggles.
+    pub ui_sounds: bool,
+    /// Controller rumble on hits and finished rounds.
+    pub rumble: bool,
+    /// 0-1.
+    pub rumble_strength: f32,
+    /// Hit marker, target pop, combo counter and score pop-ups in the 3D room.
+    pub effects: bool,
+    /// Use the whole app with a controller (stick = pointer, A = click, B = back, LB/RB = pages).
+    pub controller_nav: bool,
+    /// Pointer speed for the controller stick, 0.3-3.
+    pub controller_speed: f32,
+    /// Tutorial: a soft tick on each step, and how dark the screen dims around the spotlight.
+    pub tutorial_sounds: bool,
+    pub tutorial_dim: f32,
+    /// Each kind of sound's own level.
+    pub levels: SoundLevels,
+}
+
+impl Default for FeedbackPrefs {
+    fn default() -> Self {
+        FeedbackPrefs { sounds: true, volume: 0.6, hit_sound: HitSound::Pop, combo_pitch: true, ui_sounds: false, rumble: true, rumble_strength: 0.6, effects: true, controller_nav: true, controller_speed: 1.0, tutorial_sounds: true, tutorial_dim: 0.62, levels: SoundLevels::default() }
+    }
+}
+
+/// Where the page list sits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum NavSide {
+    #[default]
+    Left,
+    Right,
+    Top,
+}
+
+/// Which hand holds the gun in the 3D room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum Hand {
+    #[default]
+    Right,
+    Left,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LayoutPrefs {
+    pub side: NavSide,
+    /// The sidebar is slid shut to a thin strip of icons.
+    pub tucked: bool,
+    /// Font id: "segoe", "bahnschrift", "candara", "corbel", "trebuchet", or "file:<name>" for a
+    /// font you added (kept in the fonts folder next to the settings).
+    pub font: String,
+    pub hand: Hand,
+    /// Gun shown in the 3D room (index into the gun list; 0 = none).
+    pub gun: usize,
+    /// Language code (app::i18n::LANGS), e.g. "en-GB", "pt-BR", "de".
+    pub lang: String,
+    /// The rotating banner on Home.
+    pub promo: bool,
+}
+
+impl Default for LayoutPrefs {
+    fn default() -> Self {
+        LayoutPrefs { side: NavSide::Left, tucked: false, font: "segoe".into(), hand: Hand::Right, gun: 1, lang: "en-GB".into(), promo: true }
+    }
+}
+
+/// Your profile on this PC (guests; signed in it's also saved online).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocalProfile {
+    pub name: String,
+    pub bio: String,
+    pub avatar: u8,
+    pub banner: u8,
+}
+
+/// A rebindable app shortcut: an egui key name ("B", "F1", ",") and its modifiers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub key: String,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -247,13 +484,48 @@ impl Default for Settings {
             keys: crate::core::keys::KeyConfig::default(),
             design: crate::core::design::DesignSettings::default(),
             drafts: Drafts::default(),
+            nav_collapsed: Vec::new(),
+            layout: LayoutPrefs::default(),
+            shortcuts: Default::default(),
+            profile: LocalProfile::default(),
+            voice: Default::default(),
+            feedback: FeedbackPrefs::default(),
+            account_mode: AccountMode::Unset,
+            room: RoomLook::default(),
+            mc: McPrefs::default(),
+            quick_setup_done: false,
         }
     }
 }
 
+/// A folder AimJuster may run programs from: a local absolute path (no network share, no
+/// relative path, no device path). Anything else is dropped.
+pub fn safe_local_dir(p: &str) -> bool {
+    let t = p.trim();
+    if t.is_empty() {
+        return true;
+    }
+    let path = Path::new(t);
+    path.is_absolute() && !t.starts_with("\\\\") && !t.starts_with("//") && !t.contains("..")
+}
+
 impl Settings {
     pub fn load(dir: &Path) -> Settings {
-        read_json(&dir.join("settings.json")).unwrap_or_default()
+        let mut s: Settings = read_json(&dir.join("settings.json")).unwrap_or_default();
+        if !safe_local_dir(&s.rawaccel_dir) {
+            s.rawaccel_dir.clear();
+        }
+        s.profile.name = s.profile.name.chars().take(20).collect();
+        s.profile.bio = s.profile.bio.chars().take(160).collect();
+        s.profile.avatar %= 64;
+        s.profile.banner %= 64;
+        // A custom font is only ever a bare file name inside the fonts folder.
+        if let Some(f) = s.layout.font.strip_prefix("file:") {
+            if f.is_empty() || f.contains(['/', '\\', ':']) || f.contains("..") {
+                s.layout.font = "segoe".into();
+            }
+        }
+        s
     }
     pub fn save(&self, dir: &Path) -> Result<(), String> {
         write_json(&dir.join("settings.json"), self)
@@ -364,7 +636,9 @@ pub fn sessions_dir(dir: &Path) -> PathBuf {
 }
 
 pub fn save_session(dir: &Path, s: &Session) -> Result<PathBuf, String> {
-    let name = format!("{}.json", s.created.replace([':', ' '], "-"));
+    // Only letters, digits and dashes (a name from an imported file can't leave the folder).
+    let clean: String = s.created.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).take(64).collect();
+    let name = format!("{}.json", if clean.trim_matches('-').is_empty() { "session".to_string() } else { clean });
     let path = sessions_dir(dir).join(name);
     write_json(&path, s)?;
     Ok(path)
@@ -395,6 +669,9 @@ pub struct Backup {
     pub presets: Vec<Preset>,
     pub custom_games: Vec<Game>,
     pub sessions: Vec<Session>,
+    /// Training progress (stars, bests, history, league); missing in backups before 1.2.
+    #[serde(default)]
+    pub training: Option<crate::core::training::Progress>,
 }
 
 pub fn make_backup(dir: &Path) -> Backup {
@@ -406,6 +683,7 @@ pub fn make_backup(dir: &Path) -> Backup {
         presets: load_presets(dir),
         custom_games: load_custom_games(dir),
         sessions: list_sessions(dir).iter().filter_map(|p| load_session(p)).collect(),
+        training: Some(crate::core::training::Progress::load(dir)),
     }
 }
 
@@ -428,16 +706,40 @@ pub fn restore_backup(dir: &Path, b: &Backup, with_settings: bool) -> Result<Str
         games.push(g.clone());
     }
     save_custom_games(dir, &games)?;
-    for s in &b.sessions {
+    for s in b.sessions.iter().take(2000) {
         save_session(dir, s)?;
     }
     if with_settings {
-        b.settings.save(dir)?;
+        // Machine-specific settings stay as they are on this PC: never take a folder AimJuster
+        // runs programs from (Raw Accel), driver state or install answers from a file.
+        let here = Settings::load(dir);
+        let mut s = b.settings.clone();
+        s.rawaccel_dir = here.rawaccel_dir.clone();
+        s.rawaccel_profile = here.rawaccel_profile;
+        s.ajdrv_last = here.ajdrv_last;
+        s.setup_done = here.setup_done;
+        s.start_with_windows = here.start_with_windows;
+        s.account_mode = here.account_mode;
+        if s.layout.font.starts_with("file:") {
+            s.layout.font = here.layout.font.clone();
+        }
+        s.save(dir)?;
+    }
+    // Training progress: the backup's is kept only if it has more rounds than this PC's.
+    if let Some(t) = &b.training {
+        let here = crate::core::training::Progress::load(dir);
+        if t.history.len() > here.history.len() {
+            t.save(dir)?;
+        }
     }
     Ok(format!("Restored {} presets, {} custom games and {} sessions{}.", n_p, b.custom_games.len(), b.sessions.len(), if with_settings { " plus settings" } else { "" }))
 }
 
 pub fn load_backup(path: &Path) -> Result<Backup, String> {
+    // Real backups are a few MB at most; refuse anything huge before reading it.
+    if std::fs::metadata(path).map(|m| m.len() > 64 * 1024 * 1024).unwrap_or(false) {
+        return Err("That file is too big to be an AimJuster backup.".into());
+    }
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     serde_json::from_str(&text).map_err(|_| "That file isn't an AimJuster backup.".to_string())
 }
@@ -574,6 +876,37 @@ pub fn now_stamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_imported_backup_cannot_point_aimjuster_at_a_program_or_leave_its_folder() {
+        let d = std::env::temp_dir().join(format!("aimjuster-sec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mine = Settings { rawaccel_dir: r"C:\Tools\RawAccel".into(), ..Settings::default() };
+        mine.save(&d).unwrap();
+        // A shared backup that tries to run writer.exe from a network share, with a session name
+        // that tries to climb out of the sessions folder and a font path outside the fonts folder.
+        let mut b = make_backup(&d);
+        b.settings.rawaccel_dir = r"\\evil-share\x".into();
+        b.settings.layout.font = r"file:..\..\x.ttf".into();
+        b.settings.dpi = 1234.0;
+        b.sessions = vec![Session { app_version: "1".into(), created: r"..\..\..\Windows\evil".into(), dpi: 800.0, game_id: "any".into(), deg_per_count: 0.03, fov_h: 103.0, trials: Vec::new(), result: None, measured_on: None }];
+        restore_backup(&d, &b, true).unwrap();
+        let s = Settings::load(&d);
+        assert_eq!(s.rawaccel_dir, r"C:\Tools\RawAccel", "this PC's Raw Accel folder is kept");
+        assert_eq!(s.dpi, 1234.0, "the rest of the settings are imported");
+        assert!(!s.layout.font.contains(".."), "font path refused");
+        for p in list_sessions(&d) {
+            assert_eq!(p.parent().unwrap(), sessions_dir(&d), "session stays in its folder");
+        }
+        // A settings file edited by hand to a share or a relative folder is dropped at load.
+        for bad in [r"\\server\share", "relative\\dir", r"C:\a\..\b"] {
+            let s = Settings { rawaccel_dir: bad.into(), ..Settings::default() };
+            s.save(&d).unwrap();
+            assert_eq!(Settings::load(&d).rawaccel_dir, "", "{bad} refused");
+        }
+        assert!(safe_local_dir(r"C:\Program Files\RawAccel"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_damaged_settings_file_falls_back_to_the_last_good_copy() {

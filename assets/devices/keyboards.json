@@ -1,0 +1,34 @@
+[
+  {
+    "brand": "Razer",
+    "model": "Huntsman V3 Pro 8KHz",
+    "year": null,
+    "layout": null,
+    "switches": "Razer Analog Optical Switches Gen-2",
+    "polling_hz": 8000,
+    "rapid_trigger": true,
+    "actuation_mm": [
+      0.1,
+      4.0
+    ],
+    "wireless": null,
+    "usb_ids": [],
+    "source": "https://www.razer.com/gaming-keyboards/razer-huntsman-v3-pro-8khz"
+  },
+  {
+    "brand": "Wooting",
+    "model": "60HE v2",
+    "year": null,
+    "layout": "60%",
+    "switches": "Lekker Tikken Medium",
+    "polling_hz": 8000,
+    "rapid_trigger": true,
+    "actuation_mm": [
+      0.1,
+      4.0
+    ],
+    "wireless": null,
+    "usb_ids": [],
+    "source": "https://wooting.io/wooting-60he-v2"
+  }
+]
