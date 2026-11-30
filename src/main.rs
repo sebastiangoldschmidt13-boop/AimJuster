@@ -105,6 +105,8 @@ Usage:
                                               briefly and back; don't touch the mouse)
   aimjuster --bench [options]                 accuracy benchmark with simulated players
   aimjuster --tour <dir>                      screenshot tour with a simulated player
+  aimjuster --update-check                    ask GitHub for a newer version (AIMJUSTER_UPDATE_FEED=<dir> for a test feed)
+  aimjuster --update-now                      download, check and install a newer version (Windows)
   aimjuster --write-icon <dir> [--all-sizes]  write aimjuster.ico and icon-256.png (and 16-1024)
 ";
 
@@ -413,6 +415,41 @@ fn main() {
         }
         std::process::exit(if r.is_ok() { 0 } else { 1 });
     }
+    // Updates without the window: what the app would see, and the whole update in one go.
+    if args.iter().any(|a| a == "--update-check" || a == "--update-now") {
+        attach_console();
+        let now = args.iter().any(|a| a == "--update-now");
+        match app::updates::check() {
+            Ok(app::updates::UpdateState::Newer(rel)) => {
+                println!("newer: {} ({} changes in the update log)", rel.version, app::changelog_ui::count_changes(&rel.notes));
+                let os = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" };
+                println!("download for this system: {}", app::updates::pick_asset(&rel.assets, os).map(|a| a.0.as_str()).unwrap_or("none"));
+                if now && cfg!(windows) {
+                    match app::updates::download_verified(&rel) {
+                        Ok(path) => {
+                            println!("downloaded and checksum ok: {}", app::theme::show_path(&path));
+                            let target = std::env::current_exe().unwrap_or_default();
+                            let started = std::process::Command::new(&path).args(["--apply-update", &std::process::id().to_string()]).arg(&target).spawn().is_ok();
+                            println!("handed over to the new version: {started}\nUPDATE STARTED");
+                            std::process::exit(if started { 0 } else { 1 });
+                        }
+                        Err(e) => {
+                            println!("UPDATE FAIL: {e}");
+                            std::process::exit(1);
+                        }
+                    }
+                }
+            }
+            Ok(app::updates::UpdateState::UpToDate { version }) => println!("up to date (newest release {version}, this is {})", aimjuster::APP_VERSION),
+            Ok(app::updates::UpdateState::NoRelease) => println!("no release published yet"),
+            Err(e) => {
+                println!("UPDATE CHECK FAIL: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("UPDATE CHECK DONE");
+        std::process::exit(0);
+    }
     if args.iter().any(|a| a == "--stats-check") {
         attach_console();
         println!("{}\nSTATS CHECK DONE", app::sysstats::stats_check(arg_value(&args, "--ping")));
@@ -493,6 +530,19 @@ fn main() {
     // Setup hand-over: the installed copy waits for the setup copy to exit first.
     if let Some(pid) = arg_value(&args, "--wait-pid").and_then(|v| v.parse::<u32>().ok()) {
         app::setup::wait_for_pid(pid, 10);
+    }
+    // In-app update: this (downloaded, checked) exe replaces the copy that started it, then starts it.
+    if let Some(i) = args.iter().position(|a| a == "--apply-update") {
+        let pid = args.get(i + 1).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+        match args.get(i + 2) {
+            Some(target) => {
+                if let Err(e) = app::updates::apply_update(pid, std::path::Path::new(target)) {
+                    app::setup::notify("Update AimJuster", &format!("The update didn't finish: {e}\n\nYou can start this downloaded copy directly instead."));
+                }
+            }
+            None => app::setup::notify("Update AimJuster", "Missing the program to update."),
+        }
+        return;
     }
     // One AimJuster at a time: a second start (shortcut, Start menu) brings the running one forward.
     // A newer AimJuster started while the installed (older) copy runs: offer to update it.

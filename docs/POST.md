@@ -3,8 +3,13 @@
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
 
-Images to attach: `docs/banner.png` (release banner), `assets/icon-256.png` (icon), and from
-`docs/screenshots/`: `01_home.jpg`, `23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `20_key_layout.jpg`.
+Images to attach: `docs/banner.png` (release banner), `docs/social-preview.png` (1280×640, for X /
+Discord link cards), `assets/icon-256.png` (icon), and from `docs/screenshots/`: `01_home.jpg`,
+`23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `25_update_available.jpg`.
+
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.0.0_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.0.0-macos-universal.dmg
 
 ---
 
@@ -12,8 +17,9 @@ Images to attach: `docs/banner.png` (release banner), `assets/icon-256.png` (ico
 
 AimJuster v1.0.0 is out 🎯 Free, open-source aim tool for Windows (Linux and macOS preview too): measures where your flicks land
 in every direction, finds your best sensitivity, builds your own flick curve and puts it into your
-mouse driver so it works in every game. 3D flick test, key layout, controller check, overlays for
-OBS. No cheats, never touches a game. Made by FrDevSpeefe.
+mouse driver so it works in every game. 3D flick test, key layout, controller check, keyboard /
+mouse / cursor overlays for OBS, one-click install and automatic updates. No cheats, never touches a
+game. Made by FrDevSpeefe.
 https://github.com/sebastiangoldschmidt13-boop/AimJuster
 Support: https://4fund.com/z/FrDevSpeefe · Socials: https://linktr.ee/FrSpeefe
 
@@ -34,8 +40,10 @@ What it does:
   editor, and a hand test that proves the driver really applies it.
 - **3D flick test** at your exact game sensitivity.
 - **Key layout** for any keyboard and mouse (remaps, per-game binds, shortcuts), **controller**
-  drift / deadzone check, **input and stats overlays** (polling rate, ping, CPU / GPU / RAM,
-  temperatures) for OBS.
+  drift / deadzone check, **input overlay** (keyboard and mouse, keyboard only, mouse only or cursor
+  movement only) and **stats overlay** (polling rate, ping, CPU / GPU / RAM, temperatures) for OBS.
+- **One-click install** (Raw Accel included) and **automatic updates** with an update log for every
+  version; settings saved safely even if your PC crashes.
 
 It installs Raw Accel (free, Microsoft-signed) for you, so your settings work in every game and on
 the desktop.
@@ -65,7 +73,9 @@ AimJuster v1.0.0 by FrDevSpeefe: a free, open-source (MIT) aim tool for Windows 
 8. Controller page: Xbox and PlayStation drift, range, deadzone advice, battery.
 9. Input overlay and stats overlay (polling rate, monitor Hz, ping, CPU / GPU / RAM, temperatures),
    on screen or for OBS.
-10. Game mode, tray, start with Windows, update check, update log.
+10. One-click install and automatic updates with a numbered update log for every version.
+11. Game mode, tray, start with Windows, safe saving (a crash never loses your settings).
+12. AimJuster Driver (our own) in the Windows download for testers.
 
 No cheats: AimJuster never reads or changes a game.
 Download: https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest

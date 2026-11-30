@@ -249,6 +249,13 @@ pub struct App {
     /// Update check: running, and its result.
     pub update_rx: Option<std::sync::mpsc::Receiver<Result<updates::UpdateState, String>>>,
     pub update_result: Option<Result<updates::UpdateState, String>>,
+    /// Update download running, its last problem, the update window, when the last check ran
+    /// (app seconds, below 0 = not yet) and whether the window already opened by itself.
+    pub update_dl: Option<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
+    pub update_msg: Option<String>,
+    pub update_window: bool,
+    pub update_checked_at: f64,
+    pub update_popup_shown: bool,
     /// Tour only: draw the release banner over the whole window for a picture.
     pub banner_full: bool,
     /// 3D flick test (takes over the window while it runs) and its last result.
@@ -396,6 +403,11 @@ impl App {
             last_mouse_event_t: 0.0,
             update_rx: None,
             update_result: None,
+            update_dl: None,
+            update_msg: None,
+            update_window: false,
+            update_checked_at: -1.0,
+            update_popup_shown: false,
             banner_full: false,
             arena: None,
             arena_last: None,
@@ -1027,7 +1039,7 @@ impl App {
             ("SETUP", &[Page::GameMode, Page::Tools, Page::Settings, Page::About]),
         ];
         let label_of = |page: Page| Page::NAV.iter().find(|(p, _)| *p == page).map(|(_, l)| *l).unwrap_or("");
-        let bottom_reserve = 134.0;
+        let bottom_reserve = if self.update_available().is_some() { 196.0 } else { 134.0 };
         egui::ScrollArea::vertical().id_salt("nav-scroll").max_height((ui.available_height() - bottom_reserve).max(120.0)).show(ui, |ui| {
             // No gaps between rows: the sections' own spacing does the grouping.
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -1090,6 +1102,8 @@ impl App {
                 let p = self.active.profile;
                 ui.label(RichText::new(format!("V {}  L {}  U {}", pct(p.yx), pct(p.left), pct(p.up))).size(11.5).color(acc));
             });
+            ui.add_space(8.0);
+            self.update_sidebar_button(ui);
         });
     }
 }
@@ -1103,6 +1117,8 @@ impl eframe::App for App {
 
     /// Closing AimJuster stops game mode and gives the driver back what it had before.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Every change is saved the moment it happens; this is one last save on the way out.
+        self.save_settings();
         if let Some(mut t) = self.driver_test.take() {
             t.abort(); // a driver test was running: the player's Raw Accel settings go back now
         }
@@ -1164,7 +1180,8 @@ impl eframe::App for App {
             return;
         }
         self.whats_new_window(ctx);
-        self.poll_update_check();
+        self.poll_update_check(ctx);
+        self.update_window(ctx);
         // The screenshot tour runs first, so a full-window screen (setup) can't starve it.
         if let Some(mut tour) = self.tour.take() {
             tour.step(self, ctx);

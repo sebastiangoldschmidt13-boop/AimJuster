@@ -61,14 +61,14 @@ impl App {
             // Tiles, four per row.
             let cols = 4.0;
             let w = ((ui.available_width() - 10.0 * (cols - 1.0)) / cols).max(150.0);
-            let overlay_label = if self.settings.overlay_on { "Hide overlay" } else { "Show overlay" };
+            let overlay_label = if self.settings.overlay_on { "Input overlay (on)" } else { "Input overlay" };
             let all: [(&str, &str, u8); 8] = [
                 ("Find my sensitivity", "60 targets, 5 sensitivities mixed", 0),
                 ("Calibrate", "measure your aim by direction", 1),
                 ("Test my curve", "proof the driver applies it", 2),
                 ("Measure mousepad", "pad size and true DPI", 3),
                 ("Key layout", "any action on any key", 4),
-                (overlay_label, "keys and mouse on screen / OBS", 5),
+                (overlay_label, "keyboard, mouse or cursor · screen / OBS", 5),
                 ("Controller", "live view, drift, deadzone", 6),
                 ("Check everything", "every end-to-end check", 7),
             ];
@@ -92,10 +92,8 @@ impl App {
                 Some(2) => self.page = Page::Tools,
                 Some(3) => self.page = Page::Settings,
                 Some(4) => self.page = Page::Layout,
-                Some(5) => {
-                    self.settings.overlay_on = !self.settings.overlay_on;
-                    self.save_settings();
-                }
+                // Opens the overlay card: keyboard and mouse, keyboard, mouse or cursor only.
+                Some(5) => self.page = Page::Layout,
                 Some(6) => self.page = Page::Controller,
                 Some(7) => self.page = Page::Settings,
                 _ => {}

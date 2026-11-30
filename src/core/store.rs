@@ -23,20 +23,34 @@ pub fn data_dir() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("AimJuster")
 }
 
+/// Read a saved file; if it's missing or damaged (a crash or power cut at the wrong moment), fall
+/// back to the last good copy (`.bak`) kept by [`write_json`].
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
-    let text = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str(&text).ok()
+    let parse = |p: &Path| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(&t).ok());
+    parse(path).or_else(|| parse(&path.with_extension("json.bak")))
 }
 
-/// Write via a temporary file and rename, so a crash never leaves half a file.
+/// Save safely: write a temporary file, force it onto the disk, keep the previous version as
+/// `.bak`, then swap the new file in. A crash, a killed process or a power cut leaves either the
+/// old or the new file, never half of one, and the `.bak` covers the rest.
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("Couldn't save {}: {e}", path.display()))
+    let err = |e: std::io::Error| format!("Couldn't save {}: {e}", path.display());
+    {
+        let mut f = std::fs::File::create(&tmp).map_err(err)?;
+        f.write_all(text.as_bytes()).map_err(err)?;
+        f.sync_all().map_err(err)?;
+    }
+    // Keep the last good version (only if it still reads: never back up a damaged file).
+    if std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).is_some() {
+        let _ = std::fs::copy(path, path.with_extension("json.bak"));
+    }
+    std::fs::rename(&tmp, path).map_err(err)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -105,6 +119,10 @@ pub struct Settings {
     pub check_updates_on_start: bool,
     /// Set by the setup screen's "Also install Raw Accel": the installed copy starts that install.
     pub rawaccel_after_setup: bool,
+    /// Check GitHub for a newer version at start and every 12 hours (on by default).
+    pub auto_update_check: bool,
+    /// A version the player chose to skip ("Skip this version").
+    pub skipped_version: String,
     pub reduce_motion: bool,
     pub accent: [u8; 3],
     pub show_trails: bool,
@@ -191,6 +209,8 @@ impl Default for Settings {
             last_seen_version: String::new(),
             check_updates_on_start: false,
             rawaccel_after_setup: false,
+            auto_update_check: true,
+            skipped_version: String::new(),
             reduce_motion: false,
             accent: [64, 224, 208],
             show_trails: true,
@@ -540,6 +560,24 @@ pub fn now_stamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_damaged_settings_file_falls_back_to_the_last_good_copy() {
+        let d = std::env::temp_dir().join(format!("aimjuster-crash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut s = Settings { dpi: 1600.0, ..Settings::default() };
+        s.save(&d).unwrap();
+        s.dpi = 3200.0;
+        s.save(&d).unwrap(); // the 1600 version is now the .bak
+        assert_eq!(Settings::load(&d).dpi, 3200.0);
+        // A power cut left a cut-off file: the last good copy is used instead of the defaults.
+        std::fs::write(d.join("settings.json"), "{\"dpi\": 32").unwrap();
+        assert_eq!(Settings::load(&d).dpi, 1600.0);
+        // An empty file (written but never flushed) too.
+        std::fs::write(d.join("settings.json"), "").unwrap();
+        assert_eq!(Settings::load(&d).dpi, 1600.0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn share_code_round_trip() {

@@ -1,10 +1,11 @@
 # Builds ajdrv.sys (AimJuster Driver) with MinGW-w64 and checks it.
 # Usage: powershell -ExecutionPolicy Bypass -File driver\build.ps1
-# Needs MSYS2 MinGW-w64 (gcc with the ddk headers) at C:\msys64\mingw64.
+# Needs MSYS2 MinGW-w64 (gcc with the ddk headers), at C:\msys64\mingw64 or where AJ_MINGW points.
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-$env:PATH = "C:\msys64\mingw64\bin;$env:PATH"
-$ddk = "C:/msys64/mingw64/include/ddk"
+$mingw = if ($env:AJ_MINGW) { $env:AJ_MINGW } else { "C:\msys64\mingw64" }
+$env:PATH = "$mingw\bin;$env:PATH"
+$ddk = (Join-Path $mingw "include\ddk").Replace('\', '/')
 New-Item -ItemType Directory -Force "$here\build" | Out-Null
 Push-Location $here
 try {

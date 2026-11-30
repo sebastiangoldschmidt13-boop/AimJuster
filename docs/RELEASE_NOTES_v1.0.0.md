@@ -5,6 +5,16 @@
 The first public release of **AimJuster** by **FrDevSpeefe**: measure your aim, fix your mouse,
 everywhere. Free and open source (MIT), for Windows 10 and 11, with preview builds for Linux and macOS.
 
+<p align="center">
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/download/v1.0.0/AimJuster-v1.0.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/download/v1.0.0/aimjuster_1.0.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/download/v1.0.0/AimJuster-v1.0.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
+</p>
+<p align="center">
+  <a href="https://4fund.com/z/FrDevSpeefe"><img alt="Support on 4Fund" src="https://img.shields.io/badge/Support-4Fund-ff5e5b?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://linktr.ee/FrSpeefe"><img alt="Socials" src="https://img.shields.io/badge/Socials-Linktree-43e660?style=for-the-badge&logo=linktree&logoColor=white"></a>
+</p>
+
 ## Get it
 
 | System | One-click download |
@@ -46,7 +56,10 @@ Checksums of every download are in `SHA256SUMS.txt`.
 8. **Controller page** for Xbox and PlayStation: drift, range, deadzone advice, battery.
 9. **Input and stats overlays**: keys, mouse, controller, polling rate, ping, CPU / GPU / RAM,
    temperatures; on screen or for OBS.
-10. **Game mode**, tray, start with Windows, update check and update log.
+10. **Automatic updates**: an Update button with the new version's numbered update log, one-click update on Windows (checked against SHA-256), every earlier log kept.
+11. **Input overlay in one click**: keyboard and mouse, keyboard only, mouse only, or cursor movement only.
+12. **Safe saving**: a crash, forced exit or power cut never loses your settings.
+13. **AimJuster Driver** in the Windows `.zip` for testers, **game mode**, tray, start with Windows.
 
 The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/main/CHANGELOG.md).
 
@@ -64,7 +77,7 @@ anti-cheat games such as VALORANT. Check your league's rules on mouse drivers.
   so they aren't offered.
 - PlayStation controller reading follows the published report layout and hasn't been tried with
   every pad yet; please report anything that looks wrong.
-- AimJuster Driver isn't in the download until it has a Microsoft signature.
+- AimJuster Driver is in the Windows `.zip` (`driver` folder) for testers: it isn't Microsoft-signed yet, so Windows loads it only in test-signing mode (which kernel anti-cheat games refuse). Raw Accel gives the same result for everyday play.
 - The Linux and macOS builds are made, unit-tested and screenshot-tested on GitHub's machines but haven't been tried by hand yet.
 
 Made by **FrDevSpeefe** · [socials](https://linktr.ee/FrSpeefe) · AimJuster is free; if it helps, you can [support it on 4Fund](https://4fund.com/z/FrDevSpeefe).

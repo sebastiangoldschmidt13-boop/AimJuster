@@ -416,6 +416,31 @@ impl Tour {
                     self.shoot(ctx, "24_about_update_log");
                 }
             }
+            26 => {
+                // What everyone sees when a newer version is out: the sidebar button and the window
+                // with its numbered update log (a sample release for the picture).
+                if f == 1 {
+                    app.page = Page::Home;
+                    let notes = format!("## v1.1.0 (sample)\n\n### Aim\n- **Example change**: this is how a new version's changes are listed, numbered, with a title and a description.\n- **Another change**: every version newer than yours appears here before you update.\n\n{}", super::changelog_ui::latest_section());
+                    app.update_result = Some(Ok(super::updates::UpdateState::Newer(super::updates::Release {
+                        version: "1.1.0".into(),
+                        page: aimjuster::REPO_URL.into(),
+                        assets: vec![("AimJuster-v1.1.0-windows-x64.exe".into(), String::new()), ("SHA256SUMS.txt".into(), String::new())],
+                        notes,
+                    })));
+                    app.update_window = true;
+                }
+                if f > 45 {
+                    self.shoot(ctx, "25_update_available");
+                }
+            }
+            27 => {
+                app.update_result = None;
+                app.update_window = false;
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
             _ => {
                 self.log.push(format!("tour finished in {:.1}s", self.started.elapsed().as_secs_f64()));
                 self.save_log();

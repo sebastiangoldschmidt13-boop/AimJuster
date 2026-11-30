@@ -22,6 +22,7 @@ pub mod profile;
 pub mod rawaccel;
 pub mod rng;
 pub mod sensfind;
+pub mod sha256;
 pub mod sim;
 pub mod store;
 pub mod switcher;

@@ -871,7 +871,7 @@ impl App {
                     }
                 }
                 _ => {
-                    ui.label(RichText::new("Not in this download yet: Windows only loads drivers with a Microsoft signature, and AimJuster Driver ships once it has one. Raw Accel below gives the same result today. (Developers: the source, tests and install scripts are in the driver folder of the GitHub repo.)").size(12.5).color(DIM));
+                    ui.label(RichText::new("Included in the Windows download (the driver folder, with install and uninstall scripts). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM));
                 }
             }
             if let Some((m, c)) = &self.aj_msg {
@@ -2441,6 +2441,11 @@ impl App {
     pub fn page_about(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         heading(ui, "About AimJuster", &format!("Version {} · made by {} · open source under the MIT licence", aimjuster::APP_VERSION, aimjuster::AUTHOR));
+        // Updates and the update log first: they're what people open this page for.
+        self.updates_card(ui);
+        ui.add_space(12.0);
+        self.changelog_card(ui);
+        ui.add_space(12.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "How it measures", |ui| {
                 for t in [
@@ -2459,7 +2464,7 @@ impl App {
                     "Your corrections, flick curve and straight lines go into the mouse driver (Raw Accel), which applies the same fixed formulas everywhere, like any mouse setting.",
                     "Keys are only sent for what you set yourself (remaps, shortcuts, texts). Texts and shortcuts never run in games or anything full-screen, last-input-wins is always off in CS2, and nothing at all runs in kernel anti-cheat games like VALORANT. Ctrl+Alt+End pauses every key feature.",
                     "Input is read only where you asked for it: the trainer, the Key layout page, the overlay, and learning while you play if you turn it on. The overlay is its own window; it never draws into a game.",
-                    "No network unless you ask: downloading Raw Accel when you press Install, checking for updates when you press the button (or turn on the check at start), and ping in the stats overlay if you turn it on. No telemetry, no account. Your data stays in your data folder.",
+                    "Network: an update check with GitHub at start and every 12 hours (turn it off under Updates), Raw Accel and update downloads when you press their buttons, and ping in the stats overlay if you turn it on. No telemetry, no account. Your data stays in your data folder.",
                     "Check your game or league rules about mouse drivers and key remaps; Raw Accel is widely used, but rules differ.",
                 ] {
                     ui.label(RichText::new(format!("•  {t}")).color(DIM));
@@ -2479,10 +2484,6 @@ impl App {
                 ui.label(RichText::new(format!("•  {t}")).color(DIM));
             }
         });
-        ui.add_space(12.0);
-        self.updates_card(ui);
-        ui.add_space(12.0);
-        self.changelog_card(ui);
         ui.add_space(12.0);
         card(ui, "Credits and licence", |ui| {
             ui.label(RichText::new(format!("Made by {}.", aimjuster::AUTHOR)).font(strong_font(17.0)).color(acc));

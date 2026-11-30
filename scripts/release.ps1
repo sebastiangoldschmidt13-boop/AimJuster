@@ -30,12 +30,12 @@ Copy-Item (Join-Path $root "LICENSE") (Join-Path $dist "LICENSE.txt") -Force
 Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 Copy-Item (Join-Path $root "CHANGELOG.md") (Join-Path $dist "CHANGELOG.md") -Force
 Copy-Item (Join-Path $root "THIRD_PARTY_NOTICES.md") (Join-Path $dist "THIRD_PARTY_NOTICES.md") -Force
-# AimJuster Driver is built and tested above but not shipped until it has a Microsoft signature
-# (Windows won't load it otherwise). Pass -WithDriver to include it anyway (for testers).
+# AimJuster Driver goes in the zip (driver folder). Not Microsoft-signed yet: Windows loads it only
+# in test-signing mode (driver\README.md). Pass -NoDriver to leave it out.
 $ddist = Join-Path $dist "driver"
 if (Test-Path $ddist) { Remove-Item -Recurse -Force $ddist }
 $parts = @((Join-Path $dist "AimJuster.exe"), (Join-Path $dist "LICENSE.txt"), (Join-Path $dist "README.md"), (Join-Path $dist "CHANGELOG.md"), (Join-Path $dist "THIRD_PARTY_NOTICES.md"))
-if ($args -contains "-WithDriver") {
+if (-not ($args -contains "-NoDriver")) {
     New-Item -ItemType Directory -Force $ddist | Out-Null
     Copy-Item (Join-Path $root "driver\build\ajdrv.sys") $ddist -Force
     foreach ($f in "install.ps1", "uninstall.ps1", "sign-test.ps1", "README.md") { Copy-Item (Join-Path $root "driver\$f") $ddist -Force }

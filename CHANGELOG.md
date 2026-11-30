@@ -22,7 +22,7 @@ First public release, made by FrDevSpeefe.
 ### Driver
 - **Raw Accel install**: downloads the free, Microsoft-signed driver from its official release, checks checksum and signature, and puts your settings back after every restart.
 - **Game mode**: the right preset for the game in front, switched automatically, with optional learning while you play.
-- **AimJuster Driver**: our own driver, built and tested; it needs a Microsoft signature before normal Windows loads it.
+- **AimJuster Driver**: our own driver, built and tested, in the Windows .zip (driver folder) with install scripts; until it has a Microsoft signature Windows loads it only in test-signing mode.
 
 ### Keyboard, mouse and controller
 - **Key layout**: any key or mouse side button can be another key, nothing, a text, a shortcut or an AimJuster function, everywhere or per game; Ctrl+Alt+End pauses everything.
@@ -31,14 +31,15 @@ First public release, made by FrDevSpeefe.
 - **Controller page**: Xbox and PlayStation live view, drift and range checks with deadzone advice, battery, rumble, button check.
 
 ### Overlays
-- **Input overlay**: keys, mouse buttons, movement trail, controller and live stats; transparent on screen or as a window for OBS; drag it anywhere.
+- **Input overlay**: one click for keyboard and mouse, keyboard only, mouse only or cursor movement only; keys, mouse buttons, movement trail, controller and live stats; transparent on screen or as a window for OBS; drag it anywhere.
 - **Stats overlay**: mouse polling rate, monitor refresh rate, ping, CPU / GPU / RAM load, GPU and CPU-area temperature, clock, session time.
 
 ### App
 - **Linux and macOS (preview)**: calibration, results, coach, blind check, sensitivity finder, 3D flick test, mousepad and the game and DPI numbers on Linux (exact counts from /dev/input, or the window's unaccelerated movement) and macOS 11+ (exact counts through IOKit, universal app for Apple Silicon and Intel). Built and tested by GitHub's machines, not yet tried by hand.
 - **Setup and background**: one-click install with shortcuts (and Raw Accel in the same step if you want), plus .deb and .dmg packages on Linux and macOS, start with Windows, tray, one copy at a time; a newer version replaces the installed one and keeps your settings.
 - **Look and feel**: animations, live status and quick actions on Home, grouped sidebar, interface size, fewer-animations option.
-- **Update log and update check**: this log in the app, "What's new" after an update, and a button that checks for a newer version.
+- **Updates and update log**: AimJuster checks for a new version at start and every 12 hours, shows an Update button with the new version's numbered update log, and on Windows updates itself in one click (download checked against its SHA-256); "What's new" after an update, and every earlier version's log stays in the app.
 - **Bug reports and ideas**: forms on the project page for bug reports and feature requests, plus contributing and security notes.
 - **Check everything**: every end-to-end check in one click.
+- **Safe saving**: settings, presets and sessions are written safely with a backup copy, so a crash, a forced exit or a power cut never loses them.
 - **Licence**: MIT; credits and third-party notices included.

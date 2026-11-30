@@ -20,18 +20,21 @@ notes file and a tag.
    line per change. The app shows it on the About page and as "What's new" after the update.
 3. Write `docs/RELEASE_NOTES_v1.1.0.md` (copy the previous one; the banner link and download names
    change with the version).
-4. Optional: run the tour on Windows to refresh `docs/screenshots/` and the banner
+4. Change the version in the README's download buttons and links (`…/latest/download/<file>`)
+   and in `docs/POST.md`.
+5. Optional: run the tour on Windows to refresh `docs/screenshots/` and the banner
    (`aimjuster --tour <folder>`, then crop `22_release_banner.png` to `docs/banner.png`).
-5. Commit and push to `main`. Wait until the Actions run is green on all three systems.
-6. Tag and push the tag:
+6. Commit and push to `main`. Wait until the Actions run is green on all three systems.
+7. Tag and push the tag:
    ```
    git tag -a v1.1.0 -m "AimJuster v1.1.0"
    git push origin v1.1.0
    ```
-7. When the run finishes, open **Releases**, check the draft (six downloads + `SHA256SUMS.txt`,
+8. When the run finishes, open **Releases**, check the draft (six downloads + `SHA256SUMS.txt`,
    the notes, the banner) and press **Publish release**.
-8. Installed copies see the new version through **About → Check for updates** (GitHub's
-   `releases/latest`).
+9. Installed copies find the new version by themselves (at start and every 12 hours, GitHub's
+   `releases/latest`), show the Update button with the new version's update log (read from that
+   tag's `CHANGELOG.md`) and, on Windows, update in one click after checking `SHA256SUMS.txt`.
 
 ## Privacy rules for this repository
 

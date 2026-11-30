@@ -15,14 +15,17 @@ Please don't open a public issue for a security problem. Use GitHub's private re
   Accel's own `writer.exe`.
 - **Keyboard and mouse hooks** run only while a key feature is on; they never touch kernel
   anti-cheat games, and Ctrl+Alt+End pauses them.
-- **Network** only when you ask: the Raw Accel download, the update check (GitHub's releases API),
-  and ping in the stats overlay.
+- **Network:** the update check (GitHub's releases API, at start and every 12 hours; can be turned
+  off on the About page), the Raw Accel download and in-app updates when you press their buttons,
+  and ping in the stats overlay if you turn it on. Updates are only installed after their SHA-256
+  matches the release's SHA256SUMS.txt.
 - **Linux and macOS:** the mouse is read only while a round runs: from `/dev/input` on Linux (needs the
   `input` group, which you add yourself) or through IOKit with macOS's Input Monitoring permission.
 - **Start with Windows** adds a per-user entry (HKCU Run); the installer writes only to your user
   profile and needs no administrator rights.
-- **AimJuster Driver** (in `driver/`) is not shipped in the download until it has a Microsoft
-  signature.
+- **AimJuster Driver** is in the Windows `.zip` (`driver` folder) but not Microsoft-signed yet: it
+  only loads in Windows test-signing mode, which you turn on yourself (`driver\README.md`). Nothing
+  installs it automatically.
 
 ## Supported versions
 

@@ -138,6 +138,12 @@ pub fn show_path(p: &std::path::Path) -> String {
     s
 }
 
+/// Dim everything behind a dialog window (drawn above the panels, below windows).
+pub fn modal_backdrop(ctx: &egui::Context) {
+    let layer = egui::LayerId::new(egui::Order::PanelResizeLine, egui::Id::new("modal-backdrop"));
+    ctx.layer_painter(layer).rect_filled(ctx.screen_rect(), 0.0, Color32::from_black_alpha(170));
+}
+
 pub fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
     let now = ctx.input(|i| i.time);

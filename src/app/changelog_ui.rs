@@ -37,29 +37,67 @@ pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
         let l = line.trim_end();
         if let Some(h) = l.strip_prefix("## ") {
             n = 0;
-            ui.add_space(8.0);
-            ui.label(RichText::new(h).font(strong_font(19.0)).color(acc));
+            ui.add_space(12.0);
+            ui.label(RichText::new(h).font(strong_font(25.0)).color(acc));
+            ui.add_space(2.0);
         } else if let Some(h) = l.strip_prefix("### ") {
-            ui.add_space(6.0);
-            ui.label(RichText::new(h.to_uppercase()).size(11.5).strong().color(FAINT));
+            ui.add_space(10.0);
+            ui.label(RichText::new(h.to_uppercase()).size(13.5).strong().color(FAINT));
+            ui.add_space(2.0);
         } else if let Some((title, desc)) = parse_change(l) {
             n += 1;
-            ui.horizontal_top(|ui| {
-                ui.label(RichText::new(format!("#{n}")).font(strong_font(13.5)).color(acc));
-                ui.vertical(|ui| {
-                    if !title.is_empty() {
-                        ui.label(RichText::new(&title).font(strong_font(14.0)).color(TEXT));
-                    }
-                    ui.label(RichText::new(&desc).size(13.0).color(DIM));
+            // Each change on its own soft row: a big number, the title, the description.
+            egui::Frame::none().fill(CARD_HI).rounding(10.0).inner_margin(egui::Margin::symmetric(12.0, 9.0)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_top(|ui| {
+                    ui.add_sized([40.0, 24.0], egui::Label::new(RichText::new(format!("#{n}")).font(strong_font(18.0)).color(acc)));
+                    ui.vertical(|ui| {
+                        if !title.is_empty() {
+                            ui.label(RichText::new(&title).font(strong_font(17.0)).color(TEXT));
+                        }
+                        ui.label(RichText::new(&desc).size(15.0).color(DIM));
+                    });
                 });
             });
-            ui.add_space(2.0);
+            ui.add_space(6.0);
         } else if l.starts_with("# ") || l.is_empty() {
             continue;
         } else {
             ui.label(RichText::new(l).size(13.0).color(DIM));
         }
     }
+}
+
+/// The whole log by version: the newest open, every older version kept below, folded.
+pub fn render_versions(ui: &mut egui::Ui, md: &str, acc: Color32) {
+    let sections = split_versions(md);
+    for (i, sec) in sections.iter().enumerate() {
+        if i == 0 {
+            render(ui, sec, acc);
+        } else {
+            ui.add_space(8.0);
+            let title = sec.lines().next().unwrap_or("").trim_start_matches("## ");
+            egui::CollapsingHeader::new(RichText::new(format!("{title}  ·  {} changes  ·  earlier version", count_changes(sec))).font(strong_font(17.0)).color(acc))
+                .id_salt(("changelog-version", i))
+                .default_open(false)
+                .show(ui, |ui| render(ui, sec, acc));
+        }
+    }
+}
+
+/// Each "## " version section of a log, newest first (the intro above them is left out).
+pub fn split_versions(md: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in md.lines() {
+        if line.starts_with("## ") {
+            out.push(String::new());
+        }
+        if let Some(cur) = out.last_mut() {
+            cur.push_str(line);
+            cur.push('\n');
+        }
+    }
+    out
 }
 
 /// The release banner ("image for the update"): a gradient band with the app icon, the version
@@ -122,15 +160,20 @@ impl App {
         }
         let acc = self.acc();
         let mut close = false;
+        modal_backdrop(ctx);
         egui::Window::new(format!("What's new in AimJuster {}", aimjuster::APP_VERSION))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .default_width(560.0)
+            .default_width(760.0)
             .show(ctx, |ui| {
-                let sec = latest_section();
-                banner(ui, 150.0, &section_version(sec), count_changes(sec), acc, self.icon.as_ref());
-                egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| render(ui, sec, acc));
+                // Every version since the one you had (several, if you skipped updates); the older
+                // logs stay on the About page.
+                let since = super::updates::newer_sections(CHANGELOG, &self.settings.last_seen_version);
+                let notes = if since.trim().is_empty() { latest_section().to_string() } else { since };
+                banner(ui, 170.0, aimjuster::APP_VERSION, count_changes(&notes), acc, self.icon.as_ref());
+                egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| render(ui, &notes, acc));
+                ui.label(RichText::new("Every earlier version's update log stays on the About page.").size(12.5).color(FAINT));
                 ui.add_space(8.0);
                 if primary(ui, "Got it", acc).clicked() {
                     close = true;
@@ -146,8 +189,8 @@ impl App {
         let acc = self.acc();
         card(ui, "Update log", |ui| {
             let sec = latest_section();
-            banner(ui, 140.0, &section_version(sec), count_changes(sec), acc, self.icon.as_ref());
-            egui::ScrollArea::vertical().id_salt("changelog").max_height(360.0).show(ui, |ui| render(ui, CHANGELOG, acc));
+            banner(ui, 180.0, &section_version(sec), count_changes(sec), acc, self.icon.as_ref());
+            egui::ScrollArea::vertical().id_salt("changelog").max_height(720.0).show(ui, |ui| render_versions(ui, CHANGELOG, acc));
         });
     }
 }

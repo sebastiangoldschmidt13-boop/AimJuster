@@ -117,6 +117,31 @@ impl App {
                 changed |= ui.selectable_value(&mut self.settings.overlay_obs, true, "OBS (a window to capture)").changed();
             });
             ui.add_space(6.0);
+            // One click for the common setups: keyboard and mouse, only one of them, or only where
+            // the mouse / cursor goes (the movement trail).
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Show").font(strong_font(15.0)).color(TEXT));
+                ui.add_space(6.0);
+                let s = &self.settings;
+                let now = (s.overlay_keys, s.overlay_mouse, s.overlay_trail);
+                for (label, keys, mouse, trail) in [
+                    ("Keyboard and mouse", true, true, true),
+                    ("Keyboard only", true, false, false),
+                    ("Mouse only (buttons + movement)", false, true, true),
+                    ("Cursor movement only", false, false, true),
+                ] {
+                    let on = now == (keys, mouse, trail);
+                    let b = egui::Button::new(RichText::new(label).size(14.0).color(if on { egui::Color32::from_rgb(10, 14, 20) } else { TEXT })).fill(if on { acc } else { CARD_HI }).rounding(8.0).min_size(egui::vec2(0.0, 32.0));
+                    if ui.add(b).clicked() {
+                        self.settings.overlay_keys = keys;
+                        self.settings.overlay_mouse = mouse;
+                        self.settings.overlay_trail = trail;
+                        self.settings.overlay_on = true;
+                        changed = true;
+                    }
+                }
+            });
+            ui.add_space(8.0);
             egui::Grid::new("overlay-settings").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
                 ui.label(RichText::new("Keys").color(DIM));
                 ui.horizontal_wrapped(|ui| {

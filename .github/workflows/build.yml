@@ -44,6 +44,11 @@ jobs:
         run: |
           $p = Start-Process target\release\aimjuster.exe -ArgumentList "--selftest" -Wait -PassThru -NoNewWindow
           if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+      - name: AimJuster Driver (build and its tests)
+        shell: pwsh
+        env:
+          AJ_MINGW: ${{ steps.msys2.outputs.msys2-location }}\mingw64
+        run: ./driver/build.ps1
       - name: Package
         shell: pwsh
         run: |
@@ -53,6 +58,10 @@ jobs:
           Copy-Item target\release\aimjuster.exe "$d\AimJuster.exe"
           Copy-Item LICENSE "$d\LICENSE.txt"
           Copy-Item README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md $d
+          # AimJuster Driver goes in the same download (Windows only). It isn't Microsoft-signed
+          # yet, so Windows loads it only in test-signing mode: see driver\README.md.
+          New-Item -ItemType Directory -Force "$d\driver" | Out-Null
+          Copy-Item driver\build\ajdrv.sys, driver\install.ps1, driver\uninstall.ps1, driver\sign-test.ps1, driver\README.md "$d\driver"
           Compress-Archive -Path "$d\*" -DestinationPath "out\AimJuster-v$v-windows-x64.zip"
           # The one-click download: start it, press Install.
           Copy-Item target\release\aimjuster.exe "out\AimJuster-v$v-windows-x64.exe"
