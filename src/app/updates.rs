@@ -321,7 +321,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.add_space(8.0);
             let w = ui.available_width() - 8.0;
-            if ui.add_sized([w, 34.0], egui::Button::new(RichText::new(format!("⬆  Update to v{}", rel.version)).font(strong_font(14.0)).color(egui::Color32::from_rgb(10, 14, 20))).fill(acc).rounding(9.0)).clicked() {
+            if ui.add_sized([w, 34.0], egui::Button::new(RichText::new(format!("⬆  Update to v{}", rel.version)).font(strong_font(14.0)).color(cl(10, 14, 20, on_color(acc)))).fill(acc).rounding(9.0)).clicked() {
                 self.update_window = true;
             }
         });

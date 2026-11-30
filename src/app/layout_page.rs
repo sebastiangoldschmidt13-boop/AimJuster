@@ -180,22 +180,22 @@ impl App {
                 // Pressed keys pop a little and light up; hovered keys rise slightly.
                 let r = r.expand(if glow > 0.0 { glow * 1.5 } else if hot { 1.0 } else { 0.0 });
                 let base = if !enabled {
-                    Color32::from_rgb(18, 22, 30)
+                    cl(18, 22, 30, WELL())
                 } else if heatmap {
                     let h = live.heat(vk);
-                    if h > 0.0 { lerp(Color32::from_rgb(30, 60, 110), Color32::from_rgb(230, 90, 60), h) } else { Color32::from_rgb(26, 32, 43) }
+                    if h > 0.0 { lerp(Color32::from_rgb(30, 60, 110), Color32::from_rgb(230, 90, 60), h) } else { cl(26, 32, 43, CARD_HI()) }
                 } else if hot {
-                    Color32::from_rgb(40, 48, 62)
+                    cl(40, 48, 62, LINE())
                 } else {
-                    Color32::from_rgb(26, 32, 43)
+                    cl(26, 32, 43, CARD_HI())
                 };
                 let fill = if is_sel { acc } else { lerp(base, lerp(acc, Color32::WHITE, 0.25), glow) };
                 p.rect_filled(r, 5.0, fill);
                 if glow > 0.0 {
                     p.rect_stroke(r.expand(2.0 * glow), 7.0, egui::Stroke::new(2.0, acc.linear_multiply(0.6 * glow)));
                 }
-                p.rect_stroke(r, 5.0, egui::Stroke::new(if is_bound { 1.8 } else { 1.0 }, if is_bound { acc } else { Color32::from_rgb(48, 56, 72) }));
-                let tc = if is_sel || glow > 0.6 { Color32::from_rgb(10, 14, 20) } else if enabled { TEXT() } else { FAINT() };
+                p.rect_stroke(r, 5.0, egui::Stroke::new(if is_bound { 1.8 } else { 1.0 }, if is_bound { acc } else { cl(48, 56, 72, LINE()) }));
+                let tc = if is_sel || glow > 0.6 { cl(10, 14, 20, on_color(acc)) } else if enabled { TEXT() } else { FAINT() };
                 let size = if label.chars().count() > 4 { (u * 0.26).max(9.0) } else { (u * 0.34).max(10.0) };
                 p.text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(size), tc);
                 if enabled {
@@ -222,8 +222,8 @@ impl App {
             let mx = rect.right() - mouse_w;
             let my = rect.top() + 6.0;
             let body = egui::Rect::from_min_size(egui::pos2(mx, my), egui::vec2(mouse_w - 10.0, h.max(230.0) - 12.0));
-            p.rect_filled(body, 60.0, Color32::from_rgb(20, 25, 34));
-            p.rect_stroke(body, 60.0, egui::Stroke::new(1.0, Color32::from_rgb(48, 56, 72)));
+            p.rect_filled(body, 60.0, cl(20, 25, 34, PANEL()));
+            p.rect_stroke(body, 60.0, egui::Stroke::new(1.0, cl(48, 56, 72, LINE())));
             let half = body.width() / 2.0;
             let top_h = body.height() * 0.38;
             draw_key(egui::Rect::from_min_size(body.min + egui::vec2(10.0, 10.0), egui::vec2(half - 16.0, top_h - 10.0)), 0x01, "Left", false);
@@ -234,8 +234,8 @@ impl App {
             // Live movement: a dot that follows your mouse and a fading trail.
             let pc = egui::pos2(body.center().x + 8.0, body.bottom() - 46.0);
             let pr = 32.0;
-            p.circle_filled(pc, pr, Color32::from_rgb(14, 18, 26));
-            p.circle_stroke(pc, pr, egui::Stroke::new(1.0, Color32::from_rgb(48, 56, 72)));
+            p.circle_filled(pc, pr, cl(14, 18, 26, WELL()));
+            p.circle_stroke(pc, pr, egui::Stroke::new(1.0, cl(48, 56, 72, LINE())));
             let to = |x: f32, y: f32| pc + egui::vec2(x * pr, y * pr);
             for w in trail.windows(2) {
                 let age = ((now - w[1].2) / 0.6).clamp(0.0, 1.0) as f32;

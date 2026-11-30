@@ -23,9 +23,10 @@ Please don't open a public issue for a security problem. Use GitHub's private re
   `input` group, which you add yourself) or through IOKit with macOS's Input Monitoring permission.
 - **Start with Windows** adds a per-user entry (HKCU Run); the installer writes only to your user
   profile and needs no administrator rights.
-- **AimJuster Driver** is in the Windows `.zip` (`driver` folder) but not Microsoft-signed yet: it
-  only loads in Windows test-signing mode, which you turn on yourself (`driver\README.md`). Nothing
-  installs it automatically.
+- **AimJuster Driver** comes with the Windows install (a `driver` folder beside AimJuster) and the
+  `.zip`, but isn't Microsoft-signed yet: it only loads in Windows test-signing mode, which you turn
+  on yourself (`driver\README.md`). Copying the files installs nothing; loading it is a separate step
+  you start, as administrator.
 
 ## Supported versions
 

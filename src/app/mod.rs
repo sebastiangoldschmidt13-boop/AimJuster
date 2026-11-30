@@ -6,6 +6,8 @@ pub mod changelog_ui;
 pub mod charts;
 pub mod colorwheel;
 pub mod design_page;
+#[cfg(windows)]
+pub mod driver_files;
 pub mod checks;
 pub mod inputmon;
 pub mod keyboard;
@@ -262,6 +264,21 @@ pub struct App {
     pub update_popup_shown: bool,
     /// Design page state that isn't saved (tabs, import field, paint tool).
     pub design_ui: design_page::DesignUi,
+    /// Settings saving: when the file was last written, whether a write waits (fast slider
+    /// drags are bundled), and the last text written (unchanged settings aren't rewritten).
+    pub last_save: f64,
+    pub save_pending: bool,
+    pub last_saved_json: String,
+    /// The crosshair the trainer draws, drawn into pixels once (not every frame).
+    pub xhair_cache: Option<(aimjuster::core::crosshair::Crosshair, bool)>,
+    /// When the mouse or keyboard was last used (moving backgrounds slow down when idle).
+    pub last_input: f64,
+    /// --save-check: change settings in two quick steps (the second one waits in the bundle),
+    /// then close at once; main checks the file afterwards.
+    pub save_check: bool,
+    /// AIMJUSTER_MEASURE=1: animate as if focused (for measuring CPU use).
+    pub measure: bool,
+    pub save_check_frames: u32,
     /// Tour only: draw the release banner over the whole window for a picture.
     pub banner_full: bool,
     /// 3D flick test (takes over the window while it runs) and its last result.
@@ -415,6 +432,14 @@ impl App {
             update_checked_at: -1.0,
             update_popup_shown: false,
             design_ui: design_page::DesignUi::default(),
+            last_save: -10.0,
+            save_pending: false,
+            last_saved_json: String::new(),
+            xhair_cache: None,
+            last_input: 0.0,
+            save_check: false,
+            measure: std::env::var("AIMJUSTER_MEASURE").is_ok(),
+            save_check_frames: 0,
             banner_full: false,
             arena: None,
             arena_last: None,
@@ -439,7 +464,19 @@ impl App {
         if let Some(f) = app.active.flick {
             app.flick_edit = f;
         }
+        // Unsaved editor changes from last time come back.
+        if let Some(f) = app.settings.drafts.flick {
+            app.flick_edit = f;
+        }
+        if let Some(v) = app.settings.drafts.snap {
+            app.snap_edit = v;
+        }
         app.refresh_sessions();
+        // The installed copy keeps its driver folder current (after an install or an update).
+        #[cfg(windows)]
+        if app.tour.is_none() {
+            driver_files::ensure_installed();
+        }
         if !app.settings.tutorial_done && app.tour.is_none() {
             app.tutorial = Some(0);
         }
@@ -776,9 +813,35 @@ impl App {
         self.toast = Some((text.into(), color, self.time + 4.0));
     }
 
+    /// Save the settings. Normally written at once; while a slider is dragged (a save every
+    /// frame) writes are bundled to one per 0.4 s, and the last one is written by
+    /// `flush_settings` (every frame, before closing, updating or hiding to the tray).
     pub fn save_settings(&mut self) {
-        if let Err(e) = self.settings.save(&self.dir) {
-            self.toast(e, BAD);
+        if self.time - self.last_save < 0.4 && self.tour.is_none() {
+            self.save_pending = true;
+            return;
+        }
+        self.write_settings();
+    }
+
+    /// Write a waiting save now (no-op when nothing waits).
+    pub fn flush_settings(&mut self) {
+        if self.save_pending {
+            self.write_settings();
+        }
+    }
+
+    fn write_settings(&mut self) {
+        self.save_pending = false;
+        self.last_save = self.time;
+        // Unchanged settings aren't written again (no disk write, no sync).
+        let json = serde_json::to_string(&self.settings).unwrap_or_default();
+        if !json.is_empty() && json == self.last_saved_json {
+            return;
+        }
+        match self.settings.save(&self.dir) {
+            Ok(()) => self.last_saved_json = json,
+            Err(e) => self.toast(e, BAD),
         }
     }
 
@@ -1129,8 +1192,11 @@ impl eframe::App for App {
 
     /// Closing AimJuster stops game mode and gives the driver back what it had before.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        // Every change is saved the moment it happens; this is one last save on the way out.
-        self.save_settings();
+        // Every change is saved the moment it happens; this writes anything still waiting and
+        // one last full save on the way out (also before an update replaces the program).
+        self.save_pending = true;
+        self.last_saved_json.clear();
+        self.flush_settings();
         if let Some(mut t) = self.driver_test.take() {
             t.abort(); // a driver test was running: the player's Raw Accel settings go back now
         }
@@ -1159,7 +1225,7 @@ impl eframe::App for App {
         }
         // Background mode: closing hides to the tray (game mode and learning keep running), the
         // tray's Open brings the window back, its Quit really closes.
-        if ctx.input(|i| i.viewport().close_requested()) && self.settings.run_in_background && tray::running() && !tray::quit_requested() && !self.force_quit && self.tour.is_none() {
+        if ctx.input(|i| i.viewport().close_requested()) && self.settings.run_in_background && tray::running() && !tray::quit_requested() && !self.force_quit && self.tour.is_none() && !self.save_check {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             // Hidden with Windows' own call once this frame (and the redraw CancelClose asks
             // for) is done; see tray::hide_main_window.
@@ -1174,6 +1240,41 @@ impl eframe::App for App {
         // Hiding to the tray: the frame that hides draws nothing and asks for no redraw. A hidden
         // window never gets one, so any pending request (a toast, a live graph) would make the UI
         // loop spin a CPU core; with none pending it sleeps until the tray opens the window again.
+        if self.save_check {
+            self.save_check_frames += 1;
+            match self.save_check_frames {
+                3 => {
+                    self.settings.dpi = 999.0;
+                    self.save_settings(); // written at once
+                }
+                4 => {
+                    // Within 0.4 s of the last write: these wait in the bundle until the exit save.
+                    self.settings.dpi = 1234.0;
+                    self.settings.game_sens = 0.731;
+                    self.settings.design.design = aimjuster::core::design::Design::Aurora;
+                    self.settings.design.crosshair.color = [1, 2, 3];
+                    self.settings.design.crosshair.inner.gap = 7.0;
+                    let mut f = self.flick_edit;
+                    f.fast = 1.77;
+                    self.flick_edit = f;
+                    self.keep_flick_drafts();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                _ => {}
+            }
+            ctx.request_repaint();
+        }
+        // A waiting settings save goes to disk as soon as the bundling window has passed.
+        if self.save_pending {
+            if self.time - self.last_save >= 0.4 || self.hide_frames > 0 {
+                self.flush_settings();
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(420));
+            }
+        }
+        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
+            self.last_input = self.time;
+        }
         if self.hide_frames > 0 {
             self.hide_frames -= 1;
             if self.hide_frames == 0 {
@@ -1296,8 +1397,14 @@ impl eframe::App for App {
         }
         // Your crosshair for the trainer and the 3D test (only when they run).
         if self.arena.is_some() || self.trainer.is_some() {
-            let use_it = self.settings.design.crosshair_in_trainer;
-            design_page::share_crosshair(ctx, use_it.then_some(&self.settings.design.crosshair));
+            // Drawn into pixels only when it changes, not on every frame of the trainer.
+            let key = (self.settings.design.crosshair.clone(), self.settings.design.crosshair_in_trainer);
+            if self.xhair_cache.as_ref() != Some(&key) {
+                design_page::share_crosshair(ctx, key.1.then_some(&key.0));
+                self.xhair_cache = Some(key);
+            }
+        } else if self.xhair_cache.is_some() {
+            self.xhair_cache = None;
         }
         // Trainer takes the whole window.
         if self.arena.is_some() {
@@ -1335,10 +1442,12 @@ impl eframe::App for App {
         }
         // The design's background (moving for every design but Classic, unless motion is off or
         // the window is in the background), then the sidebar and the page over it.
-        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && focused && theme::background_moves();
+        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && (focused || self.measure) && theme::background_moves();
         theme::paint_background(ctx, self.acc(), if animate { self.time } else { 0.0 });
         if animate {
-            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+            // Smooth (24 fps) while you use the window, a slow drift (10 fps) after 15 s idle.
+            let idle = self.time - self.last_input > 15.0;
+            ctx.request_repaint_after(std::time::Duration::from_millis(if idle { 100 } else { 42 }));
         }
         egui::SidePanel::left("nav").exact_width(214.0).resizable(false).frame(egui::Frame::none().fill(theme::panel_fill()).stroke(egui::Stroke::new(1.0, LINE()))).show(ctx, |ui| self.sidebar(ui));
         egui::CentralPanel::default().frame(egui::Frame::none().inner_margin(egui::Margin { left: 30.0, right: 30.0, top: 26.0, bottom: 20.0 })).show(ctx, |ui| {

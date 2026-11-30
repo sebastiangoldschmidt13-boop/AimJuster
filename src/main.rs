@@ -105,6 +105,7 @@ Usage:
                                               briefly and back; don't touch the mouse)
   aimjuster --bench [options]                 accuracy benchmark with simulated players
   aimjuster --tour <dir>                      screenshot tour with a simulated player
+  aimjuster --save-check <dir>                change settings, close at once, check they were saved
   aimjuster --update-check                    ask GitHub for a newer version (AIMJUSTER_UPDATE_FEED=<dir> for a test feed)
   aimjuster --update-now                      download, check and install a newer version (Windows)
   aimjuster --write-icon <dir> [--all-sizes]  write aimjuster.ico and icon-256.png (and 16-1024)
@@ -485,9 +486,13 @@ fn main() {
         std::process::exit(if ok { 0 } else { 1 });
     }
     let tour = arg_value(&args, "--tour").map(PathBuf::from);
-    let data_dir = match &tour {
-        Some(t) => t.join("data"),
-        None => aimjuster::core::store::data_dir(),
+    // --save-check <dir>: open the window on a test data folder, change settings, close at once,
+    // then check the file holds the last values (the exit save).
+    let save_check = arg_value(&args, "--save-check").map(PathBuf::from);
+    let data_dir = match (&tour, &save_check) {
+        (Some(t), _) => t.join("data"),
+        (None, Some(d)) => d.clone(),
+        (None, None) => aimjuster::core::store::data_dir(),
     };
     let _ = std::fs::create_dir_all(&data_dir);
     if args.iter().any(|a| a == "--check-everything") {
@@ -546,7 +551,10 @@ fn main() {
     }
     // One AimJuster at a time: a second start (shortcut, Start menu) brings the running one forward.
     // A newer AimJuster started while the installed (older) copy runs: offer to update it.
-    if tour.is_none() && !app::setup::running_installed() && !app::setup::portable() && app::setup::installed_exe().is_file() && app::tray::instance_running() && app::setup::differs_from_installed() {
+    // Test runs (tour, save check, AIMJUSTER_SECOND_COPY=1 for measuring) run beside the
+    // installed copy instead of handing over to it.
+    let test_run = tour.is_some() || save_check.is_some() || std::env::var("AIMJUSTER_SECOND_COPY").is_ok();
+    if !test_run && !app::setup::running_installed() && !app::setup::portable() && app::setup::installed_exe().is_file() && app::tray::instance_running() && app::setup::differs_from_installed() {
         if app::setup::confirm("Update AimJuster", "AimJuster is already running (your installed copy), and this one is a different version.\n\nReplace the installed copy with this one and restart it? Your settings and presets stay as they are.") {
             if !app::tray::quit_running_instance() {
                 app::setup::notify("Update AimJuster", "The running AimJuster didn't close. Quit it from the tray icon, then start this one again.");
@@ -561,7 +569,7 @@ fn main() {
             return;
         }
     }
-    if tour.is_none() && app::tray::activate_existing_instance() {
+    if !test_run && app::tray::activate_existing_instance() {
         return;
     }
     // --background (start with Windows): start hidden in the tray.
@@ -572,5 +580,28 @@ fn main() {
         vsync: true,
         ..Default::default()
     };
-    let _ = eframe::run_native("AimJuster", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, data_dir, tour)))));
+    let check_dir = save_check.clone();
+    let _ = eframe::run_native("AimJuster", options, Box::new(move |cc| {
+        let mut a = app::App::new(cc, data_dir, tour);
+        a.save_check = check_dir.is_some();
+        Ok(Box::new(a))
+    }));
+    if let Some(dir) = save_check {
+        attach_console();
+        let s = aimjuster::core::store::Settings::load(&dir);
+        let checks = [
+            ("game sensitivity", s.game_sens == 0.731),
+            ("DPI", s.dpi == 1234.0),
+            ("crosshair", s.design.crosshair.color == [1, 2, 3] && s.design.crosshair.inner.gap == 7.0),
+            ("design", s.design.design == aimjuster::core::design::Design::Aurora),
+            ("flick curve draft", s.drafts.flick.map(|f| (f.fast - 1.77).abs() < 1e-9).unwrap_or(false)),
+        ];
+        let mut ok = true;
+        for (name, pass) in checks {
+            println!("{} {name}", if pass { "ok  " } else { "FAIL" });
+            ok &= pass;
+        }
+        println!("{}", if ok { "SAVE CHECK PASS" } else { "SAVE CHECK FAIL" });
+        std::process::exit(if ok { 0 } else { 1 });
+    }
 }

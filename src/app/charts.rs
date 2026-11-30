@@ -31,13 +31,13 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
     for (v, label) in [(0.8, "−20%"), (0.9, "−10%"), (1.0, "0"), (1.1, "+10%"), (1.2, "+20%")] {
         let rr = radius_for(v, r);
         let main = (v - 1.0f64).abs() < 1e-9;
-        p.circle_stroke(c, rr, Stroke::new(if main { 1.4 } else { 1.0 }, if main { Color32::from_rgb(70, 82, 104) } else { Color32::from_rgb(34, 41, 56) }));
+        p.circle_stroke(c, rr, Stroke::new(if main { 1.4 } else { 1.0 }, if main { cl(70, 82, 104, FAINT()) } else { cl(34, 41, 56, LINE()) }));
         p.text(c + vec2(4.0, -rr - 1.0), Align2::LEFT_BOTTOM, label, FontId::proportional(10.5), FAINT());
     }
     for k in 0..8 {
         let a = (k as f32 * 45.0).to_radians();
         let d = vec2(a.cos(), a.sin());
-        p.line_segment([c + d * radius_for(0.8, r) * 0.6, c + d * (r + 4.0)], Stroke::new(1.0, Color32::from_rgb(30, 37, 51)));
+        p.line_segment([c + d * radius_for(0.8, r) * 0.6, c + d * (r + 4.0)], Stroke::new(1.0, cl(30, 37, 51, LINE())));
     }
     for (a, name) in [(0.0f32, "Right"), (90.0, "Down"), (180.0, "Left"), (270.0, "Up")] {
         let rad = a.to_radians();

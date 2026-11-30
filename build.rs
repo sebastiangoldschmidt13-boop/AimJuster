@@ -8,11 +8,20 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=assets/aimjuster.rc");
     println!("cargo:rerun-if-changed=assets/aimjuster.ico");
+    println!("cargo:rerun-if-changed=driver/build/ajdrv.sys");
+    println!("cargo::rustc-check-cfg=cfg(aj_driver)");
     let target = std::env::var("TARGET").unwrap_or_default();
     if !target.contains("windows") {
         return;
     }
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    // AimJuster Driver: carried inside the Windows exe when it has been built (driveruild.ps1
+    // runs before cargo in CI), so the one-click install puts it next to the program.
+    if manifest_dir.join("driver").join("build").join("ajdrv.sys").is_file() {
+        println!("cargo:rustc-cfg=aj_driver");
+    } else {
+        println!("cargo:warning=driver/build/ajdrv.sys not built: this exe won't carry AimJuster Driver");
+    }
     let rc = manifest_dir.join("assets").join("aimjuster.rc");
     if !rc.exists() || !manifest_dir.join("assets").join("aimjuster.ico").exists() {
         println!("cargo:warning=assets/aimjuster.ico missing: run `aimjuster --write-icon assets` once");

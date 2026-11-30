@@ -35,6 +35,11 @@ jobs:
           rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
           rustup default stable-x86_64-pc-windows-gnu
           "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: AimJuster Driver (build and its tests; built first, the exe carries it)
+        shell: pwsh
+        env:
+          AJ_MINGW: ${{ steps.msys2.outputs.msys2-location }}\mingw64
+        run: ./driver/build.ps1
       - name: Unit tests
         run: cargo test --release
       - name: Build
@@ -44,11 +49,6 @@ jobs:
         run: |
           $p = Start-Process target\release\aimjuster.exe -ArgumentList "--selftest" -Wait -PassThru -NoNewWindow
           if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
-      - name: AimJuster Driver (build and its tests)
-        shell: pwsh
-        env:
-          AJ_MINGW: ${{ steps.msys2.outputs.msys2-location }}\mingw64
-        run: ./driver/build.ps1
       - name: Package
         shell: pwsh
         run: |

@@ -161,6 +161,16 @@ pub struct Settings {
     pub keys: crate::core::keys::KeyConfig,
     /// Design page: look, own background colour, your crosshair.
     pub design: crate::core::design::DesignSettings,
+    /// Edits not saved to a preset yet (flick curve editor, straight-lines angle), kept so a
+    /// restart, an update or a crash never loses them.
+    pub drafts: Drafts,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Drafts {
+    pub flick: Option<crate::core::flick::FlickCurve>,
+    pub snap: Option<f64>,
 }
 
 impl Default for Settings {
@@ -236,6 +246,7 @@ impl Default for Settings {
             setup_done: false,
             keys: crate::core::keys::KeyConfig::default(),
             design: crate::core::design::DesignSettings::default(),
+            drafts: Drafts::default(),
         }
     }
 }

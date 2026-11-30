@@ -1,4 +1,4 @@
-# Post texts for AimJuster v1.1.0
+# Post texts for AimJuster v1.1.1
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
@@ -7,11 +7,19 @@ Images to attach: `docs/banner.png` (release banner), `docs/social-preview.png` 
 Discord link cards), `assets/icon-256.png` (icon), and from `docs/screenshots/`: `01_home.jpg`,
 `23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `25_update_available.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.1_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-macos-universal.dmg
 
 ---
+
+## Update post (v1.1.1, fixes and speed)
+
+AimJuster 1.1.1 is out 🛠️ Lighter on your PC (moving designs slow down when you're not using the
+window), nothing you change is ever lost (saved on close, update and crash, unsaved flick curve
+edits come back), light designs fixed on every page, and AimJuster Driver now comes with the
+Windows install. Already installed? Press Update in the app. Free and open source, by FrDevSpeefe.
+https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
 
 ## Update post (v1.1.0, the design update)
 

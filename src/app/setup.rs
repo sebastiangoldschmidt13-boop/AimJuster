@@ -166,6 +166,12 @@ pub fn install_to(o: &Options, p: &Paths) -> Result<PathBuf, String> {
     if !same {
         std::fs::copy(&me, &exe).map_err(|e| format!("Couldn't copy AimJuster to {}: {e} (is an older AimJuster still open?)", exe.display()))?;
     }
+    // AimJuster Driver's files go beside the program (nothing is loaded or installed into
+    // Windows: that stays a separate step on the Apply page).
+    #[cfg(windows)]
+    if super::driver_files::bundled() {
+        let _ = super::driver_files::write_to(dir);
+    }
     let desc = "AimJuster: directional aim calibration";
     if o.desktop {
         if let Some(l) = &p.desktop_lnk {
@@ -242,6 +248,20 @@ pub fn setup_check(root: &Path) -> Result<String, String> {
         return Err(format!("installed exe is {size} bytes, expected {me}"));
     }
     lines.push(format!("installed: {} ({size} bytes)", exe.display()));
+    // AimJuster Driver comes with the install (files only; nothing is loaded into Windows).
+    #[cfg(windows)]
+    if super::driver_files::bundled() {
+        let d = p.install_dir.join("driver");
+        for f in ["ajdrv.sys", "install.ps1", "uninstall.ps1", "sign-test.ps1", "README.md"] {
+            if !d.join(f).is_file() {
+                return Err(format!("driver file {f} missing in {}", d.display()));
+            }
+        }
+        let sys = std::fs::metadata(d.join("ajdrv.sys")).map(|m| m.len()).unwrap_or(0);
+        lines.push(format!("driver folder ok: ajdrv.sys ({sys} bytes) with install, uninstall and test-signing scripts"));
+    } else {
+        lines.push("driver folder: this build carries no driver (driver\\build\\ajdrv.sys wasn't built)".into());
+    }
     for l in [&p.desktop_lnk, &p.start_menu_lnk].into_iter().flatten() {
         let q = |s: &str| s.replace('\'', "''");
         let out = std::process::Command::new("powershell")

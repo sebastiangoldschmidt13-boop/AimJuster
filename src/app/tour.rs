@@ -83,6 +83,13 @@ impl Tour {
         match self.step {
             0 => {
                 if f == 1 {
+                    // AIMJUSTER_TOUR_DESIGN=Paper (or any design name): shoot every page in that design.
+                    if let Ok(name) = std::env::var("AIMJUSTER_TOUR_DESIGN") {
+                        if let Some(d) = aimjuster::core::design::Design::ALL.iter().find(|d| d.name().eq_ignore_ascii_case(&name)) {
+                            app.settings.design.design = *d;
+                            app.restyle(ctx);
+                        }
+                    }
                     app.settings.seen_intro = false;
                     // A window behind others gets only a few frames a second, too slow to finish.
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);

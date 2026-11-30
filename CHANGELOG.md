@@ -2,6 +2,24 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.1.1 (2026-11-30)
+
+Bug fixes and speed: lighter on your PC, nothing you change is ever lost, and AimJuster Driver now comes with the Windows install.
+
+### Driver
+- **AimJuster Driver in the one-click install**: installing AimJuster on Windows now also puts the driver (ajdrv.sys with its install, removal and test-signing scripts) in a driver folder beside the program, and every update keeps it current. On the Apply page you can open that folder and start the install or removal as administrator, in a window that shows each step and refuses anything that could leave your mouse dead. Windows only; it still loads only in test-signing mode until it has a Microsoft signature.
+
+### Saving
+- **Nothing you change is lost**: every setting is still saved the moment you change it. Fast slider drags are bundled into one write every 0.4 seconds, and anything still waiting is written before AimJuster closes, updates or hides in the tray. Settings that didn't change aren't written again.
+- **Unsaved flick curve edits are kept**: changes in the flick curve editor and the straight-lines angle that you haven't saved to a preset yet come back after a restart, an update or a crash.
+
+### Speed
+- **Lighter moving backgrounds**: designs with a moving background slow to a gentle drift after 15 seconds without input, which cuts the work while AimJuster sits open to about a quarter (measured), and run at 24 instead of 30 frames a second while you use them. Terminal and Carbon draw their lines as one shape. Classic still uses no CPU at rest.
+- **Less work in the trainer and on the Design page**: your crosshair is drawn into pixels once instead of on every frame, and the design previews only move while you point at one.
+
+### Fixes
+- **Light designs everywhere**: the flick curve graph, key layout, controller page and result charts follow the design you picked instead of staying dark in Paper or on a light background of your own.
+
 ## v1.1.0 (2026-11-30)
 
 The design update: make AimJuster look the way you like, and build your own crosshair for your games.

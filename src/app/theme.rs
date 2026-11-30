@@ -60,6 +60,36 @@ pub fn DIM() -> Color32 {
 pub fn FAINT() -> Color32 {
     pal(7)
 }
+/// True for the untouched 1.0 look (Classic, no own background).
+fn classic_exact() -> bool {
+    DESIGN.load(Ordering::Relaxed) == 0 && PAL[0].load(Ordering::Relaxed) == 0x0A0D13FF
+}
+
+/// A recessed surface for graphs, wells and key caps' backgrounds.
+pub fn WELL() -> Color32 {
+    if classic_exact() {
+        Color32::from_rgb(14, 18, 26)
+    } else if is_light() {
+        design_lift(CARD(), -0.05)
+    } else {
+        design_lift(BG(), 0.02)
+    }
+}
+
+/// The 1.0 colour in Classic, `other` in every other design (keeps Classic pixel-identical).
+pub fn cl(r: u8, g: u8, b: u8, other: Color32) -> Color32 {
+    if classic_exact() {
+        Color32::from_rgb(r, g, b)
+    } else {
+        other
+    }
+}
+
+/// `base` with a little of `tint` mixed in (zones in graphs).
+pub fn tint(base: Color32, tint: [u8; 3], k: f32) -> Color32 {
+    rgb(design::mix([base.r(), base.g(), base.b()], tint, k))
+}
+
 pub const VIOLET: Color32 = Color32::from_rgb(150, 116, 255);
 pub const GOOD: Color32 = Color32::from_rgb(86, 211, 140);
 pub const WARN: Color32 = Color32::from_rgb(240, 182, 72);
@@ -329,21 +359,33 @@ pub fn paint_background(ctx: &egui::Context, acc: Color32, t: f64) {
         Design::Carbon => {
             let s = 14.0;
             let off = (t * 6.0) % s;
+            // Diagonal stripes as one shape: thin parallelograms in a single mesh.
             let col = with_alpha(LINE(), 0.28);
+            let mut m = egui::Mesh::default();
             let mut x = area.left() - h + off;
             while x < area.right() {
-                p.line_segment([Pos2::new(x, area.bottom()), Pos2::new(x + h, area.top())], Stroke::new(1.0, col));
+                let i = m.vertices.len() as u32;
+                m.colored_vertex(Pos2::new(x, area.bottom()), col);
+                m.colored_vertex(Pos2::new(x + 1.0, area.bottom()), col);
+                m.colored_vertex(Pos2::new(x + h + 1.0, area.top()), col);
+                m.colored_vertex(Pos2::new(x + h, area.top()), col);
+                m.add_triangle(i, i + 1, i + 2);
+                m.add_triangle(i, i + 2, i + 3);
                 x += s;
             }
+            p.add(m);
             p.rect_filled(Rect::from_min_size(area.left_top(), Vec2::new(w, 2.0)), 0.0, acc);
         }
         Design::Terminal => {
+            // Scanlines as one shape (hundreds of separate lines cost far more to draw).
             let col = with_alpha(Color32::BLACK, 0.22);
+            let mut m = egui::Mesh::default();
             let mut y = area.top();
             while y < area.bottom() {
-                p.line_segment([Pos2::new(area.left(), y), Pos2::new(area.right(), y)], Stroke::new(1.0, col));
+                m.add_colored_rect(Rect::from_min_max(Pos2::new(area.left(), y), Pos2::new(area.right(), y + 1.0)), col);
                 y += 3.0;
             }
+            p.add(m);
             // A soft band of light rolls down the screen like an old monitor.
             let band = area.top() + ((t * 0.12) % 1.3 - 0.15) * h;
             let mut m = egui::Mesh::default();

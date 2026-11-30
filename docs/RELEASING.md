@@ -30,7 +30,8 @@ notes file and a tag.
    (`aimjuster --tour <folder>`, then crop `22_release_banner.png` to `docs/banner.png`). Save the
    banner a second time as `docs/banners/v1.1.0.png` and point the README's top image at that file:
    every version has its own banner file, so no browser or GitHub cache can show an older one.
-6. Commit and push to `main`. Wait until the Actions run is green on all three systems.
+6. Run `aimjuster --save-check <empty folder>` (must print SAVE CHECK PASS: settings changed a moment
+   before closing are on disk). Commit and push to `main`. Wait until the Actions run is green on all three systems.
 7. Tag and push the tag:
    ```
    git tag -a v1.1.0 -m "AimJuster v1.1.0"

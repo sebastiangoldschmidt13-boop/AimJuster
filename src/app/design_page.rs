@@ -84,6 +84,7 @@ impl App {
         let current = self.settings.design.design;
         let own_bg = self.settings.design.own_bg;
         let mut pick = None;
+        let mut tile_hovered = false;
         card(ui, "Look", |ui| {
             ui.label(RichText::new("Seven designs, each with its own colours, corners and motion. Pages and cards come in differently in each one.").size(12.5).color(DIM()));
             ui.add_space(6.0);
@@ -94,6 +95,7 @@ impl App {
                     for &d in row {
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 132.0), Sense::click());
                         let hover = ctx.animate_bool(egui::Id::new(("design-tile", d.name())), resp.hovered());
+                        tile_hovered |= resp.hovered() || (hover > 0.0 && hover < 1.0);
                         draw_design_tile(ui.painter(), rect, d, d == current, hover, acc, own_bg.filter(|_| d == current), now);
                         if resp.on_hover_text(d.blurb()).clicked() {
                             pick = Some(d);
@@ -108,7 +110,8 @@ impl App {
                 }
                 ui.label(RichText::new("Stops by itself while you train, while the window is in the background, and with \"Fewer animations\" in Settings.").size(12.0).color(FAINT()));
             });
-            if hover_any(&ctx) {
+            // Tiles only move while one is hovered (and not with fewer animations).
+            if tile_hovered && !self.settings.reduce_motion {
                 ctx.request_repaint_after(std::time::Duration::from_millis(33));
             }
         });
@@ -493,10 +496,6 @@ impl App {
             }
         });
     }
-}
-
-fn hover_any(ctx: &egui::Context) -> bool {
-    ctx.input(|i| i.pointer.has_pointer())
 }
 
 fn export_row(ui: &mut egui::Ui, label: &str, code: &str, _acc: Color32) {

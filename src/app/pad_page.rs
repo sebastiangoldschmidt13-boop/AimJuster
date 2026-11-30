@@ -100,8 +100,8 @@ impl App {
             let painter = ui.painter_at(rect);
             let stick = |c: egui::Pos2, x: f32, y: f32, dead: f32, label: &str, pressed: bool, trail: &[(f32, f32)]| {
                 let r = 70.0;
-                painter.circle_filled(c, r, Color32::from_rgb(18, 22, 30));
-                painter.circle_stroke(c, r, egui::Stroke::new(1.0, Color32::from_rgb(56, 64, 80)));
+                painter.circle_filled(c, r, cl(18, 22, 30, WELL()));
+                painter.circle_stroke(c, r, egui::Stroke::new(1.0, cl(56, 64, 80, LINE())));
                 if dead > 0.0 {
                     painter.circle_stroke(c, r * dead, egui::Stroke::new(1.0, WARN));
                 }
@@ -124,7 +124,7 @@ impl App {
             // Triggers.
             let trig = |x: f32, v: f32, label: &str| {
                 let bar = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 20.0), egui::vec2(26.0, 150.0));
-                painter.rect_filled(bar, 5.0, Color32::from_rgb(18, 22, 30));
+                painter.rect_filled(bar, 5.0, cl(18, 22, 30, WELL()));
                 let fill = egui::Rect::from_min_max(egui::pos2(bar.left(), bar.bottom() - bar.height() * v), bar.max);
                 painter.rect_filled(fill, 5.0, acc);
                 painter.text(egui::pos2(bar.center().x, bar.bottom() + 14.0), egui::Align2::CENTER_CENTER, format!("{label} {:.0}%", v * 100.0), egui::FontId::proportional(12.0), DIM());
@@ -142,8 +142,8 @@ impl App {
                 let col = i % 4;
                 let row = i / 4;
                 let r = egui::Rect::from_min_size(egui::pos2(bx + col as f32 * 82.0, rect.top() + 20.0 + row as f32 * 40.0), egui::vec2(76.0, 32.0));
-                painter.rect_filled(r, 6.0, if on { acc } else { Color32::from_rgb(26, 32, 43) });
-                painter.text(r.center(), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), if on { Color32::from_rgb(10, 14, 20) } else { TEXT() });
+                painter.rect_filled(r, 6.0, if on { acc } else { cl(26, 32, 43, CARD_HI()) });
+                painter.text(r.center(), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), if on { cl(10, 14, 20, on_color(acc)) } else { TEXT() });
             }
             let battery = match (s.battery, s.wired) {
                 (_, true) if s.battery.is_none() => "wired".to_string(),

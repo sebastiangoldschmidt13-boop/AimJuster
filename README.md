@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banners/v1.1.0.png" alt="AimJuster v1.1.0 by FrDevSpeefe" width="100%">
+  <img src="docs/banners/v1.1.1.png" alt="AimJuster v1.1.1 by FrDevSpeefe" width="100%">
 </p>
 
 <h1 align="center">
@@ -23,9 +23,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.1_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -54,9 +54,9 @@ with checksums in `SHA256SUMS.txt`.
 
 | System | One click | Also there |
 |:--|:--|:--|
-| **Windows 10 / 11** | [`AimJuster-v1.1.0-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
-| **Linux** x64 · *preview* | [`aimjuster_1.1.0_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.0_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
-| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.1.0-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.0-macos-universal.dmg) | `.zip` |
+| **Windows 10 / 11** | [`AimJuster-v1.1.1-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme (the one-click install brings the driver too) |
+| **Linux** x64 · *preview* | [`aimjuster_1.1.1_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.1_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
+| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.1.1-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-macos-universal.dmg) | `.zip` |
 
 <details open>
 <summary><b>Windows</b></summary>
@@ -76,7 +76,7 @@ with checksums in `SHA256SUMS.txt`.
 <summary><b>Linux</b> (preview)</summary>
 
 1. Double-click the `.deb` and press **Install** in your software centre, or
-   `sudo apt install ./aimjuster_1.1.0_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
+   `sudo apt install ./aimjuster_1.1.1_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
    `install.sh` (app menu entry, no sudo), or run `./aimjuster` directly.
 2. For exact mouse counts AimJuster reads `/dev/input`, which needs the `input` group
    (`sudo usermod -aG input $USER`, then log out and in). That lets programs you run read input

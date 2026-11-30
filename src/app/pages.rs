@@ -871,7 +871,34 @@ impl App {
                     }
                 }
                 _ => {
-                    ui.label(RichText::new("Included in the Windows download (the driver folder, with install and uninstall scripts). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM()));
+                    ui.label(RichText::new("Comes with AimJuster: the one-click install puts it in the driver folder beside the program (and it's in the Windows .zip). It isn't Microsoft-signed yet, so Windows only loads it in test-signing mode, which kernel anti-cheat games refuse. For everyday play, Raw Accel below gives the same result.").size(12.5).color(DIM()));
+                }
+            }
+            #[cfg(windows)]
+            {
+                let folder = super::driver_files::folder();
+                let have = folder.join("ajdrv.sys").is_file();
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(if have { format!("Driver files: {}", show_path(&folder)) } else { "Driver files: install AimJuster to get the driver folder.".into() }).size(12.0).color(FAINT()));
+                    if have && ui.small_button("Open folder").clicked() {
+                        open_in_explorer(&folder);
+                    }
+                });
+                if have {
+                    ui.horizontal(|ui| {
+                        if self.aj_status == Status::Missing && secondary(ui, "Install driver…").on_hover_text("Runs install.ps1 as administrator in a window you can read. It refuses unsigned drivers and a test signature without test-signing mode, so your mouse can't end up dead.").clicked() {
+                            self.aj_msg = Some(match super::driver_files::run_script("install.ps1") {
+                                Ok(()) => ("The installer runs in its own window: read what it says, then press Refresh.".into(), acc),
+                                Err(e) => (e, BAD),
+                            });
+                        }
+                        if self.aj_status != Status::Missing && ui.small_button("Remove driver…").clicked() {
+                            self.aj_msg = Some(match super::driver_files::run_script("uninstall.ps1") {
+                                Ok(()) => ("The removal runs in its own window. Restart Windows afterwards.".into(), acc),
+                                Err(e) => (e, BAD),
+                            });
+                        }
+                    });
                 }
             }
             if let Some((m, c)) = &self.aj_msg {
@@ -1658,7 +1685,7 @@ impl App {
             let (gmin, gmax) = if editing { (0.25f64, 3.0f64) } else { (0.4f64, 2.0f64) };
             let xs = |v: f64| plot.left() + ((v.max(vmin).ln() - vmin.ln()) / (vmax.ln() - vmin.ln())) as f32 * plot.width();
             let ys = |g: f64| plot.bottom() - ((g.clamp(gmin, gmax) - gmin) / (gmax - gmin)) as f32 * plot.height();
-            p.rect_filled(plot, 8.0, Color32::from_rgb(14, 18, 26));
+            p.rect_filled(plot, 8.0, cl(14, 18, 26, WELL()));
             // Zones: slow / normal / fast.
             let zone = |a: f64, b: f64, c: Color32, label: &str| {
                 let r = egui::Rect::from_min_max(egui::pos2(xs(a), plot.top()), egui::pos2(xs(b), plot.bottom()));
@@ -1667,9 +1694,9 @@ impl App {
             };
             // Solid tints (translucent fills blend much stronger than they look in this renderer).
             if !editing {
-                zone(vmin, f.low, Color32::from_rgb(16, 23, 38), "slow · precise");
-                zone(f.low, f.high, Color32::from_rgb(17, 21, 29), "normal");
-                zone(f.high, vmax, Color32::from_rgb(33, 21, 24), "fast · flick");
+                zone(vmin, f.low, cl(16, 23, 38, tint(WELL(), [60, 110, 220], 0.12)), "slow · precise");
+                zone(f.low, f.high, cl(17, 21, 29, WELL()), "normal");
+                zone(f.high, vmax, cl(33, 21, 24, tint(WELL(), [240, 80, 80], 0.12)), "fast · flick");
             }
             // AimJuster Curve: drag a point, double-click to add one, right-click a point to remove it.
             if let Some(cp) = f.points {
@@ -1748,7 +1775,7 @@ impl App {
                 for (i, (x, y)) in cp.points().into_iter().enumerate() {
                     let c = egui::pos2(xs(x), ys(y));
                     let active = self.curve_drag == Some(i);
-                    p.circle_filled(c, if active { 9.0 } else { 7.0 }, Color32::from_rgb(14, 18, 26));
+                    p.circle_filled(c, if active { 9.0 } else { 7.0 }, cl(14, 18, 26, WELL()));
                     p.circle_stroke(c, if active { 9.0 } else { 7.0 }, egui::Stroke::new(2.4, acc));
                     if active {
                         p.text(c + egui::vec2(0.0, -18.0), egui::Align2::CENTER_CENTER, format!("{:.2} counts/ms → {:.2}x", x, y), egui::FontId::proportional(11.5), TEXT());
@@ -1845,6 +1872,7 @@ impl App {
             ui.label(RichText::new("Tip: move the way you aim in your game and watch the dot. Your micro-adjustments should sit in the blue zone, your flicks in the orange one.").size(12.0).color(FAINT()));
         });
         self.flick_edit = f;
+        self.keep_flick_drafts();
         ui.add_space(12.0);
 
         card(ui, "Straight lines", |ui| {
@@ -2109,6 +2137,18 @@ impl App {
         if changed {
             self.save_settings();
             self.sync_keyboard();
+        }
+    }
+
+    /// Keep unsaved flick curve and straight-lines edits on disk (they come back after a
+    /// restart, update or crash); a saved edit clears its draft.
+    pub fn keep_flick_drafts(&mut self) {
+        let flick = if self.active.flick == Some(self.flick_edit) { None } else { Some(self.flick_edit) };
+        let snap = if (self.active.angle_snap - self.snap_edit).abs() < 1e-9 { None } else { Some(self.snap_edit) };
+        if self.settings.drafts.flick != flick || self.settings.drafts.snap != snap {
+            self.settings.drafts.flick = flick;
+            self.settings.drafts.snap = snap;
+            self.save_settings();
         }
     }
 
