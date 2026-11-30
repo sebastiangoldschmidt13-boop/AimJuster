@@ -18,10 +18,12 @@ notes file and a tag.
 1. Change `version` in `Cargo.toml` to `1.1.0`.
 2. Add a `## v1.1.0 (date)` section at the top of `CHANGELOG.md`: one `- **Title**: what it does.`
    line per change. The app shows it on the About page and as "What's new" after the update.
-3. Write `docs/RELEASE_NOTES_v1.1.0.md` (copy the previous one). Every link in it points at the
-   version's own tag, never at `main`: the banner `…/AimJuster/v1.1.0/docs/banner.png`, the update
-   log `…/blob/v1.1.0/CHANGELOG.md`, downloads `…/releases/download/v1.1.0/…`. That way each
-   release keeps its own banner and log after newer versions come out.
+3. Run `python scripts/release_notes.py v1.1.0`. It builds `docs/RELEASE_NOTES_v1.1.0.md` from
+   `docs/release-template.md` (banner, download buttons, the introduction for new users, features,
+   install, known limits) and puts that version's update log from `CHANGELOG.md` at the bottom.
+   Every link points at the version's own tag, so each release keeps its own banner and log. Change
+   the introduction for all future releases in the template, never on a release page by hand.
+   GitHub's release build runs the same script, so the page is right even if you forget.
 4. Change the version in the README's download buttons and links (`…/latest/download/<file>`)
    and in `docs/POST.md`.
 5. Run the tour on Windows to refresh `docs/screenshots/` and the banner

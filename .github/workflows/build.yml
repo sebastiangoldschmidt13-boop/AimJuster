@@ -178,5 +178,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The page: the fixed introduction (docs/release-template.md) and this version's update
+          # log from CHANGELOG.md, built fresh for every release.
+          python3 scripts/release_notes.py "$GITHUB_REF_NAME"
           notes="docs/RELEASE_NOTES_${GITHUB_REF_NAME}.md"
           gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "AimJuster $GITHUB_REF_NAME" --notes-file "$notes"

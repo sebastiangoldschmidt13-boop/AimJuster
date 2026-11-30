@@ -1,10 +1,12 @@
-# AimJuster v1.1.0
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/v1.1.0/docs/banner.png" alt="AimJuster v1.1.0" width="100%">
+</p>
 
-![AimJuster v1.1.0](https://raw.githubusercontent.com/sebastiangoldschmidt13-boop/AimJuster/v1.1.0/docs/banner.png)
+<h3 align="center">Measure your aim. Fix your mouse. Everywhere.</h3>
 
-**The design update.** Make AimJuster look the way you like, and build your own crosshair for your
-games. Free and open source (MIT), by **FrDevSpeefe**. Already have AimJuster? It shows an
-**Update** button with this update log; on Windows one click updates it and keeps your settings.
+<p align="center">
+  <b>The design update: make AimJuster look the way you like, and build your own crosshair for your games.</b>
+</p>
 
 <p align="center">
   <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/download/v1.1.0/AimJuster-v1.1.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
@@ -12,73 +14,96 @@ games. Free and open source (MIT), by **FrDevSpeefe**. Already have AimJuster? I
   <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/download/v1.1.0/AimJuster-v1.1.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 <p align="center">
-  <a href="https://4fund.com/z/FrDevSpeefe"><img alt="Support on 4Fund" src="https://img.shields.io/badge/Support-4Fund-ff5e5b?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
-  <a href="https://linktr.ee/FrSpeefe"><img alt="Socials" src="https://img.shields.io/badge/Socials-Linktree-43e660?style=for-the-badge&logo=linktree&logoColor=white"></a>
+  <img alt="Version" src="https://img.shields.io/badge/version-1.1.0-40e0d0?style=flat-square">
+  <img alt="Released" src="https://img.shields.io/badge/released-2026--11--30-555?style=flat-square">
+  <img alt="Changes" src="https://img.shields.io/badge/changes-8-9674ff?style=flat-square">
+  <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-2ea44f?style=flat-square">
+  <img alt="Price" src="https://img.shields.io/badge/price-free-ff7a59?style=flat-square">
 </p>
 
-## Get it
+---
 
-| System | One-click download |
-|---|---|
-| Windows 10 / 11 | **AimJuster-v1.1.0-windows-x64.exe** (or the `.zip`) |
-| Linux x64 (preview) | **aimjuster_1.1.0_amd64.deb** for Ubuntu, Mint, Debian (or the `.tar.gz` for any distribution) |
-| macOS 11+, Apple Silicon and Intel (preview) | **AimJuster-v1.1.0-macos-universal.dmg** (or the `.zip`) |
+## About AimJuster
 
-**Windows:** start the exe and press **Install**. AimJuster installs, opens, and installs Raw Accel
-(the free, Microsoft-signed mouse driver; checksum and signature are checked) if you leave that box
-ticked. Windows asks for permission once; restart afterwards. The exe isn't code-signed yet, so
-SmartScreen may warn: **More info → Run anyway**.
+**AimJuster** measures how your aim really behaves and fixes it at the source: your mouse. You flick
+at about a hundred targets; AimJuster reads your raw mouse counts (not the cursor) and finds the
+steady part of your error in every direction, such as flicks that overshoot to the left or come up
+short going up. It turns that into a profile that lives in your mouse driver, so it works in every
+game and on the desktop, with nothing running in the background.
 
-**Linux:** double-click the `.deb` → **Install** (or `sudo apt install ./aimjuster_1.1.0_amd64.deb`).
-For exact mouse counts add yourself to the `input` group (`sudo usermod -aG input $USER`, log out
-and in); otherwise the window's unaccelerated movement is used.
+Free and open source (MIT), made by **FrDevSpeefe**. No account, no ads, no data leaves your PC.
 
-**macOS:** open the `.dmg`, drag AimJuster onto Applications, open it the first time with
-right-click → **Open** (macOS 15+: System Settings → Privacy & Security → **Open Anyway**; the app
-isn't notarized). Allow **Input Monitoring** when asked and restart it.
+| | |
+|:--|:--|
+| 🎯 **Calibrate by direction**<br>Your overshoot per direction, kept only when it wins on flicks it never saw. | 🖱️ **Fix it in every game**<br>Written to the Raw Accel driver (installed for you, signature checked). |
+| 📈 **Find your best sensitivity**<br>Five sensitivities in one shuffled round; a 3D flick test at your real settings. | 🧠 **Coach and blind check**<br>Drills for what holds you back, an A/B round that hides which profile is on. |
+| 🎨 **Make it yours**<br>Seven designs, your own colours, a crosshair editor with game codes. | ⌨️ **Keyboard, mouse and controller**<br>Key layout, input and stats overlays, controller drift check. |
+| 🔄 **Updates itself**<br>An Update button with the new version's log; one click on Windows. | 🛡️ **Fair play**<br>Never reads or changes a game. No aim assist, macros or injection. |
 
-On Linux and macOS AimJuster measures your aim and gives you the numbers to set (mouse X/Y DPI, game
-sensitivity and vertical setting); the mouse driver, key layout, overlays, controller page, game
-mode and flick curve are Windows-only.
-Checksums of every download are in `SHA256SUMS.txt`.
+## Install
 
-## What's new in 1.1.0
+| System | Download | Then |
+|:--|:--|:--|
+| **Windows 10 / 11** | `AimJuster-v1.1.0-windows-x64.exe` (or the `.zip`) | Start it and press **Install**. It installs, opens and sets up Raw Accel if you leave that ticked. |
+| **Linux x64** · preview | `aimjuster_1.1.0_amd64.deb` (or the `.tar.gz`) | Double-click → **Install**. For exact counts: `sudo usermod -aG input $USER`, then log out and in. |
+| **macOS 11+** · preview | `AimJuster-v1.1.0-macos-universal.dmg` (or the `.zip`) | Drag to Applications, first start with right-click → **Open**, allow Input Monitoring. |
 
-1. **Design page** (Setup → Design) for how AimJuster looks and for your crosshair.
-2. **Seven designs**: Classic, Glass, Aurora, Carbon, Terminal, Paper and Clay, each with its own
-   colours, corners, moving background and its own way of bringing pages in.
-3. **Your own background and accent colour** with a colour wheel, hex / R G B / H S V numbers and a
-   key pad.
-4. **Crosshair editor**: colour, outline, dot, inner and outer lines, gap, opacity, T shape, with a
-   real-size preview.
-5. **Paint your own crosshair** pixel by pixel, with mirroring.
-6. **Import and export**: VALORANT codes and CS2 share codes both ways, CS2 console lines, a
-   one-click Minecraft resource pack, Overwatch 2 values, PNG, and AimJuster's own share code.
-7. **Saved crosshairs**, and your crosshair in AimJuster's trainer and 3D test if you want.
+**Already have AimJuster?** It shows an **Update** button with this update log; on Windows one click
+updates it and keeps every setting. Checksums of all downloads are in `SHA256SUMS.txt`.
 
-Everything from 1.0 is still there: calibration by direction, the sensitivity finder, 3D flick
-test, flick curve, Raw Accel install, key layout, overlays, controller page and automatic updates.
-The complete numbered list is in the [update log](https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/v1.1.0/CHANGELOG.md).
+<details>
+<summary>Notes for Windows, Linux and macOS</summary>
 
-## Fair play
+- **Windows:** the exe isn't code-signed yet, so SmartScreen may say "Windows protected your PC":
+  **More info → Run anyway**. Windows asks once for permission when Raw Accel is installed; restart
+  afterwards.
+- **Linux and macOS** measure your aim and give you the numbers to set (mouse X/Y DPI, game
+  sensitivity and vertical setting). The mouse driver, key layout, overlays, controller page, game
+  mode and flick curve need Windows. These builds are made and tested on GitHub's machines but
+  haven't been tried by hand yet.
+- **macOS 15+:** if right-click → Open isn't offered, use System Settings → Privacy & Security →
+  **Open Anyway** (the app isn't notarized).
+</details>
 
-AimJuster never reads or changes a game. No injection, no memory or screen reading, no aim assist
-toward targets, no triggerbot, no recoil control, no gameplay macros. Nothing runs in kernel
-anti-cheat games such as VALORANT. Check your league's rules on mouse drivers.
+---
 
-## Known limits
+## Update log · v1.1.0
+
+<sub>Released 2026-11-30 · 8 changes · <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/blob/v1.1.0/CHANGELOG.md">every version's log</a></sub>
+
+#### Design
+
+1. **Design page**: a new page in the sidebar (Setup → Design) for how AimJuster looks and for your own crosshair.
+2. **Seven designs**: Classic, Glass, Aurora, Carbon, Terminal, Paper and Clay. Each has its own colours, corners and moving background, and brings pages in its own way: glide, drift, rise with a glow, snap in from the side, type open, drop in, bounce.
+3. **Your own background and accent colour**: a colour wheel with a brightness bar, plus hex, R G B and H S V numbers and a key pad for typing a hex code by clicking. Light backgrounds switch the text to dark by themselves.
+4. **Calm when it matters**: moving backgrounds pause while you train, while the window is in the background, and with "Fewer animations"; Classic looks exactly like 1.0.
+
+#### Crosshair
+
+5. **Crosshair editor**: colour, outline, centre dot, inner and outer lines (length, thickness, gap, opacity) and a T shape, with a zoomed and a real-size preview over a dark, bright, sky or busy background.
+6. **Paint your own**: draw a crosshair pixel by pixel on a 15, 21 or 31 grid, with mirroring, an eraser, your own colours and "start from my lines".
+7. **Import and export for your games**: VALORANT profile codes and CS2 share codes both ways (older CSGO- codes import too), CS2 console lines, a Minecraft resource pack installed with one click, the values to set in Overwatch 2, a PNG picture, and AimJuster's own code that carries everything, painted pixels included.
+8. **Saved crosshairs**: keep as many as you like and switch with one click; optionally use yours in AimJuster's trainer and 3D flick test.
+
+<details>
+<summary>Known limits</summary>
 
 - Hardware settings (sensor DPI, polling rate, Rapid Trigger, actuation) stay in your devices' own
   software.
-- A game's FPS and exact CPU core temperatures aren't readable without hooking or a kernel driver,
-  so they aren't offered.
+- AimJuster Driver ships in the Windows `.zip` for testers; it isn't Microsoft-signed yet, so Windows
+  loads it only in test-signing mode, which kernel anti-cheat games refuse. Raw Accel gives the same
+  result for everyday play.
+- Crosshair sizes differ slightly between games, so an exported crosshair is very close, not
+  pixel-identical; Minecraft draws its crosshair inverted against the background.
 - PlayStation controller reading follows the published report layout and hasn't been tried with
-  every pad yet; please report anything that looks wrong.
-- AimJuster Driver is in the Windows `.zip` (`driver` folder) for testers: it isn't Microsoft-signed yet, so Windows loads it only in test-signing mode (which kernel anti-cheat games refuse). Raw Accel gives the same result for everyday play.
-- Crosshair sizes differ slightly between games (each measures its crosshair its own way), so an exported crosshair is very close, not pixel-identical. Minecraft draws its crosshair inverted against the background, so colours change with what's behind it.
-- The Linux and macOS builds are made, unit-tested and screenshot-tested on GitHub's machines but haven't been tried by hand yet.
+  every pad.
+</details>
 
-Made by **FrDevSpeefe** · [socials](https://linktr.ee/FrSpeefe) · AimJuster is free; if it helps, you can [support it on 4Fund](https://4fund.com/z/FrDevSpeefe).
+---
 
-Found a bug? Use the **Bug report** form on the Issues page and paste the result of
-**Settings → Check everything**.
+<p align="center">
+  <a href="https://4fund.com/z/FrDevSpeefe"><img alt="Support on 4Fund" src="https://img.shields.io/badge/Support-4Fund-ff5e5b?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+  <a href="https://linktr.ee/FrSpeefe"><img alt="Socials" src="https://img.shields.io/badge/Socials-Linktree-43e660?style=for-the-badge&logo=linktree&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/issues/new?template=bug_report.yml"><img alt="Report a bug" src="https://img.shields.io/badge/Report-a%20bug-d73a4a?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+<p align="center"><sub>Made by <b>FrDevSpeefe</b> · AimJuster is free; if it helps you, you can support it on 4Fund.<br>Found a bug? Use the bug report form and paste the result of <b>Settings → Check everything</b>.</sub></p>
