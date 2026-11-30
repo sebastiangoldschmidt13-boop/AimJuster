@@ -420,6 +420,16 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_plays_the_wav_format() {
+        // A PC without any sound output (build servers) can't play anything: nothing to check.
+        #[link(name = "winmm")]
+        extern "system" {
+            fn waveOutGetNumDevs() -> u32;
+        }
+        // SAFETY: a plain query with no arguments.
+        if unsafe { waveOutGetNumDevs() } == 0 {
+            eprintln!("no sound device: skipped");
+            return;
+        }
         let silent = vec![0.0f32; synth(Sfx::Hit { combo: 0 }, HitSound::Pop).len()];
         let w = wav(&silent);
         const SND_SYNC: u32 = 0x0000;

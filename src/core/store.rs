@@ -881,7 +881,9 @@ mod tests {
     fn an_imported_backup_cannot_point_aimjuster_at_a_program_or_leave_its_folder() {
         let d = std::env::temp_dir().join(format!("aimjuster-sec-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        let mine = Settings { rawaccel_dir: r"C:\Tools\RawAccel".into(), ..Settings::default() };
+        // An absolute local folder on this system (Windows or Unix).
+        let local = if cfg!(windows) { r"C:\Tools\RawAccel" } else { "/opt/rawaccel" };
+        let mine = Settings { rawaccel_dir: local.into(), ..Settings::default() };
         mine.save(&d).unwrap();
         // A shared backup that tries to run writer.exe from a network share, with a session name
         // that tries to climb out of the sessions folder and a font path outside the fonts folder.
@@ -892,7 +894,7 @@ mod tests {
         b.sessions = vec![Session { app_version: "1".into(), created: r"..\..\..\Windows\evil".into(), dpi: 800.0, game_id: "any".into(), deg_per_count: 0.03, fov_h: 103.0, trials: Vec::new(), result: None, measured_on: None }];
         restore_backup(&d, &b, true).unwrap();
         let s = Settings::load(&d);
-        assert_eq!(s.rawaccel_dir, r"C:\Tools\RawAccel", "this PC's Raw Accel folder is kept");
+        assert_eq!(s.rawaccel_dir, local, "this PC's Raw Accel folder is kept");
         assert_eq!(s.dpi, 1234.0, "the rest of the settings are imported");
         assert!(!s.layout.font.contains(".."), "font path refused");
         for p in list_sessions(&d) {
@@ -904,7 +906,7 @@ mod tests {
             s.save(&d).unwrap();
             assert_eq!(Settings::load(&d).rawaccel_dir, "", "{bad} refused");
         }
-        assert!(safe_local_dir(r"C:\Program Files\RawAccel"));
+        assert!(safe_local_dir(if cfg!(windows) { r"C:\Program Files\RawAccel" } else { "/usr/local/rawaccel" }));
         let _ = std::fs::remove_dir_all(&d);
     }
 
