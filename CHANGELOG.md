@@ -2,7 +2,7 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
-## v1.2.0 (2026-11-30)
+## v1.2.0 (2026-12-01)
 
 The training update: a full aim trainer in a 3D room, Minecraft practice, an AI-cleaned microphone, accounts, 25 languages and a new look from the first start.
 

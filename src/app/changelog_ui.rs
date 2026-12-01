@@ -110,119 +110,60 @@ pub fn tagline(section: &str) -> String {
     }
 }
 
-/// The 1.2 banner's highlight chips (other versions show none).
-fn highlights(version: &str) -> &'static [&'static str] {
-    if version.starts_with("1.2") {
-        &["3D aim training", "Minecraft practice", "AI clean mic", "25 languages"]
-    } else {
-        &[]
-    }
-}
-
 /// The release banner ("image for the update"), drawn so every version gets its own without
-/// image files: a deep gradient with a soft light, the app icon, the version and its tagline,
-/// the number of changes, highlight chips, and on the right a flick trail landing on a target,
-/// a results card with stars and a voice waveform.
-pub fn banner(ui: &mut egui::Ui, height: f32, version: &str, changes: usize, acc: Color32, icon: Option<&egui::TextureHandle>) {
+/// image files. Kept minimal so it reads at a glance: a dark background with one soft glow, the
+/// app icon and name, the update's name as the headline, one line with the version and the number
+/// of changes, one crosshair mark on the right, and a thin magenta-to-amber line along the bottom.
+pub fn banner(ui: &mut egui::Ui, height: f32, version: &str, changes: usize, _acc: Color32, icon: Option<&egui::TextureHandle>) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
     let p = ui.painter_at(rect);
     let s = height / 160.0;
-    // Background: accent-tinted top left into deep navy, a violet hint at the bottom right.
-    let deep = Color32::from_rgb(10, 13, 22);
-    let mid = Color32::from_rgb((acc.r() as u16 * 3 / 10 + 8) as u8, (acc.g() as u16 * 3 / 10 + 10) as u8, (acc.b() as u16 * 3 / 10 + 18) as u8);
-    let violet = Color32::from_rgb(34, 22, 60);
-    let mut mesh = egui::Mesh::default();
-    for (pos, c) in [(rect.left_top(), mid), (rect.right_top(), deep), (rect.right_bottom(), violet), (rect.left_bottom(), deep)] {
-        mesh.colored_vertex(pos, c);
+    let magenta = Color32::from_rgb(255, 61, 127);
+    let amber = Color32::from_rgb(255, 179, 71);
+    p.rect_filled(rect, 0.0, Color32::from_rgb(14, 10, 22));
+    // The mark: one crosshair on the right, with a soft glow behind it.
+    let mc = egui::pos2(rect.right() - rect.height() * 0.62, rect.center().y);
+    super::theme::soft_blob(&p, mc, height * 0.95, magenta, 0.16);
+    super::theme::soft_blob(&p, mc + egui::vec2(height * 0.25, 0.0), height * 0.7, amber, 0.10);
+    p.circle_stroke(mc, 40.0 * s, egui::Stroke::new(2.5 * s, magenta));
+    p.circle_stroke(mc, 22.0 * s, egui::Stroke::new(2.5 * s, amber));
+    p.circle_filled(mc, 5.0 * s, Color32::WHITE);
+    let tick = egui::Stroke::new(2.5 * s, Color32::WHITE);
+    for (dx, dy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        p.line_segment([mc + egui::vec2(dx * 30.0 * s, dy * 30.0 * s), mc + egui::vec2(dx * 52.0 * s, dy * 52.0 * s)], tick);
     }
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    p.add(egui::Shape::mesh(mesh));
-    // A faint dot grid and a soft light behind the art.
-    let mut dots = egui::Mesh::default();
-    let step = 22.0 * s;
-    let mut y = rect.top() + step * 0.5;
-    while y < rect.bottom() {
-        let mut x = rect.left() + step * 0.5;
-        while x < rect.right() {
-            dots.add_colored_rect(egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(1.6 * s, 1.6 * s)), Color32::from_white_alpha(10));
-            x += step;
-        }
-        y += step;
-    }
-    p.add(dots);
-    let art = egui::Rect::from_min_max(egui::pos2(rect.left() + rect.width() * 0.62, rect.top()), egui::pos2(rect.right() - 18.0 * s, rect.bottom()));
-    super::theme::soft_blob(&p, art.center(), height * 0.9, acc, 0.16);
-    // Text block.
-    let mut x = rect.left() + 26.0 * s;
+    // Text: icon and name, the headline, one line of facts.
+    let x = rect.left() + 28.0 * s;
+    let mut name_x = x;
     if let Some(tex) = icon {
-        let r = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 24.0 * s), egui::vec2(52.0 * s, 52.0 * s));
+        let r = egui::Rect::from_min_size(egui::pos2(x, rect.top() + 26.0 * s), egui::vec2(34.0 * s, 34.0 * s));
         p.image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
-        p.text(egui::pos2(r.right() + 12.0 * s, r.center().y), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(26.0 * s), TEXT());
-        x = rect.left() + 26.0 * s;
+        name_x = r.right() + 10.0 * s;
     }
+    p.text(egui::pos2(name_x, rect.top() + 43.0 * s), egui::Align2::LEFT_CENTER, "AimJuster", strong_font(18.0 * s), Color32::from_rgb(220, 212, 228));
     let sec = latest_section();
     let tag = if section_version(sec) == version { tagline(sec) } else { String::new() };
-    let headline = if tag.is_empty() { format!("v{version}") } else { format!("v{version}  ·  {tag}") };
-    p.text(egui::pos2(x, rect.top() + 98.0 * s), egui::Align2::LEFT_CENTER, headline, strong_font(24.0 * s), acc);
-    p.text(egui::pos2(x, rect.top() + 122.0 * s), egui::Align2::LEFT_CENTER, format!("{changes} changes  ·  free & open source  ·  by {}", aimjuster::AUTHOR), egui::FontId::proportional(12.5 * s), DIM());
-    let mut cx = x;
-    for h in highlights(version) {
-        let g = p.layout_no_wrap(h.to_string(), egui::FontId::proportional(11.5 * s), TEXT());
-        let r = egui::Rect::from_min_size(egui::pos2(cx, rect.top() + 136.0 * s), g.size() + egui::vec2(16.0 * s, 6.0 * s));
-        if r.right() > art.left() {
-            break;
-        }
-        p.rect_filled(r, 9.0 * s, Color32::from_white_alpha(16));
-        p.rect_stroke(r, 9.0 * s, egui::Stroke::new(1.0, acc.linear_multiply(0.5)));
-        p.galley(r.min + egui::vec2(8.0 * s, 3.0 * s), g, TEXT());
-        cx = r.right() + 6.0 * s;
+    let headline = if tag.is_empty() { format!("Version {version}") } else { tag };
+    p.text(egui::pos2(x, rect.top() + 92.0 * s), egui::Align2::LEFT_CENTER, headline, strong_font(34.0 * s), Color32::WHITE);
+    let vg = p.layout_no_wrap(format!("v{version}"), strong_font(14.0 * s), amber);
+    let vw = vg.size().x;
+    p.galley(egui::pos2(x, rect.top() + 128.0 * s - vg.size().y / 2.0), vg, amber);
+    p.text(
+        egui::pos2(x + vw + 10.0 * s, rect.top() + 128.0 * s),
+        egui::Align2::LEFT_CENTER,
+        format!("{changes} changes  ·  free & open source"),
+        egui::FontId::proportional(14.0 * s),
+        Color32::from_rgb(170, 160, 182),
+    );
+    // A thin sunset line along the bottom.
+    let bl = egui::Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - 3.0 * s), rect.right_bottom());
+    let mut lm = egui::Mesh::default();
+    for (pos, c) in [(bl.left_top(), magenta), (bl.right_top(), amber), (bl.right_bottom(), amber), (bl.left_bottom(), magenta)] {
+        lm.colored_vertex(pos, c);
     }
-    // Art: target with a flick trail.
-    let tc = egui::pos2(art.left() + art.width() * 0.38, art.center().y);
-    for (i, r) in [44.0f32, 31.0, 18.0].iter().enumerate() {
-        p.circle_stroke(tc, r * s, egui::Stroke::new(2.0 * s, acc.linear_multiply(0.35 + i as f32 * 0.25)));
-    }
-    p.circle_filled(tc, 7.0 * s, acc);
-    let start = tc + egui::vec2(-90.0 * s, 40.0 * s);
-    for i in 0..14 {
-        let k = i as f32 / 14.0;
-        let e = 1.0 - (1.0 - k).powi(3);
-        let q = start + (tc - start) * e + egui::vec2(0.0, -26.0 * s * (k * std::f32::consts::PI).sin());
-        p.circle_filled(q, (1.2 + 2.6 * k) * s, Color32::from_white_alpha((40.0 + 160.0 * k) as u8));
-    }
-    // Results card with stars.
-    let card = egui::Rect::from_min_size(egui::pos2(art.right() - 96.0 * s, art.top() + 22.0 * s), egui::vec2(96.0 * s, 58.0 * s));
-    p.rect_filled(card, 8.0 * s, Color32::from_rgba_unmultiplied(20, 26, 40, 230));
-    p.rect_stroke(card, 8.0 * s, egui::Stroke::new(1.0, Color32::from_white_alpha(30)));
-    p.text(card.left_top() + egui::vec2(10.0 * s, 8.0 * s), egui::Align2::LEFT_TOP, "140", strong_font(20.0 * s), acc);
-    for i in 0..3 {
-        let c = card.left_top() + egui::vec2((16.0 + i as f32 * 22.0) * s, 44.0 * s);
-        let pts: Vec<egui::Pos2> = (0..10)
-            .map(|j| {
-                let a = -std::f32::consts::FRAC_PI_2 + j as f32 * std::f32::consts::PI / 5.0;
-                let r = if j % 2 == 0 { 7.0 * s } else { 3.0 * s };
-                c + egui::vec2(a.cos() * r, a.sin() * r)
-            })
-            .collect();
-        let mut m = egui::Mesh::default();
-        m.colored_vertex(c, Color32::from_rgb(255, 205, 80));
-        for q in &pts {
-            m.colored_vertex(*q, Color32::from_rgb(255, 205, 80));
-        }
-        for j in 0..10u32 {
-            m.add_triangle(0, j + 1, (j + 1) % 10 + 1);
-        }
-        p.add(m);
-    }
-    // Voice waveform (the clean mic).
-    let wy = art.bottom() - 30.0 * s;
-    let wx = art.right() - 18.0 * 6.0 * s;
-    for i in 0..18 {
-        let hgt = (((i as f32 * 1.7).sin() * 0.5 + 0.5) * 18.0 + 4.0) * s * if (5..13).contains(&i) { 1.0 } else { 0.45 };
-        let bx = wx + i as f32 * 6.0 * s;
-        p.rect_filled(egui::Rect::from_center_size(egui::pos2(bx, wy), egui::vec2(3.0 * s, hgt)), 1.5 * s, acc.linear_multiply(0.85));
-    }
+    lm.add_triangle(0, 1, 2);
+    lm.add_triangle(0, 2, 3);
+    p.add(egui::Shape::mesh(lm));
 }
 
 /// The version string of a "## v1.0.0 (date)" section.

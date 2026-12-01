@@ -59,6 +59,17 @@ def render_changes(groups) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def render_glance(groups) -> str:
+    """One table row per group: its name, how many changes, and its first three titles."""
+    rows = []
+    for name, items in groups:
+        titles = [t for t, _ in items if t][:3]
+        more = len([t for t, _ in items if t]) - len(titles)
+        hl = ", ".join(titles) + (f" and {more} more" if more > 0 else "")
+        rows.append(f"| **{name}** | {len(items)} | {hl} |")
+    return "\n".join(rows)
+
+
 def build(tag: str) -> str:
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     sec = section(changelog, tag)
@@ -75,6 +86,7 @@ def build(tag: str) -> str:
         "{{DATE_BADGE}}": date.replace("-", "--"),
         "{{TAGLINE}}": tagline or f"AimJuster {tag}",
         "{{COUNT}}": str(count),
+        "{{GLANCE}}": render_glance(groups),
         "{{CHANGES}}": render_changes(groups).rstrip(),
         "{{REPO}}": REPO,
     }

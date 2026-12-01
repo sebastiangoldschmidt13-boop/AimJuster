@@ -525,6 +525,12 @@ impl Settings {
                 s.layout.font = "segoe".into();
             }
         }
+        // Updated from an older version (it already saw a version, but not this one): their game,
+        // DPI and look are set, so the new quick setup is skipped. The welcome screen (the new
+        // optional account) and What's new still show once.
+        if !s.quick_setup_done && !s.last_seen_version.is_empty() && s.last_seen_version != crate::APP_VERSION {
+            s.quick_setup_done = true;
+        }
         s
     }
     pub fn save(&self, dir: &Path) -> Result<(), String> {
@@ -876,6 +882,23 @@ pub fn now_stamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updating_from_an_older_version_skips_the_new_quick_setup() {
+        let d = std::env::temp_dir().join(format!("aimjuster-upgrade-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        // A settings file as 1.1.1 wrote it: none of 1.2's fields.
+        std::fs::write(d.join("settings.json"), r#"{"dpi": 1600.0, "game_id": "cs2", "game_sens": 1.2, "last_seen_version": "1.1.1", "tutorial_done": true}"#).unwrap();
+        let s = Settings::load(&d);
+        assert_eq!((s.dpi, s.game_id.as_str()), (1600.0, "cs2"), "old values kept");
+        assert!(s.quick_setup_done, "no new quick setup for someone updating");
+        assert_eq!(s.account_mode, AccountMode::Unset, "the welcome screen (optional account) still shows once");
+        // A brand-new install gets the quick setup.
+        let _ = std::fs::remove_file(d.join("settings.json"));
+        assert!(!Settings::load(&d).quick_setup_done);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn an_imported_backup_cannot_point_aimjuster_at_a_program_or_leave_its_folder() {
