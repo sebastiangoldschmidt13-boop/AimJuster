@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Where AimJuster account links land (Supabase Auth "Site URL"): email confirmed, a new password,
+     or what went wrong. Uses only the public publishable key; the link's own token does the rest. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AimJuster account</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0a16; color: #ece6f2;
+         font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { width: min(420px, 90vw); padding: 36px 32px; background: #17111f; border: 1px solid #2b2235; border-radius: 14px;
+         box-shadow: 0 20px 60px rgba(0,0,0,.45); position: relative; overflow: hidden; }
+  main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #ff3d7f, #ffb347); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: #dcd4e4; margin-bottom: 22px; }
+  .mark { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid #ff3d7f; display: grid; place-items: center; }
+  .mark::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffb347; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p { color: #aaa0b6; margin: 0 0 18px; }
+  label { display: block; font-size: 14px; color: #c9c0d4; margin: 12px 0 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 8px; border: 1px solid #3a3045; background: #0e0a16; color: #fff; font: inherit; }
+  button { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 8px; font: 600 15px inherit; color: #1a0814;
+           background: linear-gradient(90deg, #ff3d7f, #ffb347); cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .ok { color: #7fe0a8; } .bad { color: #ff8a8a; }
+  .hidden { display: none; }
+  a { color: #ffb347; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="mark"></span>AimJuster</div>
+  <section id="done" class="hidden">
+    <h1>You're all set</h1>
+    <p>Your email is confirmed. Go back to AimJuster and sign in.</p>
+  </section>
+  <section id="reset" class="hidden">
+    <h1>Choose a new password</h1>
+    <p>At least 8 characters. Then sign in to AimJuster with it.</p>
+    <form id="form">
+      <label for="pw1">New password</label>
+      <input id="pw1" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="pw2">Repeat it</label>
+      <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+      <button id="save" type="submit">Save password</button>
+      <p id="msg" style="margin:14px 0 0"></p>
+    </form>
+  </section>
+  <section id="error" class="hidden">
+    <h1>This link didn't work</h1>
+    <p id="why">It may have expired or been used already.</p>
+    <p>Open AimJuster and try again, or ask on <a href="https://discord.com/invite/4K9pHzcAfx">Discord</a>.</p>
+  </section>
+  <section id="plain">
+    <h1>AimJuster account</h1>
+    <p>This page opens from the links in AimJuster emails. <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Get AimJuster</a>.</p>
+  </section>
+</main>
+<script>
+  const URL_ = "https://hshcssiwdpkprootjzzu.supabase.co";
+  const KEY = "sb_publishable_hsUW9R8i2vL7MqTOn73z-w_K4QtkIq1";
+  const show = id => { for (const s of document.querySelectorAll("section")) s.classList.toggle("hidden", s.id !== id); };
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  const err = hash.get("error_description") || query.get("error_description");
+  const token = hash.get("access_token");
+  const type = hash.get("type");
+  // Never leave the token in the address bar or history.
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  if (err) {
+    document.getElementById("why").textContent = err.replace(/\+/g, " ");
+    show("error");
+  } else if (token && type === "recovery") {
+    show("reset");
+    document.getElementById("form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const a = document.getElementById("pw1").value, b = document.getElementById("pw2").value;
+      const msg = document.getElementById("msg");
+      if (a !== b) { msg.className = "bad"; msg.textContent = "The two passwords are different."; return; }
+      const btn = document.getElementById("save");
+      btn.disabled = true;
+      try {
+        const r = await fetch(URL_ + "/auth/v1/user", { method: "PUT", headers: { "apikey": KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ password: a }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { msg.className = "ok"; msg.textContent = "Saved. Sign in to AimJuster with your new password."; document.getElementById("form").querySelectorAll("input").forEach(i => i.disabled = true); }
+        else { msg.className = "bad"; msg.textContent = j.msg || j.error_description || "That didn't work. Try a longer password."; btn.disabled = false; }
+      } catch { msg.className = "bad"; msg.textContent = "No connection. Try again."; btn.disabled = false; }
+    });
+  } else if (token) {
+    show("done");
+  }
+</script>
+</body>
+</html>
