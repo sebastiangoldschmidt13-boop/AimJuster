@@ -79,7 +79,7 @@ hand test) / building / planned / later (1.3+) / out (breaks the fair-play rules
 - [x] Minecraft 1v1 with 1.8 knockback, sprint-hit and w-tap, a real 3D player model drawn from a skin: your own uploaded skin, a gray dummy, or Sebastian's character (skin taken from his Blender file) (shots 73-76 of the duel steps). Not played by hand yet
 - [x] Laser tracking (hold to fire), health targets that break and move on, quickscope (right-click scope); all three played by the simulated player and saved (tour shots 73-75); laser, revolver, marksman and LMG guns
 - [x] Settings → Low delay: power plan (one-click High performance and back), Game Mode, GPU scheduling, pointer precision (one click), USB selective suspend, a ping / jitter / packet-loss test, in-game tips; no "internet booster" placebo (shot 77). Ping test not yet run on another network
-- [planned] Release page: requirements and recommended specs per OS, best settings, everything you can customise, competitive features, new screenshots and the showcase video
+- [x] Release page: a product-launch page (at a glance, start in 60 seconds, what it does, updating from an older version, install, requirements and best settings) with the full update log at the bottom; minimal banner
 
 - [x] Simpler app: one guided quick setup; settings export and import buttons in Settings (whole backup or settings only)
 - [x] 25 languages (English UK/US, Portuguese PT/BR, German, Spanish ES/LatAm, French, Italian, Dutch, Polish, Turkish, Russian, Ukrainian, Czech, Swedish, Norwegian, Danish, Finnish, Japanese, Korean, Chinese simplified/traditional, Indonesian, Vietnamese), translated by two Haiku agents, not yet checked by native speakers
@@ -96,7 +96,7 @@ hand test) / building / planned / later (1.3+) / out (breaks the fair-play rules
 - [x] Minecraft 1v1: sneak (Shift) and jump (Space) on Minecraft's movement rules, Minecraft 1.8's sneak pose on the shared rig (dummy, your skin, your character), punch swing, a small air pose; the bot sneaks when backing up near the edge (shot 85)
 - [x] Results screen after every round, GG style: points counting up, stars, new best, stat tiles, rank (ranked rounds), your best runs leaderboard; online board waits for server-checked scores (shot 88)
 - [x] New training: Hold the zone (WASD into a ring, shots count only inside, ring moves every 3 hits), Moving targets, Both moving (shots 86-87)
-- [planned, needs his answers] AI microphone cleanup + virtual microphone + audio mixer (asked for 1.3.0, pulled into 1.2.0)
+- [x] AI microphone cleanup + own voice isolation + virtual microphone (VB-CABLE) + app mixer, mic check, push to talk, device switcher, footsteps EQ, voice changer (asked for 1.3.0, pulled into 1.2.0)
 
 ## Keeping the project safe
 - [x] docs/PROJECT-MAP.md: the whole app mapped (every page, feature, file, decision, rule, release step), so it can be rebuilt after a crash, a lost PC or a hacked account. Kept up to date with every change, copied to the vault
@@ -105,4 +105,5 @@ hand test) / building / planned / later (1.3+) / out (breaks the fair-play rules
 ## Release
 - Order (Sebastian, 2026-11-30): I test everything I built against this list, polish, then Sebastian tests it and tells me what to fix, I fix and test again, and only when he says so do I upload 1.2.0 (repo release, banner, update log)
 - 1.2.0 ships when sections 1–3 work end to end and are tested; anything unfinished is listed here and in the release notes, not dropped silently
+- **Released 2026-12-01** (tag v1.2.0 on 959a544, Latest, 6 downloads + SHA256SUMS). Updating from 1.1.x was tested: the old version finds 1.2.0, the one-click update installs the checked exe, and the new quick setup is skipped for people updating
 - 1.3.0: Sebastian has a new idea to share after 1.2.0

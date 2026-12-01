@@ -2,7 +2,7 @@
 
 This is the whole project on one page: what it is, how it's built, where everything lives, and how
 to get it back if something goes wrong. It covers a crash, a lost PC, or a hacked GitHub account.
-Keep it current with every release (last update: 2026-11-30, during 1.2.0).
+Keep it current with every release (last update: 2026-12-01, 1.2.0 released).
 
 ## 1. What AimJuster is
 
@@ -32,8 +32,8 @@ Corrections are sensitivity only: the same kind of change a mouse driver makes.
 | Repository | https://github.com/sebastiangoldschmidt13-boop/AimJuster (public, MIT licence) |
 | Local folder | `%USERPROFILE%\OneDrive\Área de Trabalho\projects\Rea\AimJuster` |
 | Build output | `%USERPROFILE%\dev\adventrius-target` (outside OneDrive, so it doesn't sync) |
-| Released versions | 1.0.0, 1.1.0, 1.1.1 (each has its own release page, banner and log) |
-| In progress | 1.2.0. What's left is in `docs/ROADMAP-1.2.md` |
+| Released versions | 1.0.0, 1.1.0, 1.1.1, 1.2.0 (each has its own release page, banner and log) |
+| In progress | Nothing open. Known limits are in the 1.2.0 release notes |
 | Next | 1.3.0: Sebastian has an idea he'll share after 1.2.0 |
 
 ## 2. Rules that must never be broken
