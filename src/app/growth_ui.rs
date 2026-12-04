@@ -406,6 +406,9 @@ impl App {
                 });
             }
             ui.add_space(4.0);
+            if ui.link(super::i18n::s("My Aim DNA card →")).clicked() {
+                self.open_aim_dna();
+            }
             let earned = g.badges.len();
             ui.label(RichText::new(format!("{} {} / {}", super::i18n::t("Badges"), earned, pg::BADGES.len())).size(12.0).color(DIM())).on_hover_text(pg::BADGES.iter().map(|b| format!("{} {} — {}", if g.badges.iter().any(|x| x == b.0) { "★" } else { "☆" }, b.1, b.2)).collect::<Vec<_>>().join("\n"));
         });

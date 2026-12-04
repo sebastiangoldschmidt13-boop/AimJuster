@@ -2,6 +2,7 @@
 //! The AimJuster window.
 
 pub mod account_page;
+pub mod aimdna_ui;
 #[cfg(windows)]
 pub mod audio;
 #[cfg(windows)]
@@ -336,6 +337,7 @@ pub struct App {
     pub devices: devices_db::DeviceUi,
     pub promo: promo::PromoState,
     pub results: results::ResultsUi,
+    pub aimdna: aimdna_ui::AimDnaUi,
     /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
     #[cfg(windows)]
     pub audio: audio_page::AudioUi,
@@ -536,6 +538,7 @@ impl App {
             devices: devices_db::DeviceUi::default(),
             promo: promo::PromoState::default(),
             results: results::ResultsUi::default(),
+            aimdna: Default::default(),
             #[cfg(windows)]
             audio: Default::default(),
             #[cfg(windows)]
@@ -1763,6 +1766,9 @@ impl eframe::App for App {
             return;
         }
         // The results screen right after a round.
+        if self.arena.is_none() && self.aim_dna_screen(ctx) {
+            return;
+        }
         if self.arena.is_none() && self.results_screen(ctx) {
             return;
         }

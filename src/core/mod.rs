@@ -2,9 +2,11 @@
 //! The AimJuster engine. No UI code lives here, so all of it is unit-testable.
 
 pub mod ajdriver;
+pub mod aimdna;
 pub mod analysis;
 pub mod bench;
 pub mod calibrate;
+pub mod challenge;
 pub mod coach;
 pub mod crosshair;
 pub mod crosshair_codes;

@@ -20,6 +20,10 @@ pub struct LastRound {
     pub result: RoundResult,
     /// XP, level, ranked, streak, quests and badges this round earned.
     pub reward: Option<aimjuster::core::progression::Reward>,
+    /// The targets' seed (a friend's challenge replays exactly these targets).
+    pub seed: u64,
+    /// The friend's challenge this round answered, if any.
+    pub vs: Option<aimjuster::core::challenge::Challenge>,
 }
 
 #[derive(Default)]
@@ -36,6 +40,12 @@ pub struct TrainingUi {
     pub skill_filter: Option<usize>,
     /// Stats: exercise filter ("" = all).
     pub stats_filter: String,
+    /// The seed of the round being played.
+    pub round_seed: u64,
+    /// A friend's challenge being played now.
+    pub challenge: Option<aimjuster::core::challenge::Challenge>,
+    pub challenge_code: String,
+    pub challenge_msg: Option<String>,
 }
 
 fn today() -> i64 {
@@ -284,7 +294,13 @@ impl App {
         let blocky = s.theme == tr::Theme::Minecraft;
         let round_gun = s.gun();
         let fov = if s.theme == tr::Theme::Minecraft && self.game().id != "minecraft" { 70.0 } else { self.settings.fov_h };
-        match Arena::with_scenario(self.active.profile, gain, dpc, fov, self.settings.target_size, (self.time * 1000.0) as u64 ^ 0x7A, Some(s)) {
+        // Seeds fit in 32 bits so a challenge code can carry them exactly.
+        let seed = s.seed.unwrap_or(((self.time * 1000.0) as u64 ^ 0x7A) & 0xFFFF_FFFF);
+        self.training.round_seed = seed;
+        if self.training.challenge.as_ref().map(|c| c.scenario != s.id).unwrap_or(false) {
+            self.training.challenge = None;
+        }
+        match Arena::with_scenario(self.active.profile, gain, dpc, fov, self.settings.target_size, seed, Some(s)) {
             Ok(mut a) => {
                 a.gun = if round_gun != 0 && self.settings.layout.gun != 0 { round_gun } else { self.settings.layout.gun };
                 a.effects = self.settings.feedback.effects;
@@ -488,7 +504,8 @@ impl App {
                 play(&fb, Sfx::Unlock);
             }
         });
-        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr, reward: Some(reward) });
+        let vs = self.training.challenge.take().filter(|c| c.scenario == s.id);
+        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr, reward: Some(reward), seed: self.training.round_seed, vs });
         self.training.show_last = true;
         self.training.detail = None;
         self.open_results();
@@ -640,6 +657,34 @@ impl App {
         let acc = self.acc();
         let day = today();
         self.growth_card(ui);
+        ui.add_space(10.0);
+        card(ui, "Challenge a friend", |ui| {
+            ui.label(RichText::new(crate::app::i18n::s("Got a code (AJ1-…) from a friend? Paste it and play exactly their round.")).size(12.5).color(DIM()));
+            ui.horizontal(|ui| {
+                let r = ui.add(egui::TextEdit::singleline(&mut self.training.challenge_code).hint_text("AJ1-…").desired_width(170.0));
+                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (ui.button(crate::app::i18n::s("Play")).clicked() || enter) && !self.training.challenge_code.trim().is_empty() {
+                    let ids: Vec<String> = tr::path_levels().into_iter().chain(tr::skills().into_iter().flat_map(|s| s.levels)).chain(tr::rank_rounds()).map(|s| s.id).collect();
+                    match aimjuster::core::challenge::decode(&self.training.challenge_code, &ids) {
+                        Ok(ch) => match Progress::find(&ch.scenario) {
+                            Some(mut sc) => {
+                                sc.seed = Some(ch.seed as u64);
+                                self.training.challenge_msg = None;
+                                self.training.challenge_code.clear();
+                                self.toast(format!("{} {} · {:.0} {}", crate::app::i18n::t("Challenge from"), ch.name, ch.score, crate::app::i18n::t("to beat")), acc);
+                                self.training.challenge = Some(ch);
+                                self.start_scenario(sc);
+                            }
+                            None => self.training.challenge_msg = Some(crate::app::i18n::s("That exercise isn't in this version.")),
+                        },
+                        Err(e) => self.training.challenge_msg = Some(e),
+                    }
+                }
+            });
+            if let Some(m) = &self.training.challenge_msg {
+                ui.label(RichText::new(m).size(12.0).color(BAD));
+            }
+        });
         ui.add_space(10.0);
         card(ui, "Daily challenge", |ui| {
             let d = tr::daily(day);

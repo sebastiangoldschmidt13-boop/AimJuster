@@ -1075,6 +1075,21 @@ impl Tour {
                     }
                 }
             }
+            112 => {
+                // The Aim DNA card from the sample training.
+                if f == 1 {
+                    app.training.progress = Some(super::training_page::sample_progress());
+                    app.settings.profile.name = "FrSpeefe".into();
+                    app.open_aim_dna();
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, "92_aim_dna");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
             108 => {
                 app.results.open = false;
                 app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();

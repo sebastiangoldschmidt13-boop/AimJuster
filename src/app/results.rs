@@ -57,11 +57,14 @@ impl App {
         if !self.results.open {
             return false;
         }
-        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone(), l.reward.clone())) else {
+        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone(), l.reward.clone(), l.seed, l.vs.clone())) else {
             self.results.open = false;
             return false;
         };
-        let (s, score, stars, best, rr, reward) = last;
+        let (s, score, stars, best, rr, reward, seed, vs) = last;
+        let my_name = self.account.session.as_ref().map(|x| x.username.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| if self.settings.profile.name.is_empty() { "Player".into() } else { self.settings.profile.name.clone() });
+        // Ranked matches and daily rounds can't become challenges (no rank points from codes).
+        let challengeable = !s.id.starts_with("ranked-") && !s.id.starts_with("daily-") && aimjuster::core::training::Progress::find(&s.id).is_some();
         let acc = self.acc();
         let now = ctx.input(|i| i.time);
         let still = self.settings.reduce_motion || self.tour.is_some();
@@ -180,6 +183,35 @@ impl App {
                             ui.add_space(8.0);
                         }
                         ui.add_space(6.0);
+                        // A friend's challenge: who won. Or make a code for this round.
+                        if vs.is_some() || challengeable {
+                            card(ui, "Challenge a friend", |ui| {
+                                if let Some(ch) = &vs {
+                                    let won = score >= ch.score;
+                                    let k = onboard::ease(((t - 0.8) / 0.5) as f32);
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new(format!("{} {:.0}", super::i18n::t("You"), score)).font(strong_font(26.0)).color(if won { GOOD } else { TEXT() }));
+                                        ui.label(RichText::new("vs").size(16.0).color(FAINT()));
+                                        ui.label(RichText::new(format!("{} {:.0}", ch.name, ch.score)).font(strong_font(26.0)).color(if won { TEXT() } else { BAD }));
+                                        onboard::rise(ui, k, |ui| pill(ui, if won { "YOU WIN" } else { "THEY WIN" }, if won { GOOD } else { BAD }));
+                                    });
+                                    ui.label(RichText::new(if won { format!("{} {:.0} {}", super::i18n::t("You beat their score by"), score - ch.score, super::i18n::t("points. Send them a code back:")) } else { format!("{:.0} {}", ch.score - score, super::i18n::t("points short. Try again (R) or send your own challenge:")) }).size(12.5).color(DIM()));
+                                } else {
+                                    ui.label(RichText::new(super::i18n::t("Send this code to a friend: they paste it under Challenge a friend and play exactly this round to beat your score.")).size(12.5).color(DIM()));
+                                }
+                                if challengeable {
+                                    let code = aimjuster::core::challenge::encode(&aimjuster::core::challenge::Challenge { scenario: s.id.clone(), seed: seed as u32, score, name: my_name.clone() });
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new(&code).monospace().size(15.0).color(acc));
+                                        if secondary(ui, "Copy code").clicked() {
+                                            ui.ctx().copy_text(code.clone());
+                                            self.toast(super::i18n::s("Code copied: paste it in Discord or a chat."), GOOD);
+                                        }
+                                    });
+                                }
+                            });
+                            ui.add_space(10.0);
+                        }
                         // Rewards: XP, level, ranked, streak, quests, badges.
                         if let Some(rw) = &reward {
                             let g = &prog.growth;
@@ -248,6 +280,10 @@ impl App {
                             }
                             if secondary(ui, "Back  (Esc)").clicked() {
                                 action = Some(3);
+                            }
+                            if secondary(ui, "My Aim DNA card").clicked() {
+                                self.results.open = false;
+                                self.open_aim_dna();
                             }
                         });
                         ui.add_space(20.0);

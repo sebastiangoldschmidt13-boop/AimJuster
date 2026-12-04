@@ -484,6 +484,9 @@ impl App {
         card(ui, "Edit profile", |ui| {
             if !self.profile.editing {
                 ui.label(RichText::new(super::i18n::t("Your own picture or GIF, a banner, your links, favourite games and the stats you want to show.")).color(DIM()));
+                if secondary(ui, "My Aim DNA card").clicked() {
+                    self.open_aim_dna();
+                }
                 if primary(ui, "Edit profile", acc).clicked() {
                     self.profile.editing = true;
                     self.profile.draft_bio = bio.clone();
