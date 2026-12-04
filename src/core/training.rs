@@ -76,10 +76,10 @@ pub struct Scenario {
 }
 
 impl Scenario {
-    fn flick(id: &str, name: &str, targets: usize, radius: f64, min: f64, max: f64, vertical: f64) -> Scenario {
+    pub fn flick(id: &str, name: &str, targets: usize, radius: f64, min: f64, max: f64, vertical: f64) -> Scenario {
         Scenario { id: id.into(), name: name.into(), mode: Mode::Flick, targets, radius_deg: radius, min_deg: min, max_deg: max, vertical, duration: 0.0, speed_deg: 0.0, seed: None, theme: Theme::Room, hold_fire: false, hp_seconds: 0.0, scope: false, movement: false, zone: false, target_move: 0.0 }
     }
-    fn tracking(id: &str, name: &str, radius: f64, speed: f64, duration: f64) -> Scenario {
+    pub fn tracking(id: &str, name: &str, radius: f64, speed: f64, duration: f64) -> Scenario {
         Scenario { id: id.into(), name: name.into(), mode: Mode::Tracking, targets: 0, radius_deg: radius, min_deg: 0.0, max_deg: 0.0, vertical: 0.6, duration, speed_deg: speed, seed: None, theme: Theme::Room, hold_fire: false, hp_seconds: 0.0, scope: false, movement: false, zone: false, target_move: 0.0 }
     }
 
@@ -484,6 +484,8 @@ pub struct Progress {
     pub league: League,
     /// Block-game practice: best time (seconds) per mode id.
     pub bridge_best: BTreeMap<String, f64>,
+    /// Ranked divisions, XP and levels, the day streak, daily quests and badges.
+    pub growth: crate::core::progression::Growth,
 }
 
 impl Progress {
@@ -554,7 +556,7 @@ impl Progress {
 
     /// Every scenario that has an id, for lookups (path, skills, rank rounds).
     pub fn find(id: &str) -> Option<Scenario> {
-        path_levels().into_iter().chain(skills().into_iter().flat_map(|s| s.levels)).chain(rank_rounds()).find(|s| s.id == id)
+        path_levels().into_iter().chain(skills().into_iter().flat_map(|s| s.levels)).chain(rank_rounds()).chain(crate::core::progression::ranked_pool()).find(|s| s.id == id)
     }
 
     pub fn total_stars(&self) -> u32 {

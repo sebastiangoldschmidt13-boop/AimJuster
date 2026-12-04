@@ -18,6 +18,8 @@ pub struct LastRound {
     pub stars: u8,
     pub best: bool,
     pub result: RoundResult,
+    /// XP, level, ranked, streak, quests and badges this round earned.
+    pub reward: Option<aimjuster::core::progression::Reward>,
 }
 
 #[derive(Default)]
@@ -432,6 +434,17 @@ impl App {
         let dir = self.dir.clone();
         let p = self.progress();
         let (score, stars, best) = p.record(&s, &rr, day);
+        let reward = p.growth.on_round(&aimjuster::core::progression::RoundInfo {
+            id: &s.id,
+            name: &s.name,
+            mode: s.mode,
+            laser: s.hold_fire,
+            score,
+            stars,
+            new_best: best,
+            seconds: s.est_seconds(&rr),
+            day,
+        });
         let saved = p.save(&dir);
         if let Err(e) = saved {
             self.toast(e, BAD);
@@ -441,15 +454,41 @@ impl App {
         }
         // A moment later than the round's own end sound, so the two don't cut each other.
         let fb = self.settings.feedback.clone();
+        let level_up = reward.level_after > reward.level_before;
+        let rank_sound = reward.rank.as_ref().map(|r| (r.promoted || r.placed_now, r.demoted));
+        let unlock = !reward.badges.is_empty() || !reward.quests.is_empty();
         std::thread::spawn(move || {
+            use super::feedback::{play, rumble, Sfx};
             std::thread::sleep(std::time::Duration::from_millis(280));
             if best {
-                super::feedback::play(&fb, super::feedback::Sfx::Best);
+                play(&fb, Sfx::Best);
             } else if stars > 0 {
-                super::feedback::play(&fb, super::feedback::Sfx::Stars(stars));
+                play(&fb, Sfx::Stars(stars));
+            }
+            // The results screen reveals the rest in turn; each sound lands with its moment.
+            std::thread::sleep(std::time::Duration::from_millis(1300));
+            match rank_sound {
+                Some((true, _)) => {
+                    play(&fb, Sfx::Promote);
+                    rumble(&fb, 0.8, 220);
+                    std::thread::sleep(std::time::Duration::from_millis(900));
+                }
+                Some((_, true)) => {
+                    play(&fb, Sfx::Demote);
+                    std::thread::sleep(std::time::Duration::from_millis(700));
+                }
+                _ => {}
+            }
+            if level_up {
+                play(&fb, Sfx::LevelUp);
+                rumble(&fb, 0.6, 160);
+                std::thread::sleep(std::time::Duration::from_millis(800));
+            }
+            if unlock {
+                play(&fb, Sfx::Unlock);
             }
         });
-        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr });
+        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr, reward: Some(reward) });
         self.training.show_last = true;
         self.training.detail = None;
         self.open_results();
@@ -595,17 +634,19 @@ impl App {
         self.exercise_window(ui.ctx());
     }
 
-    /// Daily challenge, league and rank in short (right side of the path).
+    /// Your progress (level, streak, quests), daily challenge, ranked and league in short (right
+    /// side of the path).
     fn side_cards(&mut self, ui: &mut egui::Ui, p: &Progress) {
         let acc = self.acc();
         let day = today();
+        self.growth_card(ui);
+        ui.add_space(10.0);
         card(ui, "Daily challenge", |ui| {
             let d = tr::daily(day);
             ui.label(RichText::new(d.summary()).size(12.0).color(DIM()));
             let best = p.history.iter().filter(|h| h.scenario == d.id).map(|h| h.score).fold(None, |a: Option<f64>, s| Some(a.map_or(s, |x| x.max(s))));
             ui.horizontal(|ui| {
-                icons::show(ui, Icon::Flame, 16.0, if p.last_daily >= day - 1 && p.streak > 0 { Color32::from_rgb(255, 140, 60) } else { FAINT() });
-                ui.label(RichText::new(format!("{} day streak", if p.last_daily >= day - 1 { p.streak } else { 0 })).size(12.5));
+                ui.label(RichText::new(crate::app::i18n::s("+50 XP once a day")).size(12.5).color(DIM()));
                 if let Some(b) = best {
                     ui.label(RichText::new(format!("· today's best {b:.0}")).size(12.5).color(acc));
                 }
@@ -635,18 +676,21 @@ impl App {
             }
         });
         ui.add_space(10.0);
-        card(ui, "Aim rank", |ui| {
-            match p.rank_score() {
-                Some(rs) => {
-                    let (t, prog) = tr::tier(rs);
-                    ui.label(RichText::new(tr::TIERS[t].0).font(strong_font(18.0)).color(acc));
-                    progress_bar(ui, prog as f32, &format!("{rs:.0}"), acc);
-                }
-                None => {
-                    ui.label(RichText::new(crate::app::i18n::s("Play the four rank rounds to get your rank.")).size(12.5).color(DIM()));
-                }
-            }
-            if ui.link(crate::app::i18n::s("Open aim rank →")).clicked() {
+        card(ui, "Ranked", |ui| {
+            let rk = &p.growth.ranked;
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::new(44.0, 50.0), Sense::hover());
+                super::growth_ui::emblem(ui.painter(), r.center() - Vec2::new(0.0, 5.0), 15.0, rk.placed().then_some(rk.step), ui.input(|i| i.time));
+                ui.vertical(|ui| {
+                    if rk.placed() {
+                        ui.label(RichText::new(aimjuster::core::progression::rank_name(rk.step)).font(strong_font(17.0)).color(super::growth_ui::tier_color(aimjuster::core::progression::tier_of(rk.step))));
+                        progress_bar(ui, rk.rp as f32 / 100.0, &format!("{} RP", rk.rp), acc);
+                    } else {
+                        ui.label(RichText::new(format!("{} {}/{}", crate::app::i18n::t("Placements"), rk.placements.len(), aimjuster::core::progression::PLACEMENTS)).size(12.5).color(DIM()));
+                    }
+                });
+            });
+            if ui.link(crate::app::i18n::s("Open ranked →")).clicked() {
                 self.page = super::Page::Rank;
             }
         });
@@ -959,68 +1003,6 @@ impl App {
         self.exercise_window(ui.ctx());
     }
 
-    // ------------------------------------------------------------------ aim rank
-
-    pub fn page_rank(&mut self, ui: &mut egui::Ui) {
-        let acc = self.acc();
-        heading(ui, "Aim rank", "Your rank comes from four fixed rounds (the same targets for everyone). Your best score in each counts.");
-        self.train_for_line(ui);
-        let p = self.progress().clone();
-        let rounds = tr::rank_rounds();
-        let mut pick = None;
-        ui.columns(2, |cols| {
-            card(&mut cols[0], "My rank", |ui| {
-                ui.horizontal(|ui| {
-                    icons::show(ui, Icon::Shield, 64.0, acc);
-                    ui.vertical(|ui| match p.rank_score() {
-                        Some(rs) => {
-                            let (t, prog) = tr::tier(rs);
-                            ui.label(RichText::new(tr::TIERS[t].0).font(strong_font(26.0)).color(acc));
-                            ui.label(RichText::new(format!("Rank score {rs:.0}")).color(DIM()));
-                            progress_bar(ui, prog as f32, &tr::TIERS.get(t + 1).map(|n| format!("{:.0} to {}", n.1 - rs, n.0)).unwrap_or("Top tier".into()), acc);
-                        }
-                        None => {
-                            ui.label(RichText::new(crate::app::i18n::s("Unranked")).font(strong_font(26.0)).color(DIM()));
-                            let played = rounds.iter().filter(|r| p.best.contains_key(&r.id)).count();
-                            ui.label(RichText::new(format!("{played} of 4 rank rounds played")).color(DIM()));
-                        }
-                    });
-                });
-            });
-            card(&mut cols[1], "Tiers", |ui| {
-                for (name, min) in tr::TIERS.iter().rev() {
-                    let mine = p.rank_score().map(|rs| tr::TIERS[tr::tier(rs).0].0 == *name).unwrap_or(false);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(*name).color(if mine { acc } else { TEXT() }).strong());
-                        ui.label(RichText::new(format!("{min:.0}+")).size(12.0).color(FAINT()));
-                    });
-                }
-            });
-        });
-        ui.add_space(12.0);
-        card(ui, "Rank rounds", |ui| {
-            for r in &rounds {
-                ui.horizontal(|ui| {
-                    icons::show(ui, if r.mode == Mode::Tracking { Icon::Bolt } else { Icon::Target }, 18.0, category_color(category_of(r)));
-                    ui.label(RichText::new(&r.name).strong());
-                    ui.label(RichText::new(r.summary()).size(12.0).color(DIM()));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(crate::app::i18n::s("Open")).clicked() {
-                            pick = Some(r.clone());
-                        }
-                        ui.label(RichText::new(p.best.get(&r.id).map(|b| format!("best {b:.0}")).unwrap_or("not played".into())).color(acc));
-                    });
-                });
-            }
-            ui.label(RichText::new(crate::app::i18n::s("Global aim rank and leaderboards arrive with accounts.")).size(11.5).color(FAINT()));
-        });
-        if let Some(s) = pick {
-            self.training.show_last = false;
-            self.training.detail = Some(s);
-        }
-        self.exercise_window(ui.ctx());
-    }
-
     // ------------------------------------------------------------------ league
 
     pub fn page_league(&mut self, ui: &mut egui::Ui) {
@@ -1187,7 +1169,8 @@ pub fn sample_progress() -> Progress {
             }
             Mode::Tracking => RoundResult { hits: 0, clicks: 0, time: 0.0, first_error: 0.0, first_hit: 0.0, on_target: (s.par_on_target() * skill * (0.9 + 0.2 * rnd())).min(0.98), offsets: vec![] },
         };
-        p.record(s, &r, day);
+        let (score, stars, new_best) = p.record(s, &r, day);
+        p.growth.on_round(&aimjuster::core::progression::RoundInfo { id: &s.id, name: &s.name, mode: s.mode, laser: s.hold_fire, score, stars, new_best, seconds: s.est_seconds(&r), day });
     };
     let levels = tr::path_levels();
     for (i, l) in levels.iter().take(11).enumerate() {
@@ -1205,6 +1188,11 @@ pub fn sample_progress() -> Progress {
     }
     for d in (today - 4)..today {
         play(&mut p, &tr::daily(d), d, 1.0, &mut rnd);
+    }
+    // Placements and a few ranked matches, so the Ranked page and the rewards show real numbers.
+    for k in 0..9 {
+        let m = aimjuster::core::progression::ranked_match(p.growth.ranked.matches);
+        play(&mut p, &m, today, 1.05 + 0.03 * (k % 3) as f64, &mut rnd);
     }
     p
 }

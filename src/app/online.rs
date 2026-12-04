@@ -200,6 +200,17 @@ pub fn refresh(refresh_token: &str, now: f64) -> Result<Session, String> {
     session_from(&v, now).ok_or_else(|| "The server's answer was incomplete.".into())
 }
 
+/// Is this signed-in account on the server's admin list? (false on any error.)
+pub fn is_admin(access_token: &str) -> bool {
+    matches!(request("POST", "/rest/v1/rpc/admin_check", Some(access_token), Some(&serde_json::json!({}))), Ok((200, body)) if body.trim() == "true")
+}
+
+/// Where AimJuster Admin is installed on the owner's PC (it is never shipped with AimJuster).
+pub fn admin_app() -> Option<std::path::PathBuf> {
+    let p = dirs::data_local_dir()?.join("Programs").join("AimJuster-Admin").join("AimJuster-Admin.exe");
+    p.exists().then_some(p)
+}
+
 pub fn sign_out(access_token: &str) {
     let _ = request("POST", "/auth/v1/logout", Some(access_token), None);
 }

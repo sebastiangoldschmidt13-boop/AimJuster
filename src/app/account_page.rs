@@ -39,6 +39,12 @@ pub struct AccountUi {
     msg: Option<(String, egui::Color32)>,
     /// Tried to restore the saved sign-in this run.
     restored: bool,
+    /// The server says this account is an admin (asked once per sign-in). Only then does the
+    /// sidebar show "Admin", which opens AimJuster Admin if it's on this PC; the admin program
+    /// itself is never part of AimJuster.
+    pub admin: bool,
+    admin_rx: Option<Receiver<bool>>,
+    admin_asked: bool,
 }
 
 impl App {
@@ -53,6 +59,21 @@ impl App {
 
     /// Restore the saved sign-in once per run, and refresh the access token before it runs out.
     pub fn account_tick(&mut self, ctx: &egui::Context) {
+        if let Some(rx) = &self.account.admin_rx {
+            if let Ok(yes) = rx.try_recv() {
+                self.account.admin = yes;
+                self.account.admin_rx = None;
+            }
+        }
+        if let (Some(s), false) = (&self.account.session, self.account.admin_asked) {
+            self.account.admin_asked = true;
+            let token = s.access_token.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(online::is_admin(&token));
+            });
+            self.account.admin_rx = Some(rx);
+        }
         if let Some(rx) = &self.account.busy {
             match rx.try_recv() {
                 Ok(done) => {
@@ -115,6 +136,8 @@ impl App {
                 } else {
                     online::forget(&self.dir);
                     self.account.session = None;
+                    self.account.admin = false;
+                    self.account.admin_asked = false;
                     self.settings.account_mode = AccountMode::Unset;
                     self.save_settings();
                     self.toast(crate::app::i18n::s("Please sign in again."), WARN);
@@ -138,6 +161,8 @@ impl App {
     }
 
     pub fn sign_out(&mut self) {
+        self.account.admin = false;
+        self.account.admin_asked = false;
         if let Some(s) = self.account.session.take() {
             std::thread::spawn(move || online::sign_out(&s.access_token));
         }

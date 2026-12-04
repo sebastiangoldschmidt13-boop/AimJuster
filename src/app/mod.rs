@@ -23,6 +23,7 @@ pub mod training_page;
 pub mod driver_files;
 pub mod feedback;
 pub mod gunsprites;
+pub mod growth_ui;
 pub mod i18n;
 pub mod online;
 pub mod quicksetup;
@@ -113,7 +114,7 @@ impl Page {
         (Page::Training, "Training path"),
         (Page::Skills, "Skills training"),
         (Page::Challenge, "Daily challenge"),
-        (Page::Rank, "Aim rank"),
+        (Page::Rank, "Ranked"),
         (Page::League, "League"),
         (Page::Stats, "Stats & progress"),
         (Page::Sensitivity, "Sensitivity"),
@@ -1446,6 +1447,37 @@ impl App {
                     }
                 }
             }
+            // Only for admin accounts (the server decides): open the owner's AimJuster Admin.
+            if self.account.admin {
+                ui.add_space(6.0);
+                let h = if narrow { 36.0 } else { 30.0 };
+                let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::click());
+                let p = ui.painter_at(rect);
+                let hover = ui.ctx().animate_bool(egui::Id::new("nav-hover-admin"), resp.hovered());
+                let pill = if narrow { egui::Rect::from_center_size(rect.center(), egui::vec2(40.0, 32.0)) } else { rect.shrink2(egui::vec2(4.0, 1.5)) };
+                if hover > 0.0 {
+                    p.rect_filled(pill, 8.0, theme::see_through(theme::CARD_HI(), 0.8 * hover));
+                }
+                let gold = egui::Color32::from_rgb(255, 179, 71);
+                if narrow {
+                    icons::draw(&p, egui::Rect::from_center_size(rect.center(), egui::vec2(19.0, 19.0)), icons::Icon::User, gold);
+                } else {
+                    let ic = rect.left_center() + egui::vec2(27.0 + 3.0 * hover, 0.0);
+                    icons::draw(&p, egui::Rect::from_center_size(ic, egui::vec2(16.0, 16.0)), icons::Icon::User, gold);
+                    p.text(rect.left_center() + egui::vec2(44.0 + 3.0 * hover, 0.0), egui::Align2::LEFT_CENTER, "Admin", egui::FontId::proportional(14.5), gold);
+                }
+                let resp = resp.on_hover_text("Open AimJuster Admin (only you see this)");
+                if resp.clicked() {
+                    match online::admin_app() {
+                        Some(exe) => {
+                            if let Err(e) = std::process::Command::new(&exe).current_dir(exe.parent().unwrap_or(std::path::Path::new("."))).spawn() {
+                                self.toast(format!("AimJuster Admin didn't start: {e}"), WARN);
+                            }
+                        }
+                        None => self.toast("AimJuster Admin isn't installed on this PC.".to_string(), WARN),
+                    }
+                }
+            }
             if let Some(t) = toggle {
                 if let Some(i) = self.settings.nav_collapsed.iter().position(|x| *x == t) {
                     self.settings.nav_collapsed.remove(i);
@@ -1984,7 +2016,7 @@ impl eframe::App for App {
                     Page::Training => self.page_training(ui),
                     Page::Skills => self.page_skills(ui),
                     Page::Challenge => self.page_challenge(ui),
-                    Page::Rank => self.page_rank(ui),
+                    Page::Rank => self.page_ranked(ui),
                     Page::League => self.page_league(ui),
                     Page::Stats => self.page_stats(ui),
                     Page::Sensitivity => self.page_sensitivity(ui),

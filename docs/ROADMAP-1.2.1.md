@@ -37,7 +37,6 @@ released.
 ## Training
 - [ ] More training paths: per game and per skill (tracking, flicking, switching, movement,
       Minecraft), new scenarios and tests.
-- [ ] Rank mode and daily challenges reworked: clearer goals, streaks, rewards, progress.
 - [ ] Coach while you train: live analysis, calibrates and trains with you, saves as you go.
 
 ## Audio (Windows)
@@ -45,6 +44,57 @@ released.
 - [ ] More voice modes and settings; push to talk and the virtual microphone checked again.
 - [ ] Partner apps installed from inside the app in one click: VB-CABLE, Raw Accel (already),
       others as needed, each from its official source with checks.
+
+## Home banner
+- [x] Arrows always visible and working (bigger click areas, left/right keys while pointing at it);
+      an arrow always moves the way it points.
+- [x] The art keeps moving whenever the window can be seen (not only on hover); every slide has its
+      own calm loop; it rests when the window is hidden or minimised.
+
+## Owner
+- [x] "Admin" in the sidebar only for admin accounts (the server decides); opens AimJuster Admin
+      if it's on this PC. The admin program is never part of AimJuster.
+
+## Ranked, levels and rewards
+- [ ] Rank mode with tiers and divisions: Iron 1-5 and the named tiers (Novice, Apprentice,
+      Marksman, Sharpshooter and up), each with divisions.
+- [ ] XP and levels from every round, more from ranked; level-up moments.
+- [ ] Daily streak that really works (kept, broken, saved), rewards, daily challenges.
+- [ ] Reward system that makes you come back (unlocks, badges, goals), never pay-to-win.
+- [ ] Aim DNA card (shareable "Wrapped" of your aim style) and Challenge a friend (same round,
+      ghost crosshair) — his picks from the 5 ideas.
+
+## Feel and look
+- [ ] More animation, motion, feedback, haptics (controller rumble) and sounds, in the same style
+      for every design.
+- [ ] 3D tilt: cards and charts (like the active-profile direction chart) lean toward the mouse and
+      come forward on hover; on everywhere incl. the intro; a setting turns it off.
+- [ ] Game mode and every page simple and easy to understand.
+
+## Sign-in
+- [blocked] Sign in with Google: needs his Google OAuth client.
+- [blocked] Sign in with Discord: needs his Discord application.
+
+## Soundboard (Windows)
+- [ ] Many boards, sounds from MP3/WAV/OGG/FLAC and from videos (MP4 sound track), trim start and
+      end, a key bind per sound, plays into the virtual microphone and your headphones.
+      Uses Symphonia (MIT/Apache; his OK on 2026-12-04).
+
+## Audio (Windows), more
+- [ ] Very simple first screen; sets itself up; more settings and voice changers.
+- [ ] Game audio EQ for footsteps that really works on the app you pick (sound from which app,
+      play on which headphones, Bluetooth included).
+- [ ] VB-CABLE button: finds an installed or downloaded copy, or downloads it from the official
+      site, installs it and sets everything up. (Our own virtual microphone isn't possible: Windows
+      only loads Microsoft-signed audio drivers.)
+
+## Tutorials and video
+- [ ] A Tutorials page: guides and guide videos for every part (setup, training, calibration,
+      audio, profile, ranked).
+- [ ] A main motion video for the intro (optional to watch): title, what it shows, its language;
+      male English voice with subtitles that appear as he speaks, sounds and motion graphics in the
+      app's style. Made last, once 1.2.1 is built, using the vault and the tour screenshots.
+- [ ] After the video: join the Discord, star the repo.
 
 ## Help
 - [ ] More FAQ answers.

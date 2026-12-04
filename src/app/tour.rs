@@ -569,7 +569,7 @@ impl Tour {
                     app.page = Page::Rank;
                 }
                 if f > 12 {
-                    self.shoot(ctx, "44_aim_rank");
+                    self.shoot(ctx, "44_ranked");
                 }
             }
             49 => {

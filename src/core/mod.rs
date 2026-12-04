@@ -24,6 +24,7 @@ pub mod mousepad;
 pub mod pad;
 pub mod png;
 pub mod profile;
+pub mod progression;
 pub mod rawaccel;
 pub mod rng;
 pub mod sensconv;

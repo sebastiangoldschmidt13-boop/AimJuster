@@ -30,7 +30,7 @@ pub const STEPS: &[Step] = &[
     Step { title: "Make it feel like your game", body: "Open Calibrate and pick your game, mouse DPI and in-game sensitivity. Every round then turns exactly like your game.", target: Target::Nav(Page::Calibrate) },
     Step { title: "Train", body: "Open the Training path: levels with stars, from first flicks to mastery. Click a level to play it.", target: Target::Nav(Page::Training) },
     Step { title: "Skills and Minecraft", body: "Open Skills training: one skill at a time, plus Minecraft bridging and 1v1.", target: Target::Nav(Page::Skills) },
-    Step { title: "Compete", body: "Open Aim rank: four fixed rounds give you a rank. The daily challenge and the league are next to it.", target: Target::Nav(Page::Rank) },
+    Step { title: "Compete", body: "Open Ranked: five placement matches give you a division (Iron 1 to Grandmaster 5), then every match moves your rank points. The daily challenge and the league are next to it.", target: Target::Nav(Page::Rank) },
     Step { title: "See your progress", body: "Open Stats & progress: every round, your bests, and where your first clicks land.", target: Target::Nav(Page::Stats) },
     Step { title: "Make it yours", body: "Open Design: fifteen looks, colours, your crosshair and how the 3D room looks.", target: Target::Nav(Page::Design) },
     Step { title: "You're ready", body: "Play level 1 of the Training path to start. You can replay this tour any time from Settings.", target: Target::None },

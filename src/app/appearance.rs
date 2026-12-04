@@ -257,7 +257,7 @@ impl App {
                 egui::CollapsingHeader::new(crate::app::i18n::s("Each sound's own volume")).id_salt("sound-levels").show(ui, |ui| {
                     use super::feedback::Sfx;
                     egui::Grid::new("sound-levels-grid").num_columns(3).spacing([12.0, 4.0]).show(ui, |ui| {
-                        let rows: [(&str, Sfx); 6] = [("Hit", Sfx::Hit { combo: 0 }), ("Miss", Sfx::Miss), ("Round done", Sfx::Done), ("Stars", Sfx::Stars(3)), ("New best", Sfx::Best), ("Menu tick", Sfx::Tick)];
+                        let rows: [(&str, Sfx); 6] = [("Hit", Sfx::Hit { combo: 0 }), ("Miss", Sfx::Miss), ("Round done", Sfx::Done), ("Stars", Sfx::Stars(3)), ("New best, level up and rank", Sfx::Best), ("Menu tick", Sfx::Tick)];
                         for (name, sfx) in rows {
                             ui.label(crate::app::i18n::s(name));
                             let test = f.clone();
@@ -266,7 +266,7 @@ impl App {
                                 Sfx::Miss => &mut f.levels.miss,
                                 Sfx::Done => &mut f.levels.done,
                                 Sfx::Stars(_) => &mut f.levels.stars,
-                                Sfx::Best => &mut f.levels.best,
+                                Sfx::Best | Sfx::LevelUp | Sfx::Promote | Sfx::Demote | Sfx::Unlock => &mut f.levels.best,
                                 Sfx::Tick => &mut f.levels.ui,
                             };
                             let mut pct = (*lv * 100.0).round();

@@ -27,6 +27,14 @@ pub enum Sfx {
     Best,
     /// A soft tick for page changes and toggles.
     Tick,
+    /// A new level: a rising chord with a shimmer on top.
+    LevelUp,
+    /// Up a ranked division: a bold fanfare.
+    Promote,
+    /// Down a ranked division: two soft falling notes (never harsh).
+    Demote,
+    /// A badge or a finished quest: a bright two-note chime.
+    Unlock,
 }
 
 const RATE: u32 = 44_100;
@@ -143,6 +151,30 @@ fn synth(sfx: Sfx, style: HitSound) -> Vec<f32> {
             }
         }
         Sfx::Tick => tone(&mut v, 0.0, 2200.0, 0.02, 0.004, 0.18, 0.0),
+        Sfx::LevelUp => {
+            for (i, f) in [523.3, 659.3, 784.0, 1046.5].iter().enumerate() {
+                tone(&mut v, i as f32 * 0.07, *f, 0.6, 0.22, 0.3, 0.0);
+            }
+            for (i, f) in [2093.0, 2637.0, 3136.0].iter().enumerate() {
+                tone(&mut v, 0.3 + i as f32 * 0.05, *f, 0.35, 0.09, 0.12, 0.0);
+            }
+        }
+        Sfx::Promote => {
+            tone(&mut v, 0.0, 392.0, 0.25, 0.1, 0.35, 0.0);
+            tone(&mut v, 0.12, 523.3, 0.25, 0.1, 0.35, 0.0);
+            for f in [659.3, 784.0, 1046.5] {
+                tone(&mut v, 0.26, f, 0.9, 0.35, 0.28, 0.0);
+            }
+            click(&mut v, 0.01, 0.2, 9);
+        }
+        Sfx::Demote => {
+            tone(&mut v, 0.0, 493.9, 0.3, 0.12, 0.3, 0.0);
+            tone(&mut v, 0.16, 392.0, 0.45, 0.18, 0.28, 0.0);
+        }
+        Sfx::Unlock => {
+            tone(&mut v, 0.0, 1318.5, 0.3, 0.1, 0.32, 0.0);
+            tone(&mut v, 0.07, 1975.5, 0.4, 0.14, 0.28, 0.0);
+        }
     }
     // Normalise peaks so nothing clips at full volume.
     let peak = v.iter().fold(0.0f32, |a, s| a.max(s.abs()));
@@ -175,7 +207,7 @@ pub fn play(prefs: &FeedbackPrefs, sfx: Sfx) {
         Sfx::Miss => prefs.levels.miss,
         Sfx::Done => prefs.levels.done,
         Sfx::Stars(_) => prefs.levels.stars,
-        Sfx::Best => prefs.levels.best,
+        Sfx::Best | Sfx::LevelUp | Sfx::Promote | Sfx::Demote | Sfx::Unlock => prefs.levels.best,
         Sfx::Tick => prefs.levels.ui,
     };
     let vol = (prefs.volume.clamp(0.0, 1.0) * level.clamp(0.0, 1.0) * 10.0).round() as u8;

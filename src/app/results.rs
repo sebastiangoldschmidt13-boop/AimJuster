@@ -57,16 +57,16 @@ impl App {
         if !self.results.open {
             return false;
         }
-        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone())) else {
+        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone(), l.reward.clone())) else {
             self.results.open = false;
             return false;
         };
-        let (s, score, stars, best, rr) = last;
+        let (s, score, stars, best, rr, reward) = last;
         let acc = self.acc();
         let now = ctx.input(|i| i.time);
         let still = self.settings.reduce_motion || self.tour.is_some();
         let t = if still { 10.0 } else { now - self.results.since };
-        if t < 2.0 {
+        if t < 4.0 {
             ctx.request_repaint();
         }
         let prog = self.progress().clone();
@@ -77,8 +77,8 @@ impl App {
         let place = top.iter().position(|r| Some(r.0) == this_idx).map(|i| i + 1).unwrap_or(1);
         let rec = this_idx.and_then(|i| prog.history.get(i)).cloned().unwrap_or_default();
         let today = tr::day_of(&aimjuster::core::store::now_stamp());
-        let rank_round = tr::rank_rounds().iter().any(|r| r.id == s.id);
-        let next = next_level(&s);
+        let rank_round = s.id.starts_with("ranked-");
+        let next = if rank_round { None } else { next_level(&s) };
         let mut action: Option<u8> = None; // 1 again, 2 next, 3 back
         if !ctx.wants_keyboard_input() {
             ctx.input(|i| {
@@ -180,27 +180,22 @@ impl App {
                             ui.add_space(8.0);
                         }
                         ui.add_space(6.0);
+                        // Rewards: XP, level, ranked, streak, quests, badges.
+                        if let Some(rw) = &reward {
+                            let g = &prog.growth;
+                            match &rw.rank {
+                                Some(ch) => ui.columns(2, |c| {
+                                    super::growth_ui::reward_panel(&mut c[0], rw, g, t, acc);
+                                    super::growth_ui::rank_change_card(&mut c[1], ch, g, t);
+                                }),
+                                None => super::growth_ui::reward_panel(ui, rw, g, t, acc),
+                            }
+                            ui.add_space(10.0);
+                        }
                         ui.columns(2, |c| {
                             // Rank.
-                            card(&mut c[0], if rank_round { "Aim rank" } else { "Your rank here" }, |ui| {
-                                if rank_round {
-                                    match prog.rank_score() {
-                                        Some(rs) => {
-                                            let (ti, frac) = tr::tier(rs);
-                                            ui.label(RichText::new(super::i18n::t(tr::TIERS[ti].0)).font(strong_font(26.0)).color(Color32::from_rgb(240, 180, 70)));
-                                            let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 10.0), Sense::hover());
-                                            ui.painter().rect_filled(bar, 5.0, see_through(TEXT(), 0.1));
-                                            let mut f = bar;
-                                            f.set_width(bar.width() * frac as f32 * onboard::ease(((t - 0.5) / 0.8) as f32));
-                                            ui.painter().rect_filled(f, 5.0, Color32::from_rgb(240, 180, 70));
-                                            let nxt = tr::TIERS.get(ti + 1).map(|n| format!("{} {}", super::i18n::t("next:"), super::i18n::t(n.0))).unwrap_or_else(|| super::i18n::s("top tier"));
-                                            ui.label(RichText::new(format!("{:.0} {} · {nxt}", rs, super::i18n::t("rank points"))).size(12.5).color(DIM()));
-                                        }
-                                        None => {
-                                            ui.label(RichText::new(super::i18n::t("Play all four rank rounds to get your rank.")).color(DIM()));
-                                        }
-                                    }
-                                } else {
+                            card(&mut c[0], "Your rank here", |ui| {
+                                {
                                     ui.label(RichText::new(format!("#{place}")).font(strong_font(26.0)).color(acc));
                                     ui.label(RichText::new(format!("{} {}", super::i18n::t("of your runs on this exercise:"), runs.len())).size(12.5).color(DIM()));
                                     if let Some(b) = top.first() {
@@ -245,7 +240,7 @@ impl App {
                         });
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
-                            if primary(ui, "Play again  (R)", acc).clicked() {
+                            if primary(ui, if rank_round { "Next ranked match  (R)" } else { "Play again  (R)" }, acc).clicked() {
                                 action = Some(1);
                             }
                             if next.is_some() && secondary(ui, "Next level  (N)").clicked() {
@@ -263,7 +258,13 @@ impl App {
         match action {
             Some(1) => {
                 self.results.open = false;
-                self.start_scenario(s);
+                if rank_round {
+                    // A new ranked match (fresh targets), not a replay of this one.
+                    let n = self.progress().growth.ranked.matches;
+                    self.start_scenario(aimjuster::core::progression::ranked_match(n));
+                } else {
+                    self.start_scenario(s);
+                }
             }
             Some(2) => {
                 self.results.open = false;
