@@ -200,6 +200,87 @@ pub fn refresh(refresh_token: &str, now: f64) -> Result<Session, String> {
     session_from(&v, now).ok_or_else(|| "The server's answer was incomplete.".into())
 }
 
+/// Upload a profile picture to the player's own folder in the "profile-media" bucket and return
+/// its public address. `name` is a plain file name; the file goes through a temporary copy so its
+/// bytes never pass through the command line.
+pub fn upload_media(user_id: &str, name: &str, bytes: &[u8], mime: &str, token: &str) -> Result<String, String> {
+    use std::io::Write;
+    if !super::profile::is_uuid(user_id) || name.contains(['/', '\\', ':']) || name.contains("..") || name.is_empty() {
+        return Err("bad file name".into());
+    }
+    let tmp = std::env::temp_dir().join(format!("aimjuster-upload-{}-{name}", std::process::id()));
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    let object = format!("profile-media/{user_id}/{name}");
+    let mut cfg = String::new();
+    cfg.push_str(&format!("url = {}\n", quote(&format!("{URL}/storage/v1/object/{object}"))));
+    cfg.push_str("request = \"POST\"\n");
+    for h in [format!("apikey: {KEY}"), format!("Authorization: Bearer {token}"), format!("Content-Type: {mime}"), "x-upsert: true".to_string(), "User-Agent: AimJuster".to_string()] {
+        cfg.push_str(&format!("header = {}\n", quote(&h)));
+    }
+    cfg.push_str(&format!("data-binary = {}\n", quote(&format!("@{}", tmp.display()))));
+    cfg.push_str("silent\nshow-error\nmax-time = 60\nwrite-out = \"\\n%{http_code}\"\n");
+    let mut cmd = std::process::Command::new(curl_path());
+    cmd.args(["-q", "-K", "-"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let result = (|| {
+        let mut child = cmd.spawn().map_err(|e| format!("curl didn't start ({e})"))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(cfg.as_bytes()).map_err(|e| e.to_string())?;
+        }
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let (body, code) = text.rsplit_once('\n').unwrap_or(("", text.as_str()));
+        match code.trim().parse::<u16>().unwrap_or(0) {
+            200 | 201 => Ok(format!("{URL}/storage/v1/object/public/{object}")),
+            0 => Err(format!("Couldn't reach the AimJuster server: {}", String::from_utf8_lossy(&out.stderr).trim())),
+            c => Err(format!("upload refused ({c}): {}", err_text(body))),
+        }
+    })();
+    let _ = std::fs::remove_file(&tmp);
+    result
+}
+
+/// Download a profile picture, only from AimJuster's own picture storage (max 3 MB).
+pub fn download_media(url: &str) -> Result<Vec<u8>, String> {
+    let prefix = format!("{URL}/storage/v1/object/public/profile-media/");
+    if !url.starts_with(&prefix) || url.contains("..") || url.len() > 300 {
+        return Err("not an AimJuster picture".into());
+    }
+    let tmp = std::env::temp_dir().join(format!("aimjuster-download-{}-{}", std::process::id(), url.len()));
+    let cfg = format!("url = {}\noutput = {}\nsilent\nshow-error\nfail\nmax-time = 40\nmax-filesize = 3145728\n", quote(url), quote(&tmp.display().to_string()));
+    let mut cmd = std::process::Command::new(curl_path());
+    cmd.args(["-q", "-K", "-"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("curl didn't start ({e})"))?;
+    {
+        use std::io::Write;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(cfg.as_bytes()).map_err(|e| e.to_string())?;
+        }
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let r = if out.status.success() { std::fs::read(&tmp).map_err(|e| e.to_string()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) };
+    let _ = std::fs::remove_file(&tmp);
+    r
+}
+
+/// Change your username (server rules: 3-20 letters, numbers or _, not taken, every 30 days).
+pub fn change_username(new_name: &str, token: &str) -> Result<String, String> {
+    match request("POST", "/rest/v1/rpc/change_username", Some(token), Some(&serde_json::json!({ "new_name": new_name.trim() }))) {
+        Ok((200, body)) => Ok(serde_json::from_str::<String>(&body).unwrap_or_else(|_| new_name.trim().to_string())),
+        Ok((_, body)) => Err(err_text(&body)),
+        Err(e) => Err(e),
+    }
+}
+
 /// Is this signed-in account on the server's admin list? (false on any error.)
 pub fn is_admin(access_token: &str) -> bool {
     matches!(request("POST", "/rest/v1/rpc/admin_check", Some(access_token), Some(&serde_json::json!({}))), Ok((200, body)) if body.trim() == "true")

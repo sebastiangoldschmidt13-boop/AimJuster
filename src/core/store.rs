@@ -392,6 +392,94 @@ pub struct LocalProfile {
     pub bio: String,
     pub avatar: u8,
     pub banner: u8,
+    /// Your own pictures: file names in <data>/profile ("" = the drawn avatar / gradient banner).
+    pub avatar_file: String,
+    pub banner_file: String,
+    pub links: Vec<ProfileLink>,
+    pub fav_games: Vec<FavGame>,
+    /// Which stats the profile shows, in order (see `SHOWCASE`).
+    pub showcase: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProfileLink {
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FavGame {
+    pub game: String,
+    pub hours: u32,
+}
+
+/// Everything a profile can show, (id, label). The first six are the default.
+pub const SHOWCASE: [(&str, &str); 10] = [
+    ("rank", "Ranked"),
+    ("level", "Level"),
+    ("rounds", "Rounds"),
+    ("time", "Time trained"),
+    ("stars", "Stars"),
+    ("streak", "Day streak"),
+    ("best", "Best score"),
+    ("badges", "Badges"),
+    ("matches", "Ranked matches"),
+    ("winrate", "Ranked wins"),
+];
+
+pub fn default_showcase() -> Vec<String> {
+    SHOWCASE.iter().take(6).map(|s| s.0.to_string()).collect()
+}
+
+/// A link as typed, made safe: https only (http is upgraded, a bare "site.com/x" gets https://),
+/// a real host name, no spaces or quotes, at most 200 characters. None if it can't be a link.
+pub fn clean_link(input: &str) -> Option<String> {
+    let t = input.trim();
+    if t.is_empty() || t.len() > 200 || t.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '<' | '>' | '\\' | '`')) {
+        return None;
+    }
+    let lower = t.to_ascii_lowercase();
+    let rest = if let Some(r) = lower.strip_prefix("https://") {
+        &t[t.len() - r.len()..]
+    } else if let Some(r) = lower.strip_prefix("http://") {
+        &t[t.len() - r.len()..]
+    } else if lower.contains("://") || lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("file:") {
+        return None;
+    } else {
+        t
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let ok_host = host.len() >= 4
+        && host.contains('.')
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && !host.contains("..")
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        && host.rsplit('.').next().map(|tld| tld.len() >= 2 && tld.chars().all(|c| c.is_ascii_alphabetic())).unwrap_or(false);
+    if !ok_host {
+        return None;
+    }
+    let url = format!("https://{rest}");
+    (url.len() <= 200).then_some(url)
+}
+
+/// The site a link goes to, as a short name ("Discord", "YouTube", ... or the host).
+pub fn link_label(url: &str) -> String {
+    let host = url.trim_start_matches("https://").split(['/', '?', '#']).next().unwrap_or("").trim_start_matches("www.").to_ascii_lowercase();
+    let known = [
+        ("discord.gg", "Discord"), ("discord.com", "Discord"), ("youtube.com", "YouTube"), ("youtu.be", "YouTube"),
+        ("twitch.tv", "Twitch"), ("tiktok.com", "TikTok"), ("x.com", "X"), ("twitter.com", "X"), ("instagram.com", "Instagram"),
+        ("steamcommunity.com", "Steam"), ("linktr.ee", "Linktree"), ("github.com", "GitHub"), ("kick.com", "Kick"),
+        ("reddit.com", "Reddit"), ("4fund.com", "4Fund"), ("patreon.com", "Patreon"), ("ko-fi.com", "Ko-fi"),
+    ];
+    for (h, name) in known {
+        if host == h || host.ends_with(&format!(".{h}")) {
+            return name.to_string();
+        }
+    }
+    host.chars().take(24).collect()
 }
 
 /// A rebindable app shortcut: an egui key name ("B", "F1", ",") and its modifiers.
@@ -519,6 +607,21 @@ impl Settings {
         s.profile.bio = s.profile.bio.chars().take(160).collect();
         s.profile.avatar %= 64;
         s.profile.banner %= 64;
+        // Pictures are plain file names inside the profile folder; links must be safe https.
+        for f in [&mut s.profile.avatar_file, &mut s.profile.banner_file] {
+            if f.contains(['/', '\\', ':']) || f.contains("..") || f.len() > 80 {
+                f.clear();
+            }
+        }
+        s.profile.links = s.profile.links.iter().filter_map(|l| clean_link(&l.url).map(|url| ProfileLink { label: l.label.chars().take(24).collect(), url })).take(6).collect();
+        s.profile.fav_games.retain(|g| !g.game.trim().is_empty());
+        s.profile.fav_games.truncate(5);
+        for g in &mut s.profile.fav_games {
+            g.game = g.game.chars().take(40).collect();
+            g.hours = g.hours.min(100_000);
+        }
+        s.profile.showcase.retain(|id| SHOWCASE.iter().any(|x| x.0 == id));
+        s.profile.showcase.dedup();
         // A custom font is only ever a bare file name inside the fonts folder.
         if let Some(f) = s.layout.font.strip_prefix("file:") {
             if f.is_empty() || f.contains(['/', '\\', ':']) || f.contains("..") {
@@ -877,6 +980,40 @@ pub fn now_stamp() -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
     format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", y, m, d, rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+#[cfg(test)]
+mod profile_link_tests {
+    use super::*;
+
+    #[test]
+    fn links_are_cleaned_to_safe_https() {
+        assert_eq!(clean_link("https://discord.gg/abc").as_deref(), Some("https://discord.gg/abc"));
+        assert_eq!(clean_link("http://youtube.com/@me").as_deref(), Some("https://youtube.com/@me"));
+        assert_eq!(clean_link("  linktr.ee/FrSpeefe ").as_deref(), Some("https://linktr.ee/FrSpeefe"));
+        for bad in ["javascript:alert(1)", "data:text/html,x", "file:///c:/x", "ftp://x.com", "https://", "https://localhost", "https://exa mple.com", "https://x..com", "https://a.b\"<", "https://1.2.3.4", ""] {
+            assert_eq!(clean_link(bad), None, "{bad}");
+        }
+        assert_eq!(clean_link(&format!("https://x.com/{}", "a".repeat(300))), None);
+        assert_eq!(link_label("https://www.youtube.com/@me"), "YouTube");
+        assert_eq!(link_label("https://discord.gg/x"), "Discord");
+        assert_eq!(link_label("https://my-site.dev/a"), "my-site.dev");
+    }
+
+    #[test]
+    fn profile_pictures_stay_inside_their_folder() {
+        let d = std::env::temp_dir().join(format!("aimjuster-profile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("settings.json"), r#"{"profile": {"avatar_file": "..\\..\\evil.png", "banner_file": "banner-1.gif", "links": [{"url": "javascript:x"}, {"url": "twitch.tv/me"}], "showcase": ["rank", "nope", "level"]}}"#).unwrap();
+        let s = Settings::load(&d);
+        assert_eq!(s.profile.avatar_file, "");
+        assert_eq!(s.profile.banner_file, "banner-1.gif");
+        assert_eq!(s.profile.links.len(), 1);
+        assert_eq!(s.profile.links[0].url, "https://twitch.tv/me");
+        assert_eq!(s.profile.showcase, vec!["rank".to_string(), "level".to_string()]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
 
 #[cfg(test)]

@@ -923,6 +923,21 @@ impl Tour {
                             app.settings.profile.bio = "Aim trainer dev. Flicks over everything.".into();
                             app.settings.profile.avatar = 1;
                             app.settings.profile.banner = 1;
+                            // Own pictures (a made-up animated avatar and a picture banner),
+                            // links and favourite games, so the shot shows what a profile can be.
+                            if let Some((av, bn)) = super::profile_media::sample_pictures(&app.dir) {
+                                app.settings.profile.avatar_file = av;
+                                app.settings.profile.banner_file = bn;
+                            }
+                            app.settings.profile.links = vec![
+                                aimjuster::core::store::ProfileLink { label: "Discord".into(), url: aimjuster::DISCORD_URL.into() },
+                                aimjuster::core::store::ProfileLink { label: "Linktree".into(), url: "https://linktr.ee/FrSpeefe".into() },
+                            ];
+                            app.settings.profile.fav_games = vec![
+                                aimjuster::core::store::FavGame { game: "VALORANT".into(), hours: 640 },
+                                aimjuster::core::store::FavGame { game: "Minecraft".into(), hours: 1200 },
+                                aimjuster::core::store::FavGame { game: "Counter-Strike 2".into(), hours: 310 },
+                            ];
                         }
                     }
                     app.scroll_frac = Some(0.0);

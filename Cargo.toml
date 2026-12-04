@@ -38,6 +38,12 @@ nnnoiseless = { version = "0.5", default-features = false }
 # AimJuster's own voice isolation (spectral noise print) runs on an FFT; already pulled in by
 # nnnoiseless (MIT / Apache-2.0).
 rustfft = "6"
+# Profile pictures: PNG, JPEG, GIF and WebP (animated GIF / WebP play). Already used by eframe;
+# only the decoders are switched on (MIT / Apache-2.0).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Soundboard: reads MP3, WAV, OGG Vorbis, FLAC and the sound track of MP4 / M4A videos
+# (MPL-2.0; owner's OK 2026-12-04).
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "ogg", "vorbis", "flac", "pcm", "isomp4", "aac"] }
 
 # Windows audio: microphone in, cleaned voice out to a virtual cable, the app mixer and the
 # default-device switch. cpal is cross-platform but only Windows uses the audio page.

@@ -34,6 +34,11 @@ impl App {
                 self.offer_import(path.clone());
                 continue;
             }
+            // Editing the profile: a picture dropped on the window becomes the avatar or banner.
+            if self.page == super::Page::Profile && self.profile.editing && [".png", ".jpg", ".jpeg", ".gif", ".webp"].iter().any(|e| lower.ends_with(e)) {
+                self.profile_drop(ctx, &path);
+                continue;
+            }
             if lower.ends_with(".png") {
                 if std::fs::metadata(&path).map(|m| m.len() > 4 * 1024 * 1024).unwrap_or(true) {
                     self.toast(crate::app::i18n::s("That picture is too big to be a skin."), WARN);

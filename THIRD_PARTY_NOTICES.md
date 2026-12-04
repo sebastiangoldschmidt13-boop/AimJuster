@@ -87,6 +87,11 @@ audio to it once you have installed it. AimJuster does not ship or install it.
 | windows (Microsoft's Windows API bindings) | MIT OR Apache-2.0 |
 | serde, serde_json | MIT OR Apache-2.0 |
 | dirs, dirs-sys | MIT OR Apache-2.0 |
+| image, gif, zune-jpeg, zune-core, image-webp, png (profile pictures and animated GIF / WebP) | MIT OR Apache-2.0 (zune-*: also Zlib) |
+| symphonia and its codecs (soundboard: MP3, WAV, OGG Vorbis, FLAC, MP4/M4A sound tracks) | MPL-2.0 |
+
+Symphonia is under the Mozilla Public License 2.0 (<https://www.mozilla.org/MPL/2.0/>). AimJuster
+uses it unchanged; its source is at <https://github.com/pdeljanov/Symphonia> and on crates.io.
 
 The full list of crates and versions is in `Cargo.lock`; `cargo license` (from the cargo-license
 tool) prints each one's licence.

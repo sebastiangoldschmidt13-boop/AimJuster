@@ -332,7 +332,8 @@ impl App {
             painter.circle_filled(r.right_top() + vec2(-r.width() * 0.18, r.height() * 0.1), r.height() * 0.9, soft(Color32::WHITE, 0.05 * alpha));
             let art_r = Rect::from_min_max(pos2(r.left() + r.width() * 0.56, r.top()), r.right_bottom());
             art(&painter, art_r, s.art, drift);
-            let pad = 26.0;
+            // Clear of the left arrow.
+            let pad = 62.0;
             let text_w = r.width() * 0.52 - pad;
             let mut y = r.top() + pad - 4.0;
             let tag = painter.layout_no_wrap(super::i18n::s(s.tag), FontId::proportional(11.5), Color32::WHITE);

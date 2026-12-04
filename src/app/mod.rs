@@ -22,6 +22,7 @@ pub mod training_page;
 #[cfg(windows)]
 pub mod driver_files;
 pub mod feedback;
+pub mod filepick;
 pub mod gunsprites;
 pub mod growth_ui;
 pub mod i18n;
@@ -34,6 +35,7 @@ pub mod layout_page;
 pub mod home_quick;
 pub mod live;
 pub mod profile;
+pub mod profile_media;
 pub mod onboard;
 pub mod promo;
 pub mod results;
