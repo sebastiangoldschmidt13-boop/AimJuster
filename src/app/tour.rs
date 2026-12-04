@@ -1079,7 +1079,7 @@ impl Tour {
                 // The Aim DNA card from the sample training.
                 if f == 1 {
                     app.training.progress = Some(super::training_page::sample_progress());
-                    app.settings.profile.name = "FrSpeefe".into();
+                    app.settings.profile.name = "Player".into();
                     app.open_aim_dna();
                     self.round_started = Some(Instant::now());
                 }
@@ -1108,7 +1108,7 @@ impl Tour {
             114 => {
                 // The Friends page with sample friends and a chat (nothing goes to the server).
                 if f == 1 {
-                    app.account.session = Some(super::online::Session { user_id: "00000000-0000-4000-8000-000000000001".into(), username: "FrSpeefe".into(), email: String::new(), access_token: "tour".into(), refresh_token: String::new(), expires_at: f64::MAX });
+                    app.account.session = Some(super::online::Session { user_id: "00000000-0000-4000-8000-000000000001".into(), username: "Player".into(), email: String::new(), access_token: "tour".into(), refresh_token: String::new(), expires_at: f64::MAX });
                     app.friends.tour_sample("00000000-0000-4000-8000-000000000001");
                     app.page = Page::Friends;
                     app.scroll_frac = Some(0.0);
@@ -1122,8 +1122,26 @@ impl Tour {
                 }
             }
             115 => {
+                // The League page signed in, with sample friends this week (no server).
+                if f == 1 {
+                    let row = |n: &str, level: u8, points: i64, me: bool| super::league_online::Row { id: String::new(), username: n.into(), avatar: Some(1), level, points, me };
+                    app.league_online.rows = vec![row("trackgod", 1, 2140, false), row("Player", 1, 1710, true), row("flickqueen", 0, 1290, false), row("nova_aim", 0, 420, false)];
+                    app.league_online.loaded = true;
+                    app.page = Page::League;
+                    app.scroll_frac = Some(0.0);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, "95_league_friends");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            116 => {
                 app.account.session = None;
                 app.friends = Default::default();
+                app.league_online = Default::default();
                 self.step += 1;
                 self.frames = 0;
                 return;

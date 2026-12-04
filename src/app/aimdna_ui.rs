@@ -283,7 +283,10 @@ impl App {
             let mut y = card.top() + 74.0 * s;
             c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, "MY AIM DNA", 28.0 * s, true, Color32::from_white_alpha(205));
             y += 48.0 * s;
-            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, &name, 46.0 * s, true, Color32::WHITE);
+            // Long names shrink to stay on the card (usernames can be 20 characters).
+            let name_w = ui.fonts(|f| f.layout_no_wrap(name.clone(), strong_font(46.0 * s), Color32::WHITE).size().x);
+            let name_size = 46.0 * s * ((w - 70.0 * s) / name_w.max(1.0)).min(1.0);
+            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, &name, name_size, true, Color32::WHITE);
             match &dna {
                 Some(d) => {
                     y += 76.0 * s;

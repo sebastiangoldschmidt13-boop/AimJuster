@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The welcome screen (first start, or "Sign in" from Settings): sign in with email and password,
 //! create an account (username, email, password), or continue as a guest. Guests train fully
-//! offline; only signed-in players are ranked and appear on leaderboards. Also the Account card
+//! offline; an account adds friends, chat, the friends league and an online profile. Also the Account card
 //! in Settings and staying signed in across starts.
 
 use super::online::{self, Session};
@@ -202,7 +202,7 @@ impl App {
                 }
                 super::onboard::rise(ui, super::onboard::entrance(now, since, 0.1, still), |ui| {
                     ui.label(RichText::new(crate::app::i18n::s("Welcome to AimJuster")).font(strong_font(28.0)));
-                    ui.label(RichText::new(crate::app::i18n::s("Sign in to get ranked, join leaderboards and add friends. Or train as a guest.")).color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("Sign in to add friends, chat and join the friends league. Or train as a guest: everything else works the same.")).color(DIM()));
                 });
                 ui.add_space(16.0);
             });
@@ -324,7 +324,7 @@ impl App {
                     self.account.password.clear();
                     self.account.password2.clear();
                 }
-                ui.label(RichText::new(crate::app::i18n::s("Guests train fully offline but aren't ranked or on leaderboards. You can sign in any time in Settings.")).size(12.0).color(FAINT()));
+                ui.label(RichText::new(crate::app::i18n::s("Guests get every training mode, ranked and stats, all offline. Friends, chat and an online profile need an account; you can sign in any time in Settings.")).size(12.0).color(FAINT()));
                 ui.add_space(6.0);
                 ui.label(RichText::new(crate::app::i18n::s("Your password goes straight to the account server (Supabase) and is never stored by AimJuster.")).size(11.5).color(FAINT()));
             });
@@ -368,7 +368,7 @@ impl App {
                     ui.label(RichText::new(crate::app::i18n::s("Signing you in…")).color(DIM()));
                 }
                 _ => {
-                    ui.label(RichText::new(crate::app::i18n::s("You're playing as a guest: everything works offline, but you aren't ranked or on leaderboards.")).color(DIM()));
+                    ui.label(RichText::new(crate::app::i18n::s("You're playing as a guest: all training and ranked work offline. Sign in to add friends, chat and join the friends league.")).color(DIM()));
                     if primary(ui, "Sign in or create an account", acc).clicked() {
                         self.account.open = true;
                         self.account.msg = None;

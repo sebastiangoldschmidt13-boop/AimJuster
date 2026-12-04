@@ -10,7 +10,7 @@ use egui::RichText;
 pub const FAQ: &[(&str, &[(&str, &str)])] = &[
     ("Getting started", &[
         ("What does AimJuster do?", "It measures where your flicks land in every direction and builds a profile that cancels your steady overshoot, then trains your aim in a 3D room that turns exactly like your game, with levels for six games, movement, tracking and Minecraft practice."),
-        ("Do I need an account?", "No. Everything works as a guest and stays on your PC. An account only adds online features (profile, friends, leaderboards) and can be made later."),
+        ("Do I need an account?", "No. Everything works as a guest and stays on your PC. An account only adds online features (profile, friends, chat, the friends league) and can be made later."),
         ("Where are my settings and rounds saved?", "In AimJuster's data folder on your PC (Windows: %APPDATA%\\AimJuster). Settings → Save & share your settings exports everything into one file you can import on another PC."),
         ("How do I see the tour or the setup again?", "Settings → Sound, rumble and effects → Replay the tour, or Run the quick setup again."),
     ]),

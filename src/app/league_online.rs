@@ -87,8 +87,12 @@ impl App {
             }
         }
         let Some(s) = self.account.session.clone() else {
-            self.league_online.rows.clear();
-            self.league_online.loaded = false;
+            // Signed out: forget what was sent, so the next account reports its own points.
+            if self.league_online.loaded || self.league_online.sent != (-1, -1) {
+                self.league_online.rows.clear();
+                self.league_online.loaded = false;
+                self.league_online.sent = (-1, -1);
+            }
             return;
         };
         if self.tour.is_some() || !super::profile::is_uuid(&s.user_id) || self.league_online.rx.is_some() {

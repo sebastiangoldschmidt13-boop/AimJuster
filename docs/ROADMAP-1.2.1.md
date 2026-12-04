@@ -70,12 +70,23 @@ reviews and tests, I fix, and only on his go is it released.
 
 ## Help and tutorials
 - [x] Tutorials page (10 guides with buttons) and 16 new FAQ answers.
-- [ ] The narrated video tour (male English voice, subtitles) for the intro and Tutorials: made
-      last, once 1.2.1 is final. Voice: Windows' built-in voice (free, sounds computer-made) or a
-      voice service account (natural).
+- [x] The narrated video tour: 76 s, male English voice (Piper, offline), subtitles, effects, no
+      music; opened from Tutorials and the end of quick setup. Scenes with sample players say
+      "Example data". The file sits next to AimJuster.exe in the test copy; on release it must be
+      uploaded as the asset AimJuster-video-tour.mp4, or installed copies open a dead link.
+- [x] Animated release banner (GIF and MP4) for the 1.2.1 release notes.
 
 ## Languages
 - [ ] The new 1.2.1 text in the other 24 languages (English shows until then).
+
+## Friends and league (server, live)
+- [x] Friends: find by username, requests, online status, chat, remove, block, report; tested
+      over HTTPS with temporary accounts (deleted after).
+- [x] Online or invisible, and pop-ups when a friend comes online or writes (Settings, Profile).
+- [x] League without bots: weekly goals to move up or stay; signed in, a Friends table with real
+      friends only (the results screen's Friends tab too).
+- [x] 3D Aim DNA card that follows the mouse, six styles (also on the Design page).
+- [x] Scrolling fixed on every page.
 
 ## Everywhere
 - [~] Bug fixes found while testing: streak counted earlier-dated rounds (fixed), placement rows
