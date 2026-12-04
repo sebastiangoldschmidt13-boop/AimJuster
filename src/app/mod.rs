@@ -67,6 +67,7 @@ pub mod tray;
 pub mod updates;
 pub mod winsettings;
 pub mod tutorial;
+pub mod tutorials;
 
 use aimjuster::core::analysis::{AnalysisConfig, TrialRecord};
 use aimjuster::core::calibrate::{self, CalibrationResult};
@@ -110,12 +111,13 @@ pub enum Page {
     Design,
     Profile,
     Settings,
+    Tutorials,
     Support,
     About,
 }
 
 impl Page {
-    const NAV: [(Page, &'static str); 27] = [
+    const NAV: [(Page, &'static str); 28] = [
         (Page::Home, "Home"),
         (Page::Training, "Training path"),
         (Page::Skills, "Skills training"),
@@ -141,6 +143,7 @@ impl Page {
         (Page::Design, "Design"),
         (Page::Settings, "Settings"),
         (Page::Profile, "Profile"),
+        (Page::Tutorials, "Tutorials"),
         (Page::Support, "Help & support"),
         (Page::About, "About"),
     ];
@@ -1219,7 +1222,7 @@ impl App {
             ("ANALYZE", &[Page::Stats, Page::Results, Page::Coach, Page::Verify]),
             ("MOUSE", &[Page::Apply, Page::Sensitivity, Page::Flick, Page::Presets]),
             ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller, Page::Audio, Page::Soundboard]),
-            ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Profile, Page::Settings, Page::Support, Page::About]),
+            ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Profile, Page::Settings, Page::Tutorials, Page::Support, Page::About]),
         ]
     }
 
@@ -1252,6 +1255,7 @@ impl App {
             Page::Settings => I::Gear,
             Page::Profile => I::User,
             Page::Support => I::Help,
+            Page::Tutorials => I::Path,
             Page::About => I::Info,
         }
     }
@@ -2064,6 +2068,7 @@ impl eframe::App for App {
                         self.page_soundboard(ui);
                     }
                     Page::Support => self.page_support(ui),
+                    Page::Tutorials => self.page_tutorials(ui),
                     Page::About => self.page_about(ui),
                 } }
                 // Controller readers run only while their page is open.

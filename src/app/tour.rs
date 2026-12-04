@@ -1090,6 +1090,21 @@ impl Tour {
                     }
                 }
             }
+            113 => {
+                // The Tutorials page.
+                if f == 1 {
+                    app.aimdna.open = false;
+                    app.page = Page::Tutorials;
+                    app.scroll_frac = Some(0.0);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, "93_tutorials");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
             108 => {
                 app.results.open = false;
                 app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();

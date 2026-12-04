@@ -25,6 +25,28 @@ pub const FAQ: &[(&str, &[(&str, &str)])] = &[
         ("Why should I train at my game's sensitivity?", "Muscle memory is the distance your hand moves for a turn. Set your game, DPI and sensitivity in the quick setup and every round turns exactly like your game."),
         ("Is the Minecraft 1v1 a real Minecraft server?", "No, it runs inside AimJuster with Minecraft 1.8's reach, knockback, sprint-hit and w-tap rules, so you can practise anywhere."),
     ]),
+    ("Ranked, levels and rewards", &[
+        ("How does ranked work?", "Play 5 placement matches to get a division (Iron 1 up to Sharpshooter 5 from placements). After that, every match compares your score with what your division expects: beat it and you gain rank points (RP), fall short and you lose some. 100 RP is a division; there are 9 tiers of 5 divisions, Iron 1 to Grandmaster 5."),
+        ("What is the shield after a promotion?", "Right after you move up a division, one bad match can't drop you straight back down: it takes your RP to 0 instead. The next loss counts normally."),
+        ("How do I get XP and levels?", "Every round gives XP: more for a good score, stars, a new best, ranked matches, the daily challenge, your first round of the day, a running streak and finished daily quests. Levels get a little longer each time."),
+        ("How does the day streak work?", "Train at least one round a day to keep it. Every 7 days in a row earns a freeze (up to 2): a freeze saves your streak for one missed day."),
+        ("What are daily quests?", "Three small goals a day (the same for everyone on that date), like playing 3 rounds or getting 2 stars. Each one gives extra XP when you finish it."),
+        ("What is a challenge code?", "After a round, Challenge a friend gives a code like AJ1-.... Your friend pastes it on the Training path page and plays exactly the same round (the same targets) to beat your score. It's just for fun: codes never count toward ranked."),
+    ]),
+    ("Audio, microphone and soundboard", &[
+        ("How do I get the clean microphone into Discord and games?", "On Audio & microphone press Install VB-CABLE for me (or install it from vb-audio.com), restart your PC, press Set it up for me, then pick \"CABLE Output\" as the microphone in Discord and your games."),
+        ("Is VB-CABLE safe? Why can't AimJuster make its own virtual microphone?", "VB-CABLE is free, used by most streamers and AimJuster checks its installer is signed by VB-Audio before running it. Windows only loads a new microphone through a signed audio driver, which is why AimJuster uses VB-CABLE instead of its own."),
+        ("How do I use the soundboard?", "Open Soundboard, add sounds (MP3, WAV, OGG, FLAC, or the sound from an MP4 / MOV / M4A video), trim them, give each one a key and press Start the soundboard. Sounds go into your microphone (others hear them) and your headphones."),
+        ("My soundboard key doesn't work in my game.", "Keys are Windows hot keys: if another program already uses that key, AimJuster tells you. A bound key goes to the soundboard instead of the game, so use keys you don't play with, like Ctrl + a number, the numpad or F13-F24."),
+        ("Can I make my own voice?", "Yes: pick Custom in the voice changer, set pitch, robot, echo, grit and the radio sound, name it and press Save as my voice. Your voices show under My voices; right-click one to delete it."),
+        ("Does the footsteps EQ work with Bluetooth headphones?", "Yes. It converts any sample format and rate, so Bluetooth headsets work. The game's sound has to come in through a second device (for example a second virtual cable) that you pick as the game sound input."),
+    ]),
+    ("Profile and sharing", &[
+        ("Can I use my own picture or a GIF?", "Yes: Profile → Edit profile → Upload a picture or GIF (or drop it on the window). PNG, JPEG, GIF and WebP work, and animated GIFs and WebPs play. Videos aren't supported; turn the clip into a GIF first."),
+        ("How do I change my name?", "Signed in: Profile → Edit profile → Name → Change name, once every 30 days. As a guest you can change it any time."),
+        ("What is my Aim DNA?", "Your aim style read from the rounds you've played: six traits and an archetype (like The Sniper or The Tracker). Open it from the results screen or your profile and press Save image to get a picture you can post."),
+        ("What does 3D hover do and can I turn it off?", "Cards lift and the charts and banner lean toward your mouse. Turn it off in Settings (it's also off with Fewer animations)."),
+    ]),
     ("Fair play and anti-cheat", &[
         ("Can AimJuster get me banned?", "AimJuster never reads a game's memory or screen, never aims or shoots for you and never presses keys in a game; its keyboard features switch off while a kernel anti-cheat game runs. Raw Accel is a Microsoft-signed driver many players use. Only AimJuster Driver needs Windows test-signing mode, which anti-cheat games refuse: leave it off if you play those."),
         ("Why is there no aim assist or recoil control?", "Those play the game for you and break every game's rules. AimJuster only measures and trains your own hand."),
