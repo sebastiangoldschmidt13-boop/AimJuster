@@ -189,6 +189,15 @@ impl App {
             self.design_ui.mirror_y = true;
         }
         let mut changed = false;
+        card(ui, "Aim DNA card", |ui| {
+            ui.label(RichText::new(crate::app::i18n::s("The style of your shareable Aim DNA card. It floats in 3D and follows your mouse.")).size(12.5).color(DIM()));
+            ui.add_space(4.0);
+            self.dna_style_picker(ui);
+            if secondary(ui, "Open my Aim DNA card").clicked() {
+                self.open_aim_dna();
+            }
+        });
+        ui.add_space(12.0);
         card(ui, "Crosshair", |ui| {
             ui.label(RichText::new(crate::app::i18n::s("Build it from lines like the shooters do, or paint your own pixel by pixel. Import a code from a game or export yours below.")).size(12.5).color(DIM()));
             ui.add_space(6.0);

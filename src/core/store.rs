@@ -184,6 +184,10 @@ pub struct Settings {
     pub voice: crate::core::voice::VoicePrefs,
     /// Soundboard: boards of sounds with keys, played into the virtual microphone and headphones.
     pub soundboard: crate::core::soundboard::SoundboardPrefs,
+    /// Friends: shown as online or invisible, and which messages pop up.
+    pub social: SocialPrefs,
+    /// The Aim DNA card's style id ("holo", "gold", "neon", "ice", "fire", "accent").
+    pub dna_style: String,
     /// Sounds, controller rumble, hit effects and using the app with a controller.
     pub feedback: FeedbackPrefs,
     /// First start: signed in, guest, or not chosen yet (the welcome screen asks).
@@ -405,6 +409,43 @@ pub struct LocalProfile {
     pub showcase: Vec<String>,
 }
 
+/// Friends: whether friends see you online, and which messages pop up.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SocialPrefs {
+    /// Friends see you online (off = invisible: you look offline).
+    pub visible: bool,
+    pub notify_online: bool,
+    pub notify_messages: bool,
+}
+
+impl Default for SocialPrefs {
+    fn default() -> Self {
+        SocialPrefs { visible: true, notify_online: true, notify_messages: true }
+    }
+}
+
+/// Seconds since an ISO 8601 time from the server ("2026-12-04T21:05:16.84+00:00"); None if it
+/// can't be read.
+pub fn seconds_since_iso(s: &str) -> Option<i64> {
+    let s = s.trim();
+    if s.len() < 19 {
+        return None;
+    }
+    let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    let (y, mo, d, h, mi, se) = (n(0, 4)?, n(5, 7)?, n(8, 10)?, n(11, 13)?, n(14, 16)?, n(17, 19)?);
+    let days = crate::core::training::days_from_civil(y, mo as u32, d as u32);
+    let mut t = days * 86400 + h * 3600 + mi * 60 + se;
+    let rest = s[19..].trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    if let Some(sign) = rest.chars().next().filter(|c| *c == '+' || *c == '-') {
+        let digits: String = rest[1..].chars().filter(|c| c.is_ascii_digit()).collect();
+        let off = digits.get(0..2).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0) * 3600 + digits.get(2..4).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0) * 60;
+        t -= if sign == '+' { off } else { -off };
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    Some((now - t).max(0))
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProfileLink {
@@ -582,6 +623,8 @@ impl Default for Settings {
             profile: LocalProfile::default(),
             voice: Default::default(),
             soundboard: Default::default(),
+            social: Default::default(),
+            dna_style: "holo".into(),
             feedback: FeedbackPrefs::default(),
             account_mode: AccountMode::Unset,
             room: RoomLook::default(),
@@ -991,6 +1034,16 @@ pub fn now_stamp() -> String {
 #[cfg(test)]
 mod profile_link_tests {
     use super::*;
+
+    #[test]
+    fn server_times_read_as_seconds_ago() {
+        assert!(seconds_since_iso("nope").is_none());
+        let s = seconds_since_iso("2026-01-01T00:00:00+00:00").unwrap();
+        let s2 = seconds_since_iso("2026-01-01T01:00:00.5+01:00").unwrap();
+        assert!((s - s2).abs() <= 1, "same moment in two time zones");
+        assert_eq!(seconds_since_iso("2999-01-01T00:00:00Z"), Some(0), "the future reads as now");
+        assert!(SocialPrefs::default().visible);
+    }
 
     #[test]
     fn links_are_cleaned_to_safe_https() {

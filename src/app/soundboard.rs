@@ -920,12 +920,43 @@ impl App {
                     ui.add(egui::TextEdit::singleline(&mut s.name).char_limit(40).desired_width(260.0));
                     ui.label(RichText::new(format!("{} {}", super::i18n::t("whole sound"), secs(s.length))).size(12.0).color(FAINT()));
                 });
-                // Waveform with the part that plays highlighted.
-                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 70.0), Sense::hover());
-                let pp = ui.painter_at(r);
+                // Waveform with the part that plays highlighted; drag the two handles to choose
+                // which part plays (or use the sliders below for exact times).
+                ui.label(RichText::new(super::i18n::t("CHOOSE THE PART THAT PLAYS: drag the handles")).size(11.0).strong().color(FAINT()));
+                let (r, wresp) = ui.allocate_exact_size(vec2(ui.available_width(), 84.0), Sense::click_and_drag());
+                let pp = ui.painter_at(r.expand(2.0));
                 pp.rect_filled(r, 8.0, see_through(TEXT(), 0.05));
-                let (st, en) = s.span();
                 let len = s.length.max(0.01);
+                let to_t = |x: f32| ((x - r.left()) / r.width()).clamp(0.0, 1.0) * len;
+                let drag_id = egui::Id::new(("sb-trim-drag", s.id));
+                if wresp.drag_started() {
+                    if let Some(pos) = wresp.interact_pointer_pos() {
+                        let (a, b) = s.span();
+                        let xa = r.left() + r.width() * a / len;
+                        let xb = r.left() + r.width() * b / len;
+                        // Grab whichever handle is nearer.
+                        let which: u8 = if (pos.x - xa).abs() <= (pos.x - xb).abs() { 1 } else { 2 };
+                        ui.ctx().data_mut(|d| d.insert_temp(drag_id, which));
+                    }
+                }
+                if wresp.dragged() {
+                    if let (Some(pos), Some(which)) = (wresp.interact_pointer_pos(), ui.ctx().data(|d| d.get_temp::<u8>(drag_id))) {
+                        let t = to_t(pos.x);
+                        let (a, b) = s.span();
+                        if which == 1 {
+                            s.start = t.min(b - 0.05).max(0.0);
+                        } else {
+                            s.end = t.max(a + 0.05).min(len);
+                        }
+                    }
+                }
+                if wresp.drag_stopped() {
+                    ui.ctx().data_mut(|d| d.remove::<u8>(drag_id));
+                }
+                if wresp.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                }
+                let (st, en) = s.span();
                 let x0 = r.left() + r.width() * st / len;
                 let x1 = r.left() + r.width() * en / len;
                 pp.rect_filled(Rect::from_min_max(egui::pos2(x0, r.top()), egui::pos2(x1, r.bottom())), 6.0, see_through(acc, 0.14));
@@ -939,6 +970,16 @@ impl App {
                 if let Some(k) = playing.get(&s.id) {
                     let x = x0 + (x1 - x0) * k;
                     pp.line_segment([egui::pos2(x, r.top()), egui::pos2(x, r.bottom())], Stroke::new(2.0, TEXT()));
+                }
+                // The two handles: a bar with a grip and its time.
+                for (x, t) in [(x0, st), (x1, en)] {
+                    pp.line_segment([egui::pos2(x, r.top()), egui::pos2(x, r.bottom())], Stroke::new(3.0, acc));
+                    let grip = Rect::from_center_size(egui::pos2(x, r.center().y), vec2(12.0, 26.0));
+                    pp.rect_filled(grip, 4.0, acc);
+                    for dy in [-6.0f32, 0.0, 6.0] {
+                        pp.line_segment([egui::pos2(x - 3.0, r.center().y + dy), egui::pos2(x + 3.0, r.center().y + dy)], Stroke::new(1.2, Color32::BLACK));
+                    }
+                    pp.text(egui::pos2(x, r.top() + 2.0), egui::Align2::CENTER_TOP, secs(t), egui::FontId::proportional(11.0), TEXT());
                 }
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(super::i18n::s("Start")).color(DIM()));
@@ -959,7 +1000,7 @@ impl App {
                         s.volume = v / 100.0;
                     }
                     ui.label(RichText::new(super::i18n::s("Key")).color(DIM()));
-                    let label = if self.soundboard.capture == Some(Capture::Sound(s.id)) { super::i18n::s("press a key… (Esc cancels)") } else if s.key.is_set() { s.key.label() } else { super::i18n::s("Set a key") };
+                    let label = if self.soundboard.capture == Some(Capture::Sound(s.id)) { super::i18n::s("press the keys together, e.g. Ctrl+Shift+1… (Esc cancels)") } else if s.key.is_set() { s.key.label() } else { super::i18n::s("Set a key or combination") };
                     if ui.button(label).clicked() {
                         self.soundboard.capture = Some(Capture::Sound(s.id));
                     }

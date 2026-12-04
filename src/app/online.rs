@@ -98,6 +98,11 @@ pub fn curl_path() -> std::path::PathBuf {
     std::path::PathBuf::from("curl")
 }
 
+/// The readable part of a server error answer.
+pub fn error_text(body: &str) -> String {
+    err_text(body)
+}
+
 fn err_text(body: &str) -> String {
     let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
     for k in ["msg", "error_description", "message", "error"] {

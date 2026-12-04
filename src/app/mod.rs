@@ -24,6 +24,7 @@ pub mod training_page;
 pub mod driver_files;
 pub mod feedback;
 pub mod filepick;
+pub mod friends;
 pub mod gunsprites;
 pub mod growth_ui;
 pub mod i18n;
@@ -92,6 +93,7 @@ pub enum Page {
     Challenge,
     Rank,
     League,
+    Friends,
     Stats,
     Sensitivity,
     Calibrate,
@@ -117,13 +119,14 @@ pub enum Page {
 }
 
 impl Page {
-    const NAV: [(Page, &'static str); 28] = [
+    const NAV: [(Page, &'static str); 29] = [
         (Page::Home, "Home"),
         (Page::Training, "Training path"),
         (Page::Skills, "Skills training"),
         (Page::Challenge, "Daily challenge"),
         (Page::Rank, "Ranked"),
         (Page::League, "League"),
+        (Page::Friends, "Friends"),
         (Page::Stats, "Stats & progress"),
         (Page::Sensitivity, "Sensitivity"),
         (Page::Calibrate, "Calibrate"),
@@ -341,6 +344,7 @@ pub struct App {
     pub promo: promo::PromoState,
     pub results: results::ResultsUi,
     pub aimdna: aimdna_ui::AimDnaUi,
+    pub friends: friends::FriendsUi,
     /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
     #[cfg(windows)]
     pub audio: audio_page::AudioUi,
@@ -542,6 +546,7 @@ impl App {
             promo: promo::PromoState::default(),
             results: results::ResultsUi::default(),
             aimdna: Default::default(),
+            friends: Default::default(),
             #[cfg(windows)]
             audio: Default::default(),
             #[cfg(windows)]
@@ -1218,7 +1223,7 @@ impl App {
     fn nav_sections() -> [(&'static str, &'static [Page]); 6] {
         [
             ("TRAIN", &[Page::Training, Page::Skills, Page::Calibrate]),
-            ("COMPETE", &[Page::Rank, Page::Challenge, Page::League]),
+            ("COMPETE", &[Page::Rank, Page::Challenge, Page::League, Page::Friends]),
             ("ANALYZE", &[Page::Stats, Page::Results, Page::Coach, Page::Verify]),
             ("MOUSE", &[Page::Apply, Page::Sensitivity, Page::Flick, Page::Presets]),
             ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller, Page::Audio, Page::Soundboard]),
@@ -1256,6 +1261,7 @@ impl App {
             Page::Profile => I::User,
             Page::Support => I::Help,
             Page::Tutorials => I::Path,
+            Page::Friends => I::Users,
             Page::About => I::Info,
         }
     }
@@ -1756,6 +1762,7 @@ impl eframe::App for App {
         // The clean microphone starts with the app if it was on.
         #[cfg(windows)]
         self.audio_autostart();
+        self.friends_tick(ctx);
         theme::set_tilt(self.settings.layout.tilt && !self.settings.reduce_motion && self.tour.is_none());
         #[cfg(windows)]
         self.soundboard_tick();
@@ -2005,6 +2012,7 @@ impl eframe::App for App {
             let w = (ui.available_width() - 16.0).clamp(600.0, 1080.0);
             // Each page keeps its own scroll position.
             let mut area = egui::ScrollArea::vertical().id_salt(format!("page-{:?}", self.page)).auto_shrink([false, false]);
+            let jump_applied = self.scroll_frac.is_some() || self.scroll_to_bottom;
             if self.scroll_to_bottom {
                 area = area.vertical_scroll_offset(self.max_scroll);
             } else if let Some(fr) = self.scroll_frac {
@@ -2069,6 +2077,7 @@ impl eframe::App for App {
                     }
                     Page::Support => self.page_support(ui),
                     Page::Tutorials => self.page_tutorials(ui),
+                    Page::Friends => self.page_friends(ui),
                     Page::About => self.page_about(ui),
                 } }
                 // Controller readers run only while their page is open.
@@ -2089,6 +2098,13 @@ impl eframe::App for App {
                 ui.add_space(30.0);
             });
             self.max_scroll = (out.content_size.y - out.inner_rect.height()).max(0.0);
+            // A jump to a place on the page (a button that opens a page part-way down) holds only
+            // until the page has settled; after that the mouse wheel scrolls again. (It used to
+            // hold forever outside the screenshot tour, which locked scrolling.)
+            if self.tour.is_none() && jump_applied && self.time - self.page_since > 0.3 {
+                self.scroll_frac = None;
+                self.scroll_to_bottom = false;
+            }
         });
         tutorial::show(self, ctx);
         // Toast.

@@ -345,6 +345,21 @@ impl App {
                             ui.label(RichText::new(&s.email).size(12.0).color(FAINT()));
                         });
                     });
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(crate::app::i18n::s("FRIENDS AND PRIVACY")).size(11.0).strong().color(FAINT()));
+                    let mut sp = self.settings.social.clone();
+                    ui.horizontal(|ui| {
+                        ui.selectable_value(&mut sp.visible, true, crate::app::i18n::s("● Online"));
+                        ui.selectable_value(&mut sp.visible, false, crate::app::i18n::s("○ Invisible"));
+                    });
+                    ui.label(RichText::new(crate::app::i18n::s(if sp.visible { "Friends see when you're online." } else { "You look offline to everyone; you still see your friends." })).size(12.0).color(DIM()));
+                    ui.checkbox(&mut sp.notify_online, crate::app::i18n::s("Tell me when a friend comes online"));
+                    ui.checkbox(&mut sp.notify_messages, crate::app::i18n::s("Tell me about new messages and friend requests"));
+                    if sp != self.settings.social {
+                        self.settings.social = sp;
+                        self.save_settings();
+                        self.friends.last_poll_reset();
+                    }
                     if secondary(ui, "Sign out").clicked() {
                         self.sign_out();
                     }

@@ -30,6 +30,37 @@ pub fn quit_requested() -> bool {
 pub fn take_toggle() -> bool {
     TOGGLE.swap(false, Ordering::SeqCst)
 }
+/// A Windows notification from the tray icon (when it's there): "a friend is online" while
+/// AimJuster is in the background.
+pub fn balloon(title: &str, text: &str) {
+    #[cfg(windows)]
+    {
+        use win::*;
+        let h = TRAY_HWND.load(Ordering::SeqCst);
+        if h == 0 {
+            return;
+        }
+        // SAFETY: modifies our own tray icon with valid, null-terminated text buffers.
+        unsafe {
+            let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+            nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+            nid.hWnd = h;
+            nid.uID = 1;
+            nid.uFlags = 0x10; // NIF_INFO
+            for (i, c) in text.encode_utf16().take(255).enumerate() {
+                nid.szInfo[i] = c;
+            }
+            for (i, c) in title.encode_utf16().take(63).enumerate() {
+                nid.szInfoTitle[i] = c;
+            }
+            nid.dwInfoFlags = 0x1; // NIIF_INFO
+            Shell_NotifyIconW(1, &mut nid); // NIM_MODIFY
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (title, text);
+}
+
 pub fn running() -> bool {
     TRAY_HWND.load(Ordering::SeqCst) != 0
 }
