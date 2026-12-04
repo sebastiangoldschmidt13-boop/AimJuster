@@ -304,8 +304,43 @@ impl VoiceEngine {
     }
 }
 
+/// Stereo linear resampler (keeps its place between callbacks).
+struct StereoResample {
+    step: f64,
+    pos: f64,
+    prev: (f32, f32),
+}
+
+impl StereoResample {
+    fn new(from: u32, to: u32) -> StereoResample {
+        StereoResample { step: from as f64 / to as f64, pos: 0.0, prev: (0.0, 0.0) }
+    }
+    /// Frames (l, r) in → interleaved l, r out at the new rate.
+    fn push(&mut self, x: &[(f32, f32)], out: &mut Vec<f32>) {
+        if (self.step - 1.0).abs() < 1e-9 {
+            for (l, r) in x {
+                out.push(*l);
+                out.push(*r);
+            }
+            return;
+        }
+        for &(l, r) in x {
+            while self.pos < 1.0 {
+                let k = self.pos as f32;
+                out.push(self.prev.0 + (l - self.prev.0) * k);
+                out.push(self.prev.1 + (r - self.prev.1) * k);
+                self.pos += self.step;
+            }
+            self.pos -= 1.0;
+            self.prev = (l, r);
+        }
+    }
+}
+
 /// The game audio path: a capture device (where the game's sound is routed) → EQ → your
-/// headphones, stereo.
+/// headphones, stereo. Any sample format and rate on either side (Bluetooth headsets are usually
+/// 16-bit and often not 48 kHz): sound is converted to 48 kHz for the EQ and back to the
+/// headphones' own rate.
 pub struct GameEqEngine {
     _streams: Vec<cpal::Stream>,
 }
@@ -320,44 +355,109 @@ impl GameEqEngine {
         let isup = in_dev.default_input_config().map_err(|e| e.to_string())?;
         let osup = out_dev.default_output_config().map_err(|e| e.to_string())?;
         let (ich, och) = (isup.channels() as usize, osup.channels() as usize);
-        if isup.sample_format() != cpal::SampleFormat::F32 || osup.sample_format() != cpal::SampleFormat::F32 {
-            return Err("Both devices need 32-bit float sound (set it in Windows sound settings).".into());
-        }
-        if isup.sample_rate() != osup.sample_rate() {
-            return Err("Both devices need the same sample rate (48000 Hz recommended in Windows sound settings).".into());
-        }
+        let (irate, orate) = (isup.sample_rate().0, osup.sample_rate().0);
+        let (ifmt, ofmt) = (isup.sample_format(), osup.sample_format());
         let q: Arc<Mutex<VecDeque<f32>>> = Arc::new(Mutex::new(VecDeque::new()));
-        let q2 = q.clone();
+        // In: any format → stereo frames → 48 kHz → EQ → queue (interleaved l, r).
+        let q_in = q.clone();
         let mut eq = GameEqChain::default();
-        let input_s = in_dev
-            .build_input_stream(&isup.into(), move |d: &[f32], _| {
-                let mut st: Vec<f32> = d.chunks(ich).flat_map(|f| [f[0], *f.get(1).unwrap_or(&f[0])]).collect();
-                let preset = prefs.lock().map(|p| if p.game_eq_on { p.game_eq } else { voice::GameEq::Flat }).unwrap_or_default();
-                eq.process(&mut st, preset);
-                if let Ok(mut q) = q2.lock() {
-                    q.extend(st);
-                    let over = q.len().saturating_sub(MAX_QUEUE * 2);
-                    q.drain(..over);
-                }
-            }, |e| eprintln!("game eq in: {e}"), None)
-            .map_err(|e| e.to_string())?;
-        let output_s = out_dev
-            .build_output_stream(&osup.into(), move |d: &mut [f32], _| {
-                let mut q = match q.lock() {
-                    Ok(q) => q,
-                    Err(_) => return,
-                };
-                for f in d.chunks_mut(och) {
-                    let (l, r) = (q.pop_front().unwrap_or(0.0), q.pop_front().unwrap_or(0.0));
+        let mut up = StereoResample::new(irate, 48_000);
+        let mut st: Vec<f32> = Vec::with_capacity(8192);
+        let mut frames: Vec<(f32, f32)> = Vec::with_capacity(4096);
+        let mut take = move |samples: &mut dyn Iterator<Item = f32>| {
+            frames.clear();
+            let all: Vec<f32> = samples.collect();
+            for f in all.chunks(ich.max(1)) {
+                frames.push((f[0], *f.get(1).unwrap_or(&f[0])));
+            }
+            st.clear();
+            up.push(&frames, &mut st);
+            let preset = prefs.lock().map(|p| if p.game_eq_on { p.game_eq } else { voice::GameEq::Flat }).unwrap_or_default();
+            eq.process(&mut st, preset);
+            if let Ok(mut q) = q_in.lock() {
+                q.extend(st.iter().copied());
+                let over = q.len().saturating_sub(MAX_QUEUE * 2);
+                q.drain(..over);
+            }
+        };
+        let ierr = |e| eprintln!("game eq in: {e}");
+        let icfg: cpal::StreamConfig = isup.into();
+        let input_s = match ifmt {
+            cpal::SampleFormat::F32 => in_dev.build_input_stream(&icfg, move |d: &[f32], _| take(&mut d.iter().copied()), ierr, None),
+            cpal::SampleFormat::I16 => in_dev.build_input_stream(&icfg, move |d: &[i16], _| take(&mut d.iter().map(|&x| x as f32 / 32768.0)), ierr, None),
+            cpal::SampleFormat::U16 => in_dev.build_input_stream(&icfg, move |d: &[u16], _| take(&mut d.iter().map(|&x| (x as f32 - 32768.0) / 32768.0)), ierr, None),
+            cpal::SampleFormat::I32 => in_dev.build_input_stream(&icfg, move |d: &[i32], _| take(&mut d.iter().map(|&x| x as f32 / 2_147_483_648.0)), ierr, None),
+            other => return Err(format!("The game sound device uses {other:?} samples, which AimJuster can't read yet.")),
+        }
+        .map_err(|e| e.to_string())?;
+        // Out: queue (48 kHz) → the headphones' rate → their format and channels.
+        let step = 48_000.0 / orate as f64;
+        let mut pos = 0.0f64;
+        let (mut a, mut b) = ((0.0f32, 0.0f32), (0.0f32, 0.0f32));
+        let mut next = move || -> (f32, f32) {
+            pos += step;
+            while pos >= 1.0 {
+                pos -= 1.0;
+                a = b;
+                b = q.lock().ok().map(|mut q| (q.pop_front().unwrap_or(0.0), q.pop_front().unwrap_or(0.0))).unwrap_or((0.0, 0.0));
+            }
+            let k = pos as f32;
+            (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k)
+        };
+        let oerr = |e| eprintln!("game eq out: {e}");
+        let ocfg: cpal::StreamConfig = osup.into();
+        let output_s = match ofmt {
+            cpal::SampleFormat::F32 => out_dev.build_output_stream(&ocfg, move |d: &mut [f32], _| {
+                for f in d.chunks_mut(och.max(1)) {
+                    let (l, r) = next();
                     for (i, x) in f.iter_mut().enumerate() {
                         *x = if i % 2 == 0 { l } else { r };
                     }
                 }
-            }, |e| eprintln!("game eq out: {e}"), None)
-            .map_err(|e| e.to_string())?;
+            }, oerr, None),
+            cpal::SampleFormat::I16 => out_dev.build_output_stream(&ocfg, move |d: &mut [i16], _| {
+                for f in d.chunks_mut(och.max(1)) {
+                    let (l, r) = next();
+                    for (i, x) in f.iter_mut().enumerate() {
+                        *x = ((if i % 2 == 0 { l } else { r }).clamp(-1.0, 1.0) * 32767.0) as i16;
+                    }
+                }
+            }, oerr, None),
+            cpal::SampleFormat::U16 => out_dev.build_output_stream(&ocfg, move |d: &mut [u16], _| {
+                for f in d.chunks_mut(och.max(1)) {
+                    let (l, r) = next();
+                    for (i, x) in f.iter_mut().enumerate() {
+                        *x = ((if i % 2 == 0 { l } else { r }).clamp(-1.0, 1.0) * 32767.0 + 32768.0) as u16;
+                    }
+                }
+            }, oerr, None),
+            other => return Err(format!("Your headphones use {other:?} samples, which AimJuster can't write yet.")),
+        }
+        .map_err(|e| e.to_string())?;
         input_s.play().map_err(|e| e.to_string())?;
         output_s.play().map_err(|e| e.to_string())?;
         Ok(GameEqEngine { _streams: vec![input_s, output_s] })
+    }
+}
+
+#[cfg(test)]
+mod stereo_tests {
+    use super::StereoResample;
+
+    #[test]
+    fn stereo_resampling_keeps_channels_apart_and_the_rate() {
+        // 44.1 kHz in → 48 kHz out: about 48000 frames from 44100, left and right kept apart.
+        let x: Vec<(f32, f32)> = (0..44_100).map(|_| (0.5, -0.25)).collect();
+        let mut r = StereoResample::new(44_100, 48_000);
+        let mut out = vec![];
+        r.push(&x, &mut out);
+        let frames = out.len() / 2;
+        assert!((frames as i64 - 48_000).abs() <= 2, "{frames}");
+        assert!(out.chunks(2).skip(2).all(|f| (f[0] - 0.5).abs() < 1e-6 && (f[1] + 0.25).abs() < 1e-6));
+        let mut same = StereoResample::new(48_000, 48_000);
+        let mut o2 = vec![];
+        same.push(&[(1.0, 2.0)], &mut o2);
+        assert_eq!(o2, vec![1.0, 2.0]);
     }
 }
 

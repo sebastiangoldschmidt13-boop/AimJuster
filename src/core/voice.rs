@@ -26,12 +26,24 @@ pub enum VoiceFx {
     Radio,
     Echo,
     Monster,
+    Chipmunk,
+    Giant,
+    Kid,
+    Alien,
+    Ghost,
+    Cave,
+    Stadium,
+    Demon,
+    Cyborg,
     /// Your own pitch / robot / echo values.
     Custom,
 }
 
 impl VoiceFx {
-    pub const ALL: [VoiceFx; 8] = [VoiceFx::Off, VoiceFx::Deep, VoiceFx::High, VoiceFx::Robot, VoiceFx::Radio, VoiceFx::Echo, VoiceFx::Monster, VoiceFx::Custom];
+    pub const ALL: [VoiceFx; 17] = [
+        VoiceFx::Off, VoiceFx::Deep, VoiceFx::High, VoiceFx::Robot, VoiceFx::Radio, VoiceFx::Echo, VoiceFx::Monster, VoiceFx::Chipmunk,
+        VoiceFx::Giant, VoiceFx::Kid, VoiceFx::Alien, VoiceFx::Ghost, VoiceFx::Cave, VoiceFx::Stadium, VoiceFx::Demon, VoiceFx::Cyborg, VoiceFx::Custom,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             VoiceFx::Off => "Off",
@@ -41,8 +53,47 @@ impl VoiceFx {
             VoiceFx::Radio => "Radio",
             VoiceFx::Echo => "Echo",
             VoiceFx::Monster => "Monster",
+            VoiceFx::Chipmunk => "Chipmunk",
+            VoiceFx::Giant => "Giant",
+            VoiceFx::Kid => "Kid",
+            VoiceFx::Alien => "Alien",
+            VoiceFx::Ghost => "Ghost",
+            VoiceFx::Cave => "Cave",
+            VoiceFx::Stadium => "Stadium",
+            VoiceFx::Demon => "Demon",
+            VoiceFx::Cyborg => "Cyborg",
             VoiceFx::Custom => "Custom",
         }
+    }
+}
+
+/// A voice you made (the Custom values, saved under a name).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct MyVoice {
+    pub name: String,
+    pub pitch: f32,
+    pub robot_hz: f32,
+    pub echo_ms: f32,
+    pub echo_feedback: f32,
+    pub radio: bool,
+    pub grit: f32,
+}
+
+impl MyVoice {
+    /// Save the current Custom values under `name`.
+    pub fn from_prefs(name: &str, p: &VoicePrefs) -> MyVoice {
+        MyVoice { name: name.trim().chars().take(24).collect(), pitch: p.pitch, robot_hz: p.robot_hz, echo_ms: p.echo_ms, echo_feedback: p.echo_feedback, radio: p.fx_radio, grit: p.fx_grit }
+    }
+    /// Put these values into Custom.
+    pub fn apply(&self, p: &mut VoicePrefs) {
+        p.fx = VoiceFx::Custom;
+        p.pitch = self.pitch.clamp(-12.0, 12.0);
+        p.robot_hz = self.robot_hz.clamp(0.0, 200.0);
+        p.echo_ms = self.echo_ms.clamp(0.0, 900.0);
+        p.echo_feedback = self.echo_feedback.clamp(0.0, 0.8);
+        p.fx_radio = self.radio;
+        p.fx_grit = self.grit.clamp(0.0, 1.0);
     }
 }
 
@@ -133,6 +184,11 @@ pub struct VoicePrefs {
     pub echo_ms: f32,
     pub echo_feedback: f32,
     pub fx_mix: f32,
+    /// Custom: a radio / walkie-talkie band and grit (warm distortion, 0-1).
+    pub fx_radio: bool,
+    pub fx_grit: f32,
+    /// Voices you made and saved by name.
+    pub my_voices: Vec<MyVoice>,
     pub ptt: Ptt,
     /// Windows virtual-key code for push-to-talk / push-to-mute (0x14 = Caps Lock by default
     /// is avoided; 0x56 = V).
@@ -186,6 +242,9 @@ impl Default for VoicePrefs {
             echo_ms: 0.0,
             echo_feedback: 0.3,
             fx_mix: 1.0,
+            fx_radio: false,
+            fx_grit: 0.0,
+            my_voices: Vec::new(),
             ptt: Ptt::Off,
             ptt_key: 0x56,
             monitor: false,
@@ -562,9 +621,12 @@ impl Chain {
             }
         }
         let (fx_low, fx_pres, fx_high) = match p.fx {
-            VoiceFx::Monster => (5.0, -2.0, -4.0),
+            VoiceFx::Monster | VoiceFx::Demon => (5.0, -2.0, -4.0),
             VoiceFx::Deep => (3.0, 0.0, -2.0),
-            VoiceFx::High => (-3.0, 1.0, 2.0),
+            VoiceFx::Giant => (4.0, 0.0, -3.0),
+            VoiceFx::High | VoiceFx::Chipmunk => (-3.0, 1.0, 3.0),
+            VoiceFx::Kid => (-2.0, 1.0, 2.0),
+            VoiceFx::Stadium => (1.0, 2.0, 0.0),
             _ => (0.0, 0.0, 0.0),
         };
         self.eq[0].set_shelf(150.0, p.eq_low_db + fx_low, false);
@@ -589,7 +651,16 @@ impl Chain {
             VoiceFx::Robot => (0.0, 55.0, 0.0, 0.0),
             VoiceFx::Echo => (0.0, 0.0, 260.0, 0.4),
             VoiceFx::Monster => (-8.0, 0.0, 0.0, 0.0),
-            VoiceFx::Custom => (p.pitch.clamp(-12.0, 12.0), p.robot_hz.clamp(0.0, 200.0), p.echo_ms.clamp(0.0, 900.0), p.echo_feedback),
+            VoiceFx::Chipmunk => (12.0, 0.0, 0.0, 0.0),
+            VoiceFx::Giant => (-12.0, 0.0, 0.0, 0.0),
+            VoiceFx::Kid => (5.0, 0.0, 0.0, 0.0),
+            VoiceFx::Alien => (4.0, 30.0, 0.0, 0.0),
+            VoiceFx::Ghost => (-2.0, 0.0, 420.0, 0.55),
+            VoiceFx::Cave => (0.0, 0.0, 180.0, 0.6),
+            VoiceFx::Stadium => (-1.0, 0.0, 120.0, 0.35),
+            VoiceFx::Demon => (-10.0, 20.0, 0.0, 0.0),
+            VoiceFx::Cyborg => (-1.0, 90.0, 60.0, 0.2),
+            VoiceFx::Custom => (p.pitch.clamp(-12.0, 12.0), p.robot_hz.clamp(0.0, 200.0), p.echo_ms.clamp(0.0, 900.0), p.echo_feedback.clamp(0.0, 0.8)),
         }
     }
 
@@ -662,12 +733,16 @@ impl Chain {
                     self.robot_phase = (self.robot_phase + dphi) % std::f32::consts::TAU;
                     y *= self.robot_phase.sin() * 1.4;
                 }
-                if p.fx == VoiceFx::Radio {
+                if p.fx == VoiceFx::Radio || (p.fx == VoiceFx::Custom && p.fx_radio) {
                     y = run_all(&mut self.radio, y);
                     y = (y * 3.0).tanh() * 0.5;
                 }
-                if p.fx == VoiceFx::Monster {
+                if matches!(p.fx, VoiceFx::Monster | VoiceFx::Demon) {
                     y = (y * 2.0).tanh() * 0.7;
+                }
+                if p.fx == VoiceFx::Custom && p.fx_grit > 0.0 {
+                    let k = 1.0 + p.fx_grit.clamp(0.0, 1.0) * 5.0;
+                    y = (y * k).tanh() / k.tanh();
                 }
                 if echo_ms > 0.0 {
                     y = self.echo.run(y, echo_ms, echo_fb) * 0.7;
@@ -908,5 +983,37 @@ mod tests {
         let mut y = x.clone();
         g.process(&mut y, GameEq::Footsteps);
         assert!(rms(&y[9600..]) > rms(&x[9600..]) * 1.6, "3.5 kHz boosted");
+    }
+
+    #[test]
+    fn every_voice_runs_clean_and_my_voices_round_trip() {
+        let names: std::collections::HashSet<&str> = VoiceFx::ALL.iter().map(|f| f.name()).collect();
+        assert_eq!(names.len(), VoiceFx::ALL.len(), "names are unique");
+        let speech = tone(220.0, 48000, 0.5);
+        for fx in VoiceFx::ALL {
+            let mut p = VoicePrefs { fx, denoise: false, isolate: false, gate: false, fx_grit: 0.6, fx_radio: true, ..Default::default() };
+            p.pitch = 3.0;
+            let mut c = Chain::new();
+            let mut out_peak = 0.0f32;
+            for chunk in speech.chunks(FRAME) {
+                let mut f = [0.0f32; FRAME];
+                f[..chunk.len()].copy_from_slice(chunk);
+                let st = c.process(&mut f, &p, true);
+                assert!(f.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{} stays in range", fx.name());
+                out_peak = out_peak.max(st.out_peak);
+            }
+            assert!(out_peak > 0.01, "{} isn't silent", fx.name());
+        }
+        // Save the Custom values as a voice, then load them back.
+        let p = VoicePrefs { fx: VoiceFx::Custom, pitch: -5.0, robot_hz: 40.0, echo_ms: 200.0, echo_feedback: 0.4, fx_radio: true, fx_grit: 0.3, ..Default::default() };
+        let v = MyVoice::from_prefs("  My bot voice  ", &p);
+        assert_eq!(v.name, "My bot voice");
+        let mut q = VoicePrefs::default();
+        v.apply(&mut q);
+        assert_eq!((q.fx, q.pitch, q.robot_hz, q.fx_radio), (VoiceFx::Custom, -5.0, 40.0, true));
+        // Bad saved values are kept in range.
+        let mut r = VoicePrefs::default();
+        MyVoice { pitch: 99.0, echo_feedback: 5.0, grit: -1.0, ..Default::default() }.apply(&mut r);
+        assert_eq!((r.pitch, r.echo_feedback, r.fx_grit), (12.0, 0.8, 0.0));
     }
 }

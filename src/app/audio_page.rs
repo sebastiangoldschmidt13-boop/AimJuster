@@ -45,6 +45,10 @@ pub struct AudioUi {
     rec_at: Option<f64>,
     capture_key: bool,
     autostart_tried: bool,
+    /// The one-click VB-CABLE install running in the background.
+    vb_install: Option<Receiver<Result<String, String>>>,
+    /// Name for saving the Custom voice.
+    voice_name: String,
 }
 
 /// egui key → Windows virtual-key code (letters, digits, F keys, a few others).
@@ -188,6 +192,27 @@ impl App {
         let (ins, outs) = self.audio.devices.clone().unwrap_or_default();
         let cable = audio::find_cable(&ins, &outs);
         let mut v = self.settings.voice.clone();
+        // The virtual cable is there (e.g. after the one-click install and a restart) but not
+        // chosen yet: choose it, so the clean microphone is ready to start.
+        if let (Some((_, sink)), true) = (&cable, v.output.is_empty()) {
+            v.output = sink.clone();
+            self.audio.msg = Some((super::i18n::s("Found VB-CABLE and picked it for your clean voice. Press Set it up for me."), GOOD));
+        }
+        if let Some(rx) = &self.audio.vb_install {
+            match rx.try_recv() {
+                Ok(Ok(src)) => {
+                    self.audio.vb_install = None;
+                    self.audio.devices = None;
+                    self.audio.msg = Some((format!("{} ({src}). {}", super::i18n::t("VB-CABLE's installer finished"), super::i18n::t("Restart your PC; AimJuster then finds it and sets it up.")), GOOD));
+                }
+                Ok(Err(e)) => {
+                    self.audio.vb_install = None;
+                    self.audio.msg = Some((e, BAD));
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.audio.vb_install = None,
+                Err(_) => ui.ctx().request_repaint_after(std::time::Duration::from_millis(200)),
+            }
+        }
         let running = self.audio.engine.is_some();
         let st = self.audio.engine.as_ref().map(|e| e.stats()).unwrap_or_default();
         if running {
@@ -213,9 +238,17 @@ impl App {
         card(ui, "Your clean microphone", |ui| {
             if cable.is_none() {
                 egui::Frame::none().fill(see_through(WARN, 0.12)).rounding(8.0).inner_margin(10.0).show(ui, |ui| {
-                    ui.label(RichText::new(super::i18n::t("For games and Discord to hear your clean voice, Windows needs a virtual microphone. Install VB-CABLE (free, signed by Microsoft, used by most streamers), restart your PC, then press Look again.")).color(TEXT()));
+                    ui.label(RichText::new(super::i18n::t("For games and Discord to hear your clean voice, Windows needs a virtual microphone: VB-CABLE (free, used by most streamers). AimJuster can install it for you: it uses a copy in your Downloads if you have one, or gets the newest one from vb-audio.com, checks it's signed by VB-Audio, and opens VB-Audio's installer (press Install Driver). Then restart your PC.")).color(TEXT()));
                     ui.horizontal(|ui| {
-                        if primary(ui, "Get VB-CABLE (official site)", acc).clicked() {
+                        let busy = self.audio.vb_install.is_some();
+                        if primary(ui, if busy { "Installing… (answer Windows' prompt)" } else { "Install VB-CABLE for me" }, acc).clicked() && !busy {
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            std::thread::spawn(move || {
+                                let _ = tx.send(super::tools::install_vbcable());
+                            });
+                            self.audio.vb_install = Some(rx);
+                        }
+                        if secondary(ui, "Official site").clicked() {
                             ui.ctx().open_url(egui::OpenUrl::new_tab(VB_CABLE_URL));
                         }
                         if secondary(ui, "Look again").clicked() {
@@ -435,7 +468,33 @@ impl App {
                     }
                 }
             });
+            // Your own saved voices: one click loads them into Custom.
+            if !v.my_voices.is_empty() {
+                ui.add_space(4.0);
+                ui.label(RichText::new(super::i18n::t("MY VOICES")).size(11.0).strong().color(FAINT()));
+                let mut remove = None;
+                ui.horizontal_wrapped(|ui| {
+                    for (i, mv) in v.my_voices.clone().iter().enumerate() {
+                        let on = v.fx == VoiceFx::Custom && v.pitch == mv.pitch && v.robot_hz == mv.robot_hz && v.echo_ms == mv.echo_ms && v.fx_radio == mv.radio && v.fx_grit == mv.grit;
+                        let r = ui.selectable_label(on, &mv.name);
+                        if r.clicked() {
+                            mv.apply(&mut v);
+                        }
+                        r.context_menu(|ui| {
+                            if ui.button(super::i18n::s("Delete this voice")).clicked() {
+                                remove = Some(i);
+                                ui.close_menu();
+                            }
+                        });
+                    }
+                });
+                if let Some(i) = remove {
+                    v.my_voices.remove(i);
+                }
+            }
             if v.fx == VoiceFx::Custom {
+                ui.add_space(4.0);
+                ui.label(RichText::new(super::i18n::t("MAKE YOUR OWN VOICE")).size(11.0).strong().color(FAINT()));
                 slider(ui, "Pitch", &mut v.pitch, -12.0..=12.0, " st");
                 slider(ui, "Robot", &mut v.robot_hz, 0.0..=200.0, " Hz");
                 slider(ui, "Echo", &mut v.echo_ms, 0.0..=900.0, " ms");
@@ -443,6 +502,20 @@ impl App {
                 if slider(ui, "Echo repeats", &mut fb, 0.0..=80.0, "%") {
                     v.echo_feedback = fb / 100.0;
                 }
+                let mut grit = v.fx_grit * 100.0;
+                if slider(ui, "Grit", &mut grit, 0.0..=100.0, "%") {
+                    v.fx_grit = grit / 100.0;
+                }
+                ui.checkbox(&mut v.fx_radio, super::i18n::s("Radio / walkie-talkie sound"));
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.audio.voice_name).hint_text(super::i18n::s("Name your voice")).char_limit(24).desired_width(180.0));
+                    if ui.add_enabled(!self.audio.voice_name.trim().is_empty() && v.my_voices.len() < 20, egui::Button::new(super::i18n::s("Save as my voice"))).clicked() {
+                        let mv = aimjuster::core::voice::MyVoice::from_prefs(&self.audio.voice_name, &v);
+                        v.my_voices.retain(|x| x.name != mv.name);
+                        v.my_voices.push(mv);
+                        self.audio.voice_name.clear();
+                    }
+                });
             }
             if v.fx != VoiceFx::Off {
                 let mut mix = v.fx_mix * 100.0;

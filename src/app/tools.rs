@@ -92,6 +92,56 @@ try {
 }
 "#;
 
+const VBCABLE_PS: &str = r#"
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$tmp = Join-Path $env:TEMP ('aimjuster-vbcable-' + [guid]::NewGuid().ToString('N'))
+$x = Join-Path $tmp 'x'
+New-Item -ItemType Directory $x -Force | Out-Null
+try {
+  $dl = Join-Path $env:USERPROFILE 'Downloads'
+  $found = Get-ChildItem $dl -Recurse -Depth 3 -Filter 'VBCABLE_Setup_x64.exe' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  $zip = Get-ChildItem $dl -Filter 'VBCABLE_Driver_Pack*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($found) {
+    Copy-Item (Join-Path $found.Directory.FullName '*') $x -Recurse -Force
+    $source = 'your Downloads folder'
+  } elseif ($zip) {
+    Expand-Archive $zip.FullName $x
+    $source = $zip.Name + ' in Downloads'
+  } else {
+    $page = Invoke-WebRequest 'https://vb-audio.com/Cable/' -UseBasicParsing -Headers @{ 'User-Agent' = 'Mozilla/5.0 AimJuster' }
+    $links = [regex]::Matches($page.Content, 'https://download\.vb-audio\.com/Download_CABLE/VBCABLE_Driver_Pack(\d+)\.zip') | Sort-Object { [int]$_.Groups[1].Value } -Descending
+    if (-not $links -or $links.Count -eq 0) { throw "Couldn't find the VB-CABLE download on vb-audio.com." }
+    $url = $links[0].Value
+    $z = Join-Path $tmp 'vbcable.zip'
+    Invoke-WebRequest $url -OutFile $z -UseBasicParsing -Headers @{ 'User-Agent' = 'Mozilla/5.0 AimJuster' }
+    Expand-Archive $z $x
+    $source = 'vb-audio.com'
+  }
+  $exe = Get-ChildItem $x -Recurse -Filter 'VBCABLE_Setup_x64.exe' | Select-Object -First 1
+  if (-not $exe) { throw 'The VB-CABLE package has no VBCABLE_Setup_x64.exe.' }
+  $sig = Get-AuthenticodeSignature $exe.FullName
+  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Vincent Burel|VB-Audio') { throw "The installer isn't signed by VB-Audio, so it wasn't run." }
+  Start-Process $exe.FullName -WorkingDirectory $exe.Directory.FullName -Verb RunAs -Wait
+  "OK|$source"
+} finally {
+  Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}
+"#;
+
+/// VB-CABLE (the free virtual microphone) in one click: a copy already in Downloads is used if
+/// there is one, otherwise the newest Windows pack is downloaded from vb-audio.com; the installer
+/// must be validly signed by VB-Audio; then VB-Audio's own installer runs with Windows'
+/// administrator prompt (press "Install Driver"). A restart finishes it. Ok = where it came from.
+pub fn install_vbcable() -> Result<String, String> {
+    let line = run_ps(VBCABLE_PS)?;
+    match line.split_once('|') {
+        Some(("OK", src)) => Ok(src.to_string()),
+        _ => Err(format!("Unexpected installer result: {line}")),
+    }
+}
+
 /// Download the latest official Raw Accel, check it, copy it to Programs\RawAccel and run its
 /// installer (Windows asks the player for administrator permission). Ok: (folder, version).
 pub fn install_rawaccel() -> Result<(PathBuf, String), String> {
