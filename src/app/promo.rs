@@ -324,13 +324,16 @@ impl App {
         }
         let painter = ui.painter_at(rect);
         let drift = if animate || (hovered && !reduce) { now as f32 } else { 0.0 };
+        // 3D hover: the art moves against the mouse, the text a little with it.
+        let tl = tilt(ui.ctx(), ui.id().with("promo-tilt"), rect, 10.0);
+        let par = vec2(tl.ry, -tl.rx) / 10f32.to_radians();
         let draw = |idx: usize, offset: f32, alpha: f32| {
             let s = &list[idx];
             let r = rect.translate(vec2(offset, 0.0));
             gradient(&painter, r, s.c1, s.c2);
             // A soft light in the corner and a fine grid, for depth.
             painter.circle_filled(r.right_top() + vec2(-r.width() * 0.18, r.height() * 0.1), r.height() * 0.9, soft(Color32::WHITE, 0.05 * alpha));
-            let art_r = Rect::from_min_max(pos2(r.left() + r.width() * 0.56, r.top()), r.right_bottom());
+            let art_r = Rect::from_min_max(pos2(r.left() + r.width() * 0.56, r.top()), r.right_bottom()).translate(-par * vec2(14.0, 8.0));
             art(&painter, art_r, s.art, drift);
             // Clear of the left arrow.
             let pad = 62.0;

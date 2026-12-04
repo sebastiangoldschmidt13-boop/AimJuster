@@ -6,7 +6,7 @@
 #![allow(non_snake_case)]
 
 use aimjuster::core::design::{self, Design, Palette};
-use egui::{Color32, FontFamily, FontId, Pos2, Rect, RichText, Rounding, Stroke, TextStyle, Vec2};
+use egui::{Color32, FontFamily, FontId, Pos2, Rect, RichText, Rounding, Shape, Stroke, TextStyle, Vec2};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 
 // ------------------------------------------------------------------ palette (switchable)
@@ -24,6 +24,89 @@ static PAL: [AtomicU32; 8] = [
 static DESIGN: AtomicU8 = AtomicU8::new(0);
 static LIGHT: AtomicBool = AtomicBool::new(false);
 static CARD_ALPHA: AtomicU8 = AtomicU8::new(255);
+/// 3D hover on (the setting, and off with Reduce motion or during the screenshot tour).
+static TILT: AtomicBool = AtomicBool::new(true);
+
+pub fn set_tilt(on: bool) {
+    TILT.store(on, Ordering::Relaxed);
+}
+
+pub fn tilt_on() -> bool {
+    TILT.load(Ordering::Relaxed)
+}
+
+/// How something leans toward the mouse: rotation about the horizontal (rx) and vertical (ry)
+/// axes in radians, and how far it has come forward (0-1). All smoothed.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Tilt {
+    pub rx: f32,
+    pub ry: f32,
+    pub lift: f32,
+}
+
+/// The lean for `rect` this frame (nothing when 3D hover is off or the mouse is elsewhere).
+pub fn tilt(ctx: &egui::Context, id: egui::Id, rect: Rect, max_deg: f32) -> Tilt {
+    if !tilt_on() {
+        return Tilt::default();
+    }
+    let (tx, ty, on) = match ctx.input(|i| i.pointer.hover_pos()) {
+        Some(p) if rect.contains(p) => (((p.x - rect.center().x) / (rect.width() / 2.0).max(1.0)).clamp(-1.0, 1.0), ((p.y - rect.center().y) / (rect.height() / 2.0).max(1.0)).clamp(-1.0, 1.0), 1.0),
+        _ => (0.0, 0.0, 0.0),
+    };
+    let ax = ctx.animate_value_with_time(id.with("aj_tilt_x"), tx, 0.14);
+    let ay = ctx.animate_value_with_time(id.with("aj_tilt_y"), ty, 0.14);
+    let lift = ctx.animate_value_with_time(id.with("aj_tilt_l"), on, 0.18);
+    let m = max_deg.to_radians();
+    // The side under the mouse comes toward you.
+    Tilt { ry: ax * m, rx: -ay * m, lift }
+}
+
+impl Tilt {
+    pub fn active(&self) -> bool {
+        self.lift > 0.001 || self.rx.abs() > 1e-4 || self.ry.abs() > 1e-4
+    }
+
+    /// Where the flat point `p` of a picture centred on `c` lands once the picture is turned in
+    /// 3D and seen in perspective (a camera 900 px away), slightly forward while hovered.
+    pub fn project(&self, c: Pos2, p: Pos2) -> Pos2 {
+        if !self.active() {
+            return p;
+        }
+        let (x, y) = (p.x - c.x, p.y - c.y);
+        let (sy, cy) = self.ry.sin_cos();
+        let (sx, cx) = self.rx.sin_cos();
+        let x1 = x * cy;
+        let z1 = -x * sy;
+        let y2 = y * cx - z1 * sx;
+        let z2 = y * sx + z1 * cx;
+        let d = 900.0;
+        let k = d / (d + z2) * (1.0 + 0.03 * self.lift);
+        c + Vec2::new(x1 * k, y2 * k)
+    }
+}
+
+/// Paint the 3D-hover depth for a card or tile: a shadow under it (drawn behind, into
+/// `behind`, a shape slot reserved before the card), and a soft light that follows the mouse
+/// and a glow on the edge (drawn over it). Does nothing when 3D hover is off.
+pub fn hover_depth(ui: &egui::Ui, id: egui::Id, rect: Rect, behind: egui::layers::ShapeIdx, rounding: f32, acc: Color32) {
+    if !tilt_on() {
+        return;
+    }
+    let t = tilt(ui.ctx(), id, rect, 8.0);
+    if t.lift <= 0.002 {
+        return;
+    }
+    let light = is_light();
+    let k = t.lift;
+    let shadow = Rect::from_min_max(rect.min + Vec2::new(-1.0 * k, 5.0 * k), rect.max + Vec2::new(1.0 * k, 9.0 * k));
+    ui.painter().set(behind, Shape::rect_filled(shadow, rounding + 4.0, Color32::from_black_alpha((if light { 40.0 } else { 90.0 } * k) as u8)));
+    let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    if let Some(m) = ui.ctx().input(|i| i.pointer.hover_pos()) {
+        soft_blob(&p, m, rect.width().max(rect.height()) * 0.55, if light { acc } else { Color32::WHITE }, 0.055 * k);
+    }
+    // The edge nearest the mouse catches the light.
+    ui.painter().rect_stroke(rect, rounding, Stroke::new(1.2, with_alpha(acc, 0.45 * k)));
+}
 
 fn pal(i: usize) -> Color32 {
     let v = PAL[i].load(Ordering::Relaxed);
@@ -952,6 +1035,8 @@ pub fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -
     }
     // Soft shadow under Paper and Clay cards.
     let shadow_at = ui.cursor().min;
+    // 3D hover: a slot behind the card for its lift shadow.
+    let depth_slot = ui.painter().add(Shape::Noop);
     // Where the title landed (Mono draws its accent underline under it).
     let mut title_rect: Option<Rect> = None;
     let shown = egui::Frame::none()
@@ -973,6 +1058,9 @@ pub fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -
     ui.set_clip_rect(clip_before);
     let rect = shown.response.rect;
     ctx.data_mut(|dt| dt.insert_temp(hid, rect.height()));
+    if !moving {
+        hover_depth(ui, hid.with("depth"), rect, depth_slot, rounding, acc);
+    }
     let _ = shadow_at;
     let p = ui.painter();
     match d {
@@ -1147,3 +1235,27 @@ pub const ACCENTS: [([u8; 3], &str); 6] = [
     ([240, 200, 70], "Gold"),
     ([255, 105, 180], "Pink"),
 ];
+
+#[cfg(test)]
+mod tilt_tests {
+    use super::*;
+
+    #[test]
+    fn tilt_turns_toward_the_mouse_and_keeps_the_middle() {
+        let c = Pos2::new(100.0, 100.0);
+        // Mouse on the right: the right edge comes closer (bigger), the left goes away.
+        let t = Tilt { ry: 12f32.to_radians(), rx: 0.0, lift: 0.0 };
+        let right = t.project(c, Pos2::new(200.0, 100.0));
+        let left = t.project(c, Pos2::new(0.0, 100.0));
+        assert!((t.project(c, c) - c).length() < 1e-4, "the middle stays");
+        assert!((right.x - c.x) > (c.x - left.x), "right side nearer: {right:?} {left:?}");
+        // Mouse at the bottom: the bottom edge comes closer.
+        let t2 = Tilt { ry: 0.0, rx: -(12f32.to_radians()), lift: 0.0 };
+        let bottom = t2.project(c, Pos2::new(100.0, 200.0));
+        let top = t2.project(c, Pos2::new(100.0, 0.0));
+        assert!((bottom.y - c.y) > (c.y - top.y), "bottom nearer: {bottom:?} {top:?}");
+        // No tilt: nothing moves.
+        let p = Pos2::new(37.0, 12.0);
+        assert_eq!(Tilt::default().project(c, p), p);
+    }
+}

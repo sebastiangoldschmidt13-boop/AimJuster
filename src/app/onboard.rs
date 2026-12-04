@@ -18,7 +18,11 @@ pub fn ambient(ctx: &egui::Context, acc: Color32, t: f64, still: bool) {
     p.rect_filled(area, 0.0, BG());
     let t = if still { 0.0 } else { t as f32 };
     let (w, h) = (area.width(), area.height());
-    let at = |fx: f32, fy: f32| pos2(area.left() + fx * w, area.top() + fy * h);
+    // 3D hover: the far light moves a little with the mouse, the near one more (parallax).
+    let m = if tilt_on() && !still { ctx.input(|i| i.pointer.hover_pos()).map(|p| vec2((p.x - area.center().x) / w, (p.y - area.center().y) / h)).unwrap_or(vec2(0.0, 0.0)) } else { vec2(0.0, 0.0) };
+    let mm = ctx.animate_value_with_time(egui::Id::new("aj-amb-mx"), m.x, 0.4);
+    let my = ctx.animate_value_with_time(egui::Id::new("aj-amb-my"), m.y, 0.4);
+    let at = |fx: f32, fy: f32| pos2(area.left() + fx * w - mm * 40.0, area.top() + fy * h - my * 30.0);
     let r = w.max(h) * 0.42;
     soft_blob(&p, at(0.22 + 0.05 * (t * 0.13).sin(), 0.25 + 0.06 * (t * 0.11).cos()), r, acc, 0.22);
     soft_blob(&p, at(0.82 + 0.05 * (t * 0.09).cos(), 0.78 + 0.05 * (t * 0.12).sin()), r * 0.85, hue_shift(acc, 50.0), 0.16);

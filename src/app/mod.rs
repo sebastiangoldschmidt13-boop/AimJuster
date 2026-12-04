@@ -1749,6 +1749,7 @@ impl eframe::App for App {
         // The clean microphone starts with the app if it was on.
         #[cfg(windows)]
         self.audio_autostart();
+        theme::set_tilt(self.settings.layout.tilt && !self.settings.reduce_motion && self.tour.is_none());
         #[cfg(windows)]
         self.soundboard_tick();
         if self.account_screen(ctx) {

@@ -1416,6 +1416,7 @@ impl App {
                 }
             });
             changed |= ui.checkbox(&mut self.settings.reduce_motion, crate::app::i18n::s("Fewer animations (pages and cards appear at once)")).changed();
+            changed |= ui.checkbox(&mut self.settings.layout.tilt, crate::app::i18n::s("3D hover: cards lift, charts and the banner lean toward your mouse")).changed();
             if changed {
                 self.save_settings();
             }

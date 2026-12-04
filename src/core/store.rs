@@ -378,11 +378,13 @@ pub struct LayoutPrefs {
     pub lang: String,
     /// The rotating banner on Home.
     pub promo: bool,
+    /// 3D hover: cards lift, charts and the banner lean toward the mouse.
+    pub tilt: bool,
 }
 
 impl Default for LayoutPrefs {
     fn default() -> Self {
-        LayoutPrefs { side: NavSide::Left, tucked: false, font: "segoe".into(), hand: Hand::Right, gun: 1, lang: "en-GB".into(), promo: true }
+        LayoutPrefs { side: NavSide::Left, tucked: false, font: "segoe".into(), hand: Hand::Right, gun: 1, lang: "en-GB".into(), promo: true, tilt: true }
     }
 }
 

@@ -27,21 +27,30 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
     let p = ui.painter_at(rect);
     let c = pos2(rect.center().x, rect.top() + size / 2.0);
     let r = size / 2.0 - 30.0;
+    // 3D hover: the chart turns toward the mouse; every point goes through `tp`.
+    let tl = tilt(ui.ctx(), resp.id.with("polar-tilt"), egui::Rect::from_center_size(c, vec2(size, size)), 14.0);
+    let tp = |q: Pos2| tl.project(c, q);
+    let ring = |rr: f32| -> Vec<Pos2> { (0..=72).map(|i| tp(c + vec2((i as f32 * 5.0).to_radians().cos(), (i as f32 * 5.0).to_radians().sin()) * rr)).collect() };
+    if tl.active() {
+        // A faint plate under the chart, so the turn reads as depth.
+        let plate = ring(r + 8.0);
+        p.add(Shape::convex_polygon(plate, see_through(TEXT(), 0.03 * tl.lift), Stroke::NONE));
+    }
     // Rings: -20, -10, 0, +10, +20 %.
     for (v, label) in [(0.8, "−20%"), (0.9, "−10%"), (1.0, "0"), (1.1, "+10%"), (1.2, "+20%")] {
         let rr = radius_for(v, r);
         let main = (v - 1.0f64).abs() < 1e-9;
-        p.circle_stroke(c, rr, Stroke::new(if main { 1.4 } else { 1.0 }, if main { cl(70, 82, 104, FAINT()) } else { cl(34, 41, 56, LINE()) }));
-        p.text(c + vec2(4.0, -rr - 1.0), Align2::LEFT_BOTTOM, label, FontId::proportional(10.5), FAINT());
+        p.add(Shape::line(ring(rr), Stroke::new(if main { 1.4 } else { 1.0 }, if main { cl(70, 82, 104, FAINT()) } else { cl(34, 41, 56, LINE()) })));
+        p.text(tp(c + vec2(4.0, -rr - 1.0)), Align2::LEFT_BOTTOM, label, FontId::proportional(10.5), FAINT());
     }
     for k in 0..8 {
         let a = (k as f32 * 45.0).to_radians();
         let d = vec2(a.cos(), a.sin());
-        p.line_segment([c + d * radius_for(0.8, r) * 0.6, c + d * (r + 4.0)], Stroke::new(1.0, cl(30, 37, 51, LINE())));
+        p.line_segment([tp(c + d * radius_for(0.8, r) * 0.6), tp(c + d * (r + 4.0))], Stroke::new(1.0, cl(30, 37, 51, LINE())));
     }
     for (a, name) in [(0.0f32, "Right"), (90.0, "Down"), (180.0, "Left"), (270.0, "Up")] {
         let rad = a.to_radians();
-        let at = c + vec2(rad.cos(), rad.sin()) * (r + 16.0);
+        let at = tp(c + vec2(rad.cos(), rad.sin()) * (r + 16.0));
         p.text(at, Align2::CENTER_CENTER, name, FontId::proportional(12.0), DIM());
     }
     // Layers.
@@ -51,7 +60,7 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
                 let a = i as f64;
                 let rr = radius_for((layer.f)(a), r);
                 let rad = (a as f32).to_radians();
-                c + vec2(rad.cos(), rad.sin()) * rr
+                tp(c + vec2(rad.cos(), rad.sin()) * rr)
             })
             .collect();
         if layer.dashed {
@@ -67,11 +76,11 @@ pub fn polar(ui: &mut egui::Ui, size: f32, layers: &[Layer], bins: Option<&[DirB
         for b in bins.iter().filter(|b| b.count > 0) {
             let rad = (b.angle as f32).to_radians();
             let d = vec2(rad.cos(), rad.sin());
-            p.line_segment([c + d * radius_for(b.ratio_lo, r), c + d * radius_for(b.ratio_hi, r)], Stroke::new(3.0, bins_color.linear_multiply(0.35)));
-            p.circle(c + d * radius_for(b.ratio, r), 4.2, bins_color, Stroke::new(1.5, BG()));
+            p.line_segment([tp(c + d * radius_for(b.ratio_lo, r)), tp(c + d * radius_for(b.ratio_hi, r))], Stroke::new(3.0, bins_color.linear_multiply(0.35)));
+            p.circle(tp(c + d * radius_for(b.ratio, r)), 4.2, bins_color, Stroke::new(1.5, BG()));
         }
     }
-    p.circle_filled(c, 2.5, DIM());
+    p.circle_filled(tp(c), 2.5, DIM());
     // Legend.
     let mut x = rect.left() + 6.0;
     let y = rect.bottom() - 10.0;
