@@ -1988,16 +1988,17 @@ impl eframe::App for App {
         }
         // The design's background (moving for every design but Classic, unless motion is off or
         // the window is in the background), then the sidebar and the page over it.
-        // It moves (24 fps) while you use the window and rests where it is after 12 s without
-        // input, so a window left open costs nothing (it moves on with the next mouse move).
-        let idle = self.time - self.last_input > 12.0;
+        // It moves (20 fps: the drift is slow, so more frames only cost power) while you use the
+        // window and rests where it is after 8 s without input, so a window left open costs
+        // nothing (it moves on with the next mouse move).
+        let idle = self.time - self.last_input > 8.0;
         let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && (focused || self.measure) && !idle && theme::background_moves();
         if animate {
             self.bg_t = self.time;
         }
         theme::paint_background(ctx, self.acc(), self.bg_t);
         if animate {
-            ctx.request_repaint_after(std::time::Duration::from_millis(42));
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         // The page list: left, right or across the top; at the side it slides shut to icons
         // (button at its top, or Ctrl+B) and open again.

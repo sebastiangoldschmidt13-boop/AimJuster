@@ -17,11 +17,28 @@ use std::sync::{Arc, Mutex};
 const MAX_QUEUE: usize = 48_000 * 60 / 1000; // 60 ms at 48 kHz
 const REC_SECONDS: usize = 5;
 
-/// Device names Windows reports, inputs and outputs.
+/// Device names Windows reports, inputs and outputs. Asking Windows takes milliseconds and the
+/// audio pages want the lists every frame, so they are kept for 3 seconds (a device you plug in
+/// shows up within that).
 pub fn devices() -> (Vec<String>, Vec<String>) {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    type Lists = (Vec<String>, Vec<String>);
+    static CACHE: OnceLock<Mutex<Option<(Instant, Lists)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(c) = cache.lock() {
+        if let Some((at, lists)) = c.as_ref() {
+            if at.elapsed() < Duration::from_secs(3) {
+                return lists.clone();
+            }
+        }
+    }
     let host = cpal::default_host();
-    let ins = host.input_devices().map(|d| d.filter_map(|x| x.name().ok()).collect()).unwrap_or_default();
-    let outs = host.output_devices().map(|d| d.filter_map(|x| x.name().ok()).collect()).unwrap_or_default();
+    let ins: Vec<String> = host.input_devices().map(|d| d.filter_map(|x| x.name().ok()).collect()).unwrap_or_default();
+    let outs: Vec<String> = host.output_devices().map(|d| d.filter_map(|x| x.name().ok()).collect()).unwrap_or_default();
+    if let Ok(mut c) = cache.lock() {
+        *c = Some((Instant::now(), (ins.clone(), outs.clone())));
+    }
     (ins, outs)
 }
 
