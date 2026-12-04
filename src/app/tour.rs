@@ -1052,6 +1052,29 @@ impl Tour {
                     }
                 }
             }
+            #[cfg(windows)]
+            111 => {
+                // The Soundboard page with a sample board (names, lengths and keys only).
+                if f == 1 {
+                    use aimjuster::core::soundboard::{Board, Hotkey, Sound};
+                    let snd = |id: u64, name: &str, len: f32, vk: u32| Sound { id, name: name.into(), length: len, start: 0.0, end: 0.0, volume: 1.0, key: Hotkey { vk, ctrl: true, alt: false, shift: false } };
+                    app.settings.soundboard.boards = vec![
+                        Board { name: "Clutch moments".into(), sounds: vec![snd(1, "Airhorn", 1.8, 0x61), snd(2, "Ace!", 2.4, 0x62), snd(3, "Victory theme", 6.0, 0x63), snd(4, "Bruh", 0.9, 0x64)] },
+                        Board { name: "Memes".into(), sounds: vec![snd(5, "Vine boom", 1.1, 0)] },
+                    ];
+                    app.settings.soundboard.active = 0;
+                    app.soundboard_select(2);
+                    app.page = Page::Soundboard;
+                    app.scroll_frac = Some(0.0);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, "91_soundboard");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
             108 => {
                 app.results.open = false;
                 app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();

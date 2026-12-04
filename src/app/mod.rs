@@ -40,6 +40,8 @@ pub mod onboard;
 pub mod promo;
 pub mod results;
 pub mod shortcuts;
+#[cfg(windows)]
+pub mod soundboard;
 pub mod support;
 pub mod lowdelay;
 pub mod mcbridge;
@@ -100,6 +102,7 @@ pub enum Page {
     Layout,
     Controller,
     Audio,
+    Soundboard,
     Tools,
     GameMode,
     Presets,
@@ -111,7 +114,7 @@ pub enum Page {
 }
 
 impl Page {
-    const NAV: [(Page, &'static str); 26] = [
+    const NAV: [(Page, &'static str); 27] = [
         (Page::Home, "Home"),
         (Page::Training, "Training path"),
         (Page::Skills, "Skills training"),
@@ -130,6 +133,7 @@ impl Page {
         (Page::Layout, "Key layout"),
         (Page::Controller, "Controller"),
         (Page::Audio, "Audio & microphone"),
+        (Page::Soundboard, "Soundboard"),
         (Page::Tools, "Extra tools"),
         (Page::GameMode, "Game mode"),
         (Page::Presets, "Presets"),
@@ -143,7 +147,7 @@ impl Page {
     /// Pages that need Windows (the mouse driver, keyboard hooks, controllers, game detection)
     /// are left out of the Linux and macOS builds.
     pub fn available(self) -> bool {
-        cfg!(windows) || !matches!(self, Page::Flick | Page::Keys | Page::Layout | Page::Controller | Page::Audio | Page::Tools | Page::GameMode)
+        cfg!(windows) || !matches!(self, Page::Flick | Page::Keys | Page::Layout | Page::Controller | Page::Audio | Page::Soundboard | Page::Tools | Page::GameMode)
     }
 }
 
@@ -335,6 +339,8 @@ pub struct App {
     /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
     #[cfg(windows)]
     pub audio: audio_page::AudioUi,
+    #[cfg(windows)]
+    pub soundboard: soundboard::SoundboardUi,
     pub profile: profile::ProfileUi,
     /// Settings → Shortcuts: the action waiting for its new keys.
     pub shortcut_capture: Option<String>,
@@ -532,6 +538,8 @@ impl App {
             results: results::ResultsUi::default(),
             #[cfg(windows)]
             audio: Default::default(),
+            #[cfg(windows)]
+            soundboard: Default::default(),
             profile: profile::ProfileUi::default(),
             shortcut_capture: None,
             delay: lowdelay::DelayUi::default(),
@@ -1207,7 +1215,7 @@ impl App {
             ("COMPETE", &[Page::Rank, Page::Challenge, Page::League]),
             ("ANALYZE", &[Page::Stats, Page::Results, Page::Coach, Page::Verify]),
             ("MOUSE", &[Page::Apply, Page::Sensitivity, Page::Flick, Page::Presets]),
-            ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller, Page::Audio]),
+            ("INPUT DEVICES", &[Page::Keys, Page::Layout, Page::Controller, Page::Audio, Page::Soundboard]),
             ("SETUP", &[Page::GameMode, Page::Tools, Page::Design, Page::Profile, Page::Settings, Page::Support, Page::About]),
         ]
     }
@@ -1234,6 +1242,7 @@ impl App {
             Page::Layout => I::Grid,
             Page::Controller => I::Gamepad,
             Page::Audio => I::Mic,
+            Page::Soundboard => I::Bolt,
             Page::GameMode => I::Bolt,
             Page::Tools => I::Wrench,
             Page::Design => I::Brush,
@@ -1740,6 +1749,8 @@ impl eframe::App for App {
         // The clean microphone starts with the app if it was on.
         #[cfg(windows)]
         self.audio_autostart();
+        #[cfg(windows)]
+        self.soundboard_tick();
         if self.account_screen(ctx) {
             return;
         }
@@ -2040,6 +2051,10 @@ impl eframe::App for App {
                     Page::Audio => {
                         #[cfg(windows)]
                         self.page_audio(ui);
+                    }
+                    Page::Soundboard => {
+                        #[cfg(windows)]
+                        self.page_soundboard(ui);
                     }
                     Page::Support => self.page_support(ui),
                     Page::About => self.page_about(ui),

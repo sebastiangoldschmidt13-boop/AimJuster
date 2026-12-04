@@ -182,6 +182,8 @@ pub struct Settings {
     /// Microphone, voice changer, mixer and game audio (the Audio page).
     #[serde(default)]
     pub voice: crate::core::voice::VoicePrefs,
+    /// Soundboard: boards of sounds with keys, played into the virtual microphone and headphones.
+    pub soundboard: crate::core::soundboard::SoundboardPrefs,
     /// Sounds, controller rumble, hit effects and using the app with a controller.
     pub feedback: FeedbackPrefs,
     /// First start: signed in, guest, or not chosen yet (the welcome screen asks).
@@ -577,6 +579,7 @@ impl Default for Settings {
             shortcuts: Default::default(),
             profile: LocalProfile::default(),
             voice: Default::default(),
+            soundboard: Default::default(),
             feedback: FeedbackPrefs::default(),
             account_mode: AccountMode::Unset,
             room: RoomLook::default(),
@@ -622,6 +625,7 @@ impl Settings {
         }
         s.profile.showcase.retain(|id| SHOWCASE.iter().any(|x| x.0 == id));
         s.profile.showcase.dedup();
+        s.soundboard.sanitize();
         // A custom font is only ever a bare file name inside the fonts folder.
         if let Some(f) = s.layout.font.strip_prefix("file:") {
             if f.is_empty() || f.contains(['/', '\\', ':']) || f.contains("..") {

@@ -31,6 +31,7 @@ pub mod sensconv;
 pub mod sensfind;
 pub mod sha256;
 pub mod sim;
+pub mod soundboard;
 pub mod store;
 pub mod switcher;
 pub mod training;

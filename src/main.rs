@@ -109,6 +109,7 @@ Usage:
   aimjuster --online-check                    account server check (test login from AJ_TEST_EMAIL / AJ_TEST_PASSWORD)
   aimjuster --audio-check                     audio devices, virtual cable loop test, app mixer (Windows)
   aimjuster --update-check                    ask GitHub for a newer version (AIMJUSTER_UPDATE_FEED=<dir> for a test feed)
+  aimjuster --soundboard-check <file>        read a sound or a video's sound track like the soundboard (Windows)
   aimjuster --update-now                      download, check and install a newer version (Windows)
   aimjuster --write-icon <dir> [--all-sizes]  write aimjuster.ico and icon-256.png (and 16-1024)
 ";
@@ -492,6 +493,24 @@ fn main() {
         attach_console();
         println!("{}\nSTATS CHECK DONE", app::sysstats::stats_check(arg_value(&args, "--ping")));
         std::process::exit(0);
+    }
+    #[cfg(windows)]
+    if let Some(file) = arg_value(&args, "--soundboard-check") {
+        attach_console();
+        // Read a sound (or a video's sound track) the way the soundboard does.
+        let code = match app::soundboard::decode(std::path::Path::new(&file)) {
+            Ok(x) => {
+                let peak = x.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+                println!("decoded {:.2} s at 48 kHz mono, peak {:.2}
+SOUNDBOARD PASS", x.len() as f32 / 48_000.0, peak);
+                0
+            }
+            Err(e) => {
+                println!("SOUNDBOARD FAIL: {e}");
+                1
+            }
+        };
+        std::process::exit(code);
     }
     if args.iter().any(|a| a == "--pad-check") {
         attach_console();
