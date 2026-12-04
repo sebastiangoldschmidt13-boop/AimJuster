@@ -1105,6 +1105,29 @@ impl Tour {
                     }
                 }
             }
+            114 => {
+                // The Friends page with sample friends and a chat (nothing goes to the server).
+                if f == 1 {
+                    app.account.session = Some(super::online::Session { user_id: "00000000-0000-4000-8000-000000000001".into(), username: "FrSpeefe".into(), email: String::new(), access_token: "tour".into(), refresh_token: String::new(), expires_at: f64::MAX });
+                    app.friends.tour_sample("00000000-0000-4000-8000-000000000001");
+                    app.page = Page::Friends;
+                    app.scroll_frac = Some(0.0);
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, "94_friends");
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            115 => {
+                app.account.session = None;
+                app.friends = Default::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
             108 => {
                 app.results.open = false;
                 app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();

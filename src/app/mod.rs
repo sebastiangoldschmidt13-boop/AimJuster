@@ -25,6 +25,7 @@ pub mod driver_files;
 pub mod feedback;
 pub mod filepick;
 pub mod friends;
+pub mod league_online;
 pub mod gunsprites;
 pub mod growth_ui;
 pub mod i18n;
@@ -345,6 +346,7 @@ pub struct App {
     pub results: results::ResultsUi,
     pub aimdna: aimdna_ui::AimDnaUi,
     pub friends: friends::FriendsUi,
+    pub league_online: league_online::LeagueOnline,
     /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
     #[cfg(windows)]
     pub audio: audio_page::AudioUi,
@@ -547,6 +549,7 @@ impl App {
             results: results::ResultsUi::default(),
             aimdna: Default::default(),
             friends: Default::default(),
+            league_online: Default::default(),
             #[cfg(windows)]
             audio: Default::default(),
             #[cfg(windows)]
@@ -1763,6 +1766,7 @@ impl eframe::App for App {
         #[cfg(windows)]
         self.audio_autostart();
         self.friends_tick(ctx);
+        self.league_tick();
         theme::set_tilt(self.settings.layout.tilt && !self.settings.reduce_motion && self.tour.is_none());
         #[cfg(windows)]
         self.soundboard_tick();

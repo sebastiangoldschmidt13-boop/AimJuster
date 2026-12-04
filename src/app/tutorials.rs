@@ -1,13 +1,33 @@
 // SPDX-License-Identifier: MIT
-//! Tutorials: the video tour (when it's out) and short step-by-step guides for every part of
-//! AimJuster, each with a button that takes you to the right page.
+//! Tutorials: the narrated video tour and short step-by-step guides for every part of AimJuster,
+//! each with a button that takes you to the right page.
 
 use super::theme::*;
 use super::{App, Page};
 use egui::RichText;
 
-/// The video tour: (title, what it shows, language, link). None until it's published.
-pub const VIDEO: Option<(&str, &str, &str, &str)> = None;
+/// The narrated video tour (English voice, subtitles): shipped next to AimJuster.exe, and as a
+/// download on the release page for copies without it.
+pub const VIDEO_FILE: &str = "AimJuster-video-tour.mp4";
+
+/// The video next to the program, if it's there.
+pub fn video_path() -> Option<std::path::PathBuf> {
+    let p = std::env::current_exe().ok()?.parent()?.join(VIDEO_FILE);
+    p.is_file().then_some(p)
+}
+
+/// Play the video tour in the PC's video player (or open its download).
+pub fn open_video(ctx: &egui::Context) {
+    match video_path() {
+        Some(p) => {
+            #[cfg(windows)]
+            let _ = std::process::Command::new("explorer").arg(&p).spawn();
+            #[cfg(not(windows))]
+            ctx.open_url(egui::OpenUrl::new_tab(format!("file://{}", p.display())));
+        }
+        None => ctx.open_url(egui::OpenUrl::new_tab(format!("{}/releases/latest/download/{VIDEO_FILE}", aimjuster::REPO_URL))),
+    }
+}
 
 /// (title, who it's for / what you get, steps, page to open, button)
 pub const GUIDES: &[(&str, &str, &[&str], Page, &str)] = &[
@@ -67,22 +87,18 @@ impl App {
     pub fn page_tutorials(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
         heading(ui, "Tutorials", "Short guides for every part of AimJuster. Each one ends with a button that takes you there.");
-        card(ui, "Video tour", |ui| match VIDEO {
-            Some((title, about, lang, url)) => {
-                ui.label(RichText::new(title).font(strong_font(18.0)));
-                ui.label(RichText::new(format!("{about} · {lang}")).color(DIM()));
+        card(ui, "Video tour", |ui| {
+            ui.label(RichText::new(super::i18n::t("AimJuster in 75 seconds")).font(strong_font(18.0)));
+            ui.label(RichText::new(super::i18n::t("A narrated tour of the whole app · English, with subtitles")).color(DIM()));
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
                 if primary(ui, "▶  Watch the video", acc).clicked() {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                    open_video(ui.ctx());
                 }
-            }
-            None => {
-                ui.label(RichText::new(super::i18n::t("A narrated video tour of the whole app (English, with subtitles) is on the way. Until then, the guides below and the follow-along tour (Settings → Replay the tour) show you everything.")).color(DIM()));
-                ui.horizontal(|ui| {
-                    if secondary(ui, "Get news on Discord").clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::DISCORD_URL));
-                    }
-                });
-            }
+                if secondary(ui, "Join the Discord").clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(aimjuster::DISCORD_URL));
+                }
+            });
         });
         ui.add_space(10.0);
         let mut go: Option<Page> = None;

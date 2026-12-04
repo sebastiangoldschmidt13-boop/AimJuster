@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Training: scenarios for the 3D room, how a round is scored, stars, the training path, skills,
-//! the daily challenge, aim rank tiers, the weekly league against bots, and the saved progress.
+//! the daily challenge, aim rank tiers, the weekly league (point goals, and friends online), and the saved progress.
 //! Everything stays on this PC: no accounts, no servers.
 //!
 //! Difficulty comes from the targets, not from guesses: a flick round's par time follows Fitts's
@@ -407,33 +407,16 @@ pub fn week_of(day: i64) -> i64 {
     (day + 3).div_euclid(7)
 }
 
-// ------------------------------------------------------------------ league (against bots)
+// ------------------------------------------------------------------ league (weekly point goals)
 
 pub const LEAGUES: [&str; 6] = ["Rookie league", "Contender league", "Challenger league", "Veteran league", "Champion league", "Legend league"];
-const BOT_NAMES: [&str; 9] = ["Bot Vex", "Bot Nova", "Bot Kite", "Bot Rune", "Bot Pike", "Bot Lumen", "Bot Ash", "Bot Echo", "Bot Drift"];
 
-fn hash(mut x: u64) -> u64 {
-    x ^= x >> 33;
-    x = x.wrapping_mul(0xff51afd7ed558ccd);
-    x ^= x >> 33;
-    x = x.wrapping_mul(0xc4ceb9fe1a85ec53);
-    x ^ (x >> 33)
-}
-
-/// The bots' points at a moment of the week (`week_frac` 0..1). They train at their own pace,
-/// faster in higher leagues; the same week and league always give the same bots.
-pub fn league_bots(week: i64, level: usize, week_frac: f64) -> Vec<(String, f64)> {
-    BOT_NAMES
-        .iter()
-        .enumerate()
-        .map(|(i, name)| {
-            let h = hash((week as u64) << 8 ^ (level as u64) << 4 ^ i as u64);
-            let pace = (900.0 + 700.0 * level as f64) * (0.45 + 1.1 * (h % 1000) as f64 / 1000.0);
-            // A bot's week isn't linear: some start strong, some finish strong.
-            let shape = 0.6 + 0.8 * ((h >> 12) % 1000) as f64 / 1000.0;
-            (name.to_string(), (pace * week_frac.clamp(0.0, 1.0).powf(shape)).round())
-        })
-        .collect()
+/// A league's weekly goals: (points to stay, points to move up). The same paces the old bot
+/// rivals trained at: moving up asks for a little more than an average rival's week, staying
+/// for less than half of it; higher leagues ask for more.
+pub fn league_goals(level: usize) -> (f64, f64) {
+    let base = 900.0 + 700.0 * level as f64;
+    ((base * 0.4).round(), (base * 1.2).round())
 }
 
 /// League points for a round: its score, with a bonus for stars.
@@ -510,11 +493,11 @@ impl Progress {
             return;
         }
         if self.league.week != 0 && self.league.points > 0.0 {
-            let bots = league_bots(self.league.week, self.league.level, 1.0);
-            let place = 1 + bots.iter().filter(|(_, p)| *p > self.league.points).count();
-            let (verb, delta): (&str, i64) = if place <= 3 { ("Promoted", 1) } else if place >= 8 { ("Relegated", -1) } else { ("Stayed", 0) };
+            let (stay, up) = league_goals(self.league.level);
+            let pts = self.league.points;
+            let (verb, delta): (&str, i64) = if pts >= up { ("Promoted", 1) } else if pts < stay && self.league.level > 0 { ("Relegated", -1) } else { ("Stayed", 0) };
             let new = (self.league.level as i64 + delta).clamp(0, LEAGUES.len() as i64 - 1) as usize;
-            self.league.last_result = format!("{verb}: place {place} of 10 in {}", LEAGUES[self.league.level]);
+            self.league.last_result = format!("{verb}: {pts:.0} points in {} (goal {up:.0})", LEAGUES[self.league.level]);
             self.league.level = new;
         } else if self.league.week != 0 {
             self.league.last_result = "Last week: no rounds played".into();
@@ -679,20 +662,21 @@ mod tests {
     }
 
     #[test]
-    fn league_bots_are_fixed_and_settle_by_place() {
-        assert_eq!(league_bots(10, 0, 0.5), league_bots(10, 0, 0.5));
-        assert!(league_bots(10, 0, 1.0).iter().all(|(_, p)| *p > 0.0));
-        // Higher leagues have faster bots.
-        let total = |lvl: usize| league_bots(10, lvl, 1.0).iter().map(|b| b.1).sum::<f64>();
-        assert!(total(4) > total(0));
+    fn league_settles_by_goal() {
+        let (stay, up) = league_goals(0);
+        assert!(stay > 0.0 && up > stay && league_goals(3).1 > up, "higher leagues ask for more");
         let mut p = Progress::default();
-        p.league = League { level: 0, week: 10, points: 1_000_000.0, last_result: String::new() };
+        p.league = League { level: 0, week: 10, points: up, last_result: String::new() };
         p.settle_league(11);
         assert_eq!(p.league.level, 1);
-        assert!(p.league.last_result.starts_with("Promoted"));
+        assert!(p.league.last_result.starts_with("Promoted"), "{}", p.league.last_result);
         p.league.points = 1.0;
         p.settle_league(12);
-        assert_eq!(p.league.level, 0, "last place goes down a league");
+        assert_eq!(p.league.level, 0, "below the stay goal goes down a league");
+        p.league.points = 1.0;
+        p.settle_league(13);
+        assert_eq!(p.league.level, 0, "never below the first league");
+        assert!(p.league.last_result.starts_with("Stayed"));
     }
 
     #[test]

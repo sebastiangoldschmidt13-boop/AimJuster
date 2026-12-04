@@ -261,13 +261,15 @@ impl App {
             let ry = ctx.animate_value_with_time(egui::Id::new("aimdna-ry"), ty, 0.18);
             let rx = ctx.animate_value_with_time(egui::Id::new("aimdna-rx"), tx, 0.18);
             let tt = now as f32;
-            let tl = if flat { Tilt::default() } else { Tilt { rx: rx + (tt * 0.7).sin() * 0.035, ry: ry + (tt * 0.53).cos() * 0.05, lift: if mouse.is_some() { 1.0 } else { 0.0 } } };
+            // The screenshot tour shows it leaning, without motion.
+            let tl = if self.tour.is_some() && !self.aimdna.flat { Tilt { rx: -0.08, ry: 0.2, lift: 1.0 } } else if flat { Tilt::default() } else { Tilt { rx: rx + (tt * 0.7).sin() * 0.035, ry: ry + (tt * 0.53).cos() * 0.05, lift: if mouse.is_some() { 1.0 } else { 0.0 } } };
             let bob = if flat { Vec2::ZERO } else { vec2(0.0, (tt * 1.1).sin() * 6.0) };
             let c3 = Card3d { c: card.center(), t: tl, bob };
             let p = ui.painter();
             let s = h / 1100.0;
             // Shadow and glow under the card (the shadow moves against the lean, like light from above).
-            if !flat {
+            let posed = !flat || (self.tour.is_some() && !self.aimdna.flat);
+            if posed {
                 let sh = card.center() + vec2(-tl.ry * 140.0, 30.0 + tl.rx * 70.0) - bob * 0.5;
                 soft_blob(p, sh, w * 0.72, Color32::BLACK, 0.55);
                 soft_blob(p, card.center() + bob, w * 0.95, frame, 0.16 + 0.06 * (tt * 2.0).sin());
@@ -323,7 +325,7 @@ impl App {
             c3.text(p, pos2(card.left() + 106.0 * s, fy - 4.0 * s), egui::Align2::LEFT_CENTER, "AimJuster", 24.0 * s, true, Color32::WHITE);
             c3.text(p, pos2(card.left() + 106.0 * s, fy + 22.0 * s), egui::Align2::LEFT_CENTER, super::i18n::s("Free aim trainer · get it on GitHub"), 15.0 * s, false, Color32::from_white_alpha(175));
             // Holographic shine: a diagonal band that slides across as the card turns.
-            if !flat {
+            if posed {
                 let along = 0.5 + tl.ry / 0.28 * 0.65 + (tt * 0.25).sin() * 0.06;
                 let x = card.left() + card.width() * along;
                 for (wide, a) in [(70.0 * s, shine * 0.35), (24.0 * s, shine)] {

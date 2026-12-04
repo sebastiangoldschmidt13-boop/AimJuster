@@ -714,13 +714,12 @@ impl App {
             if lg.week != week {
                 lg.points = 0.0;
             }
-            let bots = tr::league_bots(week, lg.level, week_frac(day));
-            let place = 1 + bots.iter().filter(|b| b.1 > lg.points).count();
+            let (_, up) = tr::league_goals(lg.level);
             ui.horizontal(|ui| {
                 icons::show(ui, Icon::Shield, 28.0, acc);
                 ui.vertical(|ui| {
                     ui.label(RichText::new(tr::LEAGUES[lg.level.min(tr::LEAGUES.len() - 1)]).color(DIM()).size(12.0));
-                    ui.label(RichText::new(format!("You are #{place}")).font(strong_font(18.0)));
+                    ui.label(RichText::new(format!("{:.0} / {up:.0}", lg.points)).font(strong_font(18.0)));
                 });
             });
             if ui.link(crate::app::i18n::s("Open league →")).clicked() {
@@ -1059,7 +1058,7 @@ impl App {
 
     pub fn page_league(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
-        heading(ui, "League", "A weekly league: every round you play earns points (score plus a bonus per star). Top 3 move up, bottom 3 move down.");
+        heading(ui, "League", "A weekly league: every round you play earns points (score plus a bonus per star). Reach the goal to move up a league; play a little every week to stay.");
         let day = today();
         let week = tr::week_of(day);
         {
@@ -1067,30 +1066,83 @@ impl App {
             p.settle_league(week);
         }
         let p = self.progress().clone();
-        let bots = tr::league_bots(week, p.league.level, week_frac(day));
-        let mut table: Vec<(String, f64, bool)> = bots.into_iter().map(|(n, s)| (n, s, false)).collect();
-        table.push(("You".into(), p.league.points, true));
-        table.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        let level = p.league.level.min(tr::LEAGUES.len() - 1);
+        let (stay, up) = tr::league_goals(level);
         let days_left = 7 - (day + 3).rem_euclid(7);
-        card(ui, tr::LEAGUES[p.league.level.min(tr::LEAGUES.len() - 1)], |ui| {
-            ui.label(RichText::new(format!("{days_left} day(s) left this week · your rivals are bots that train at their own pace (online leagues come with accounts)")).size(12.0).color(DIM()));
+        card(ui, tr::LEAGUES[level], |ui| {
+            ui.label(RichText::new(format!("{days_left} {}", crate::app::i18n::t("day(s) left this week"))).size(12.5).color(DIM()));
             if !p.league.last_result.is_empty() {
                 ui.label(RichText::new(&p.league.last_result).size(12.5).color(acc));
             }
-            ui.add_space(6.0);
-            egui::Grid::new("league").num_columns(3).spacing([28.0, 6.0]).striped(false).show(ui, |ui| {
-                ui.label(RichText::new(crate::app::i18n::s("PLACE")).size(11.0).color(FAINT()));
-                ui.label(RichText::new(crate::app::i18n::s("PLAYER")).size(11.0).color(FAINT()));
-                ui.label(RichText::new(crate::app::i18n::s("POINTS")).size(11.0).color(FAINT()));
+            ui.add_space(8.0);
+            let pts = p.league.points;
+            let goal = if level + 1 < tr::LEAGUES.len() { up } else { up.max(pts) };
+            progress_bar(ui, (pts / goal).clamp(0.0, 1.0) as f32, &format!("{pts:.0} / {goal:.0}"), acc);
+            ui.add_space(4.0);
+            let line = if level + 1 >= tr::LEAGUES.len() {
+                crate::app::i18n::t("Top league. Keep playing to stay here.").to_string()
+            } else if pts >= up {
+                format!("{} {}", crate::app::i18n::t("Goal reached: you move up to"), tr::LEAGUES[level + 1])
+            } else {
+                format!("{:.0} {} {}", up - pts, crate::app::i18n::t("more points to move up to"), tr::LEAGUES[level + 1])
+            };
+            ui.label(RichText::new(line).strong());
+            if level > 0 && pts < stay {
+                ui.label(RichText::new(format!("{} {stay:.0} {}", crate::app::i18n::t("Get"), crate::app::i18n::t("points this week to stay in this league."))).size(12.5).color(WARN));
+            }
+            ui.add_space(8.0);
+            // The ladder of leagues, yours marked.
+            ui.horizontal_wrapped(|ui| {
+                for (i, name) in tr::LEAGUES.iter().enumerate() {
+                    let col = if i == level { acc } else if i < level { DIM() } else { FAINT() };
+                    ui.label(RichText::new(name.trim_end_matches(" league")).color(col).strong());
+                    if i + 1 < tr::LEAGUES.len() {
+                        ui.label(RichText::new("›").color(FAINT()));
+                    }
+                }
+            });
+        });
+        ui.add_space(12.0);
+        card(ui, "Friends this week", |ui| {
+            if self.account.session.is_none() {
+                ui.label(RichText::new(crate::app::i18n::t("Sign in and add friends to see their points this week next to yours. Only real players you're friends with show up here.")).color(DIM()));
+                if primary(ui, "Sign in or create an account", acc).clicked() {
+                    self.open_account_screen(false);
+                }
+                return;
+            }
+            let lo = &self.league_online;
+            if !lo.loaded {
+                ui.label(RichText::new(crate::app::i18n::t("Loading…")).color(DIM()));
+                return;
+            }
+            if let Some(e) = &lo.error {
+                ui.label(RichText::new(format!("{} {e}", crate::app::i18n::t("Couldn't load the friends league:"))).color(WARN));
+            }
+            let rows = lo.rows.clone();
+            egui::Grid::new("league").num_columns(4).spacing([28.0, 6.0]).show(ui, |ui| {
+                for h in ["PLACE", "PLAYER", "LEAGUE", "POINTS"] {
+                    ui.label(RichText::new(crate::app::i18n::s(h)).size(11.0).color(FAINT()));
+                }
                 ui.end_row();
-                for (i, (name, pts, me)) in table.iter().enumerate() {
-                    let zone = if i < 3 { GOOD } else if i >= 7 { BAD } else { DIM() };
-                    ui.label(RichText::new(format!("{}", i + 1)).color(zone).strong());
-                    ui.label(RichText::new(name).color(if *me { acc } else { TEXT() }).strong());
-                    ui.label(RichText::new(format!("{pts:.0}")).color(if *me { acc } else { TEXT() }));
+                for (i, r) in rows.iter().enumerate() {
+                    let col = if r.me { acc } else { TEXT() };
+                    ui.label(RichText::new(format!("{}", i + 1)).color(if i < 3 && r.points > 0 { GOOD } else { DIM() }).strong());
+                    ui.label(RichText::new(if r.me { format!("{} ({})", r.username, crate::app::i18n::t("you")) } else { r.username.clone() }).color(col).strong());
+                    ui.label(RichText::new(tr::LEAGUES[(r.level as usize).min(tr::LEAGUES.len() - 1)].trim_end_matches(" league")).color(DIM()));
+                    ui.label(RichText::new(format!("{}", r.points)).color(col));
                     ui.end_row();
                 }
             });
+            if rows.iter().filter(|r| !r.me).count() == 0 {
+                ui.add_space(6.0);
+                ui.label(RichText::new(crate::app::i18n::t("No friends yet. Add friends by username and they show up here.")).color(DIM()));
+                if secondary(ui, "Find friends").clicked() {
+                    self.page = super::Page::Friends;
+                }
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new(crate::app::i18n::t("Points come from each player's own PC: a friendly table, not a ranked one.")).size(11.5).color(FAINT()));
         });
     }
 
@@ -1196,11 +1248,6 @@ impl App {
         });
         self.exercise_window(ui.ctx());
     }
-}
-
-/// How far into the week (Monday 00:00) we are, 0..1 (by day; good enough for bot pacing).
-fn week_frac(day: i64) -> f64 {
-    ((day + 3).rem_euclid(7) as f64 + 0.5) / 7.0
 }
 
 /// A made-up week of rounds for the screenshot tour, so the pages show real numbers (never saved).

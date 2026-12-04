@@ -95,6 +95,19 @@ fn ago(t: &str) -> String {
 }
 
 impl FriendsUi {
+    /// The screenshot tour: sample friends, a request and an open chat (no server).
+    pub fn tour_sample(&mut self, me: &str) {
+        let f = |n: u8, name: &str, state: &str, online: bool| Friend { id: format!("00000000-0000-4000-8000-00000000001{n}"), username: name.into(), avatar: n, avatar_url: None, state: state.into(), online, last_seen: if online { None } else { Some("2026-12-04T10:00:00+00:00".into()) } };
+        self.list = vec![f(1, "flickqueen", "friend", true), f(2, "trackgod", "friend", true), f(3, "nova_aim", "friend", false), f(4, "pixelpeek", "received", false), f(5, "ghostclick", "sent", false)];
+        self.polled = true;
+        let mate = self.list[0].id.clone();
+        let m = |id: i64, from: &str, body: &str| Message { id, sender: from.into(), recipient: None, body: body.into(), created_at: "2026-12-04T21:00:00+00:00".into() };
+        self.chat = vec![m(4, me, "same, 20 min of tracking then ranked?"), m(3, &mate, "just hit Sharpshooter 2 :)"), m(2, me, "gg! what did you train today?"), m(1, &mate, "you up for a 1v1 challenge?")];
+        self.chat_with = Some(mate.clone());
+        self.chat_loaded_at = f64::MAX;
+        self.unread.insert(self.list[1].id.clone(), 2);
+    }
+
     /// Ask the server again soon (a setting changed).
     pub fn last_poll_reset(&mut self) {
         self.last_poll = -100.0;
@@ -263,7 +276,7 @@ impl App {
             // ---------------------------------------------------- left: add, requests, friends
             card(&mut cols[0], "Add a friend", |ui| {
                 ui.horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.search).hint_text(super::i18n::s("Username")).char_limit(20).desired_width(200.0));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.search).hint_text(RichText::new(super::i18n::s("Their username…")).color(FAINT())).char_limit(20).desired_width(200.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button(super::i18n::s("Search")).clicked() || enter) && self.friends.search.trim().len() >= 2 {
                         let (q, tok) = (self.friends.search.trim().to_string(), s.access_token.clone());
@@ -422,7 +435,7 @@ impl App {
                     }
                 });
                 ui.horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.draft).hint_text(super::i18n::s("Message")).char_limit(500).desired_width(ui.available_width() - 80.0));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.draft).hint_text(RichText::new(super::i18n::s("Write a message…")).color(FAINT())).char_limit(500).desired_width(ui.available_width() - 80.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button(super::i18n::s("Send")).clicked() || enter) && !self.friends.draft.trim().is_empty() {
                         let (body, to) = (self.friends.draft.trim().to_string(), f.id.clone());

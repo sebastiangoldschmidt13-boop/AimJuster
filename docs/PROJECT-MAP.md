@@ -187,8 +187,9 @@ Controller, Extra tools and Game mode.
   Rainbow Six Siege) and Minecraft PvP; plus Minecraft bridging and the 1v1 card.
 - **Aim rank:** your best scores on 4 fixed rounds, with tiers from Novice to Grandmaster.
 - **Daily challenge:** the same seeded round for everyone, all day, with a streak.
-- **League:** weekly. Points come from score plus a bonus per star. Top 3 move up and bottom 3 move
-  down. Until accounts exist, the rivals are bots labelled as bots.
+- **League:** weekly. Points come from score plus a bonus per star. Reach the week's goal to move
+  up; below the stay goal you move down. Signed in, a Friends table shows you and your real
+  friends' points this week (no bots).
 - **Stats:** best and last play, accuracy, time to hit, overshoot and undershoot (first clicks along
   the flick), a trend chart, and where first clicks land.
 

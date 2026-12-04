@@ -2,8 +2,8 @@
 //! The results screen after a round: the score counts up, the stars pop in, the numbers glide in
 //! as tiles (hits, accuracy, time, first clicks, overshoot / undershoot or time on target), your
 //! rank (on rank rounds) and a leaderboard of your best runs with this one marked. Play again (R),
-//! next level (N) or back (Esc). Online leaderboards appear here once scores are checked by the
-//! server; until then it says so instead of showing made-up players.
+//! next level (N) or back (Esc). The Friends tab shows you and your real friends' league points
+//! this week (never made-up players).
 
 use super::onboard;
 use super::theme::*;
@@ -241,7 +241,7 @@ impl App {
                                     if ui.selectable_label(self.results.board == Board::Mine, super::i18n::s("My best runs")).clicked() {
                                         self.results.board = Board::Mine;
                                     }
-                                    if ui.selectable_label(self.results.board == Board::Online, super::i18n::s("Online")).clicked() {
+                                    if ui.selectable_label(self.results.board == Board::Online, super::i18n::s("Friends")).clicked() {
                                         self.results.board = Board::Online;
                                     }
                                 });
@@ -261,10 +261,29 @@ impl App {
                                         });
                                     }
                                     Board::Online => {
+                                        // You and your friends: league points this week (real players only).
                                         let signed = self.account.session.is_some();
-                                        ui.label(RichText::new(super::i18n::t(if signed { "Online leaderboards go live once every score is checked by the server (so nobody can fake one). Your runs here will count from then." } else { "Sign in to be on the online leaderboards once they go live." })).color(DIM()));
-                                        if !signed && secondary(ui, "Sign in").clicked() {
-                                            self.open_account_screen(false);
+                                        if !signed {
+                                            ui.label(RichText::new(super::i18n::t("Sign in and add friends to compare your points this week.")).color(DIM()));
+                                            if secondary(ui, "Sign in").clicked() {
+                                                self.open_account_screen(false);
+                                            }
+                                        } else if !self.league_online.loaded {
+                                            ui.label(RichText::new(super::i18n::t("Loading…")).color(DIM()));
+                                        } else {
+                                            let rows = self.league_online.rows.clone();
+                                            egui::Grid::new("lb-friends").num_columns(3).spacing([16.0, 4.0]).striped(true).show(ui, |ui| {
+                                                for (i, r) in rows.iter().take(10).enumerate() {
+                                                    let col = if r.me { acc } else { TEXT() };
+                                                    ui.label(RichText::new(format!("{}", i + 1)).color(if i < 3 && r.points > 0 { Color32::from_rgb(240, 180, 70) } else { FAINT() }).strong());
+                                                    ui.label(RichText::new(&r.username).color(col).strong());
+                                                    ui.label(RichText::new(format!("{} {}", r.points, super::i18n::t("pts"))).color(col));
+                                                    ui.end_row();
+                                                }
+                                            });
+                                            if rows.iter().all(|r| r.me) {
+                                                ui.label(RichText::new(super::i18n::t("Add friends to see them here.")).size(12.0).color(DIM()));
+                                            }
                                         }
                                     }
                                 }
