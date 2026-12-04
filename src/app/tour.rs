@@ -1139,6 +1139,31 @@ impl Tour {
                 }
             }
             116 => {
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            117 | 118 => {
+                // The video tour playing in the app (a scene with a subtitle, then the daily challenges page).
+                if f == 1 {
+                    if self.step == 117 {
+                        app.open_video_tour();
+                    } else {
+                        app.video_tour.open = false;
+                        app.page = Page::Challenge;
+                        app.scroll_frac = Some(0.0);
+                    }
+                    self.round_started = Some(Instant::now());
+                }
+                let wait = if self.step == 117 { 9.5 } else { 0.8 };
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > wait).unwrap_or(false) {
+                    self.shoot(ctx, if self.step == 117 { "96_video_player" } else { "97_daily_challenges" });
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            119 => {
                 app.account.session = None;
                 app.friends = Default::default();
                 app.league_online = Default::default();

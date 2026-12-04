@@ -166,11 +166,29 @@ pub fn load(dir: &Path, s: &Sound) -> Option<Arc<Vec<f32>>> {
     decode(&sounds_dir(dir).join(s.file_name())).ok().map(Arc::new)
 }
 
+/// Save the part of a sound that plays as a WAV file in Music\AimJuster (a free name).
+pub fn save_part(s: &Sound, data: &[f32]) -> Result<PathBuf, String> {
+    let (a, b) = s.sample_span(RATE, data.len());
+    let folder = dirs::audio_dir().or_else(dirs::home_dir).ok_or("No Music folder found.")?.join("AimJuster");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let clean: String = s.name.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' }).collect();
+    let base = if clean.trim().is_empty() { "sound".to_string() } else { clean.trim().to_string() };
+    let mut path = folder.join(format!("{base}.wav"));
+    let mut n = 2;
+    while path.exists() {
+        path = folder.join(format!("{base} ({n}).wav"));
+        n += 1;
+    }
+    std::fs::write(&path, wav_bytes(&data[a.min(data.len())..b.min(data.len())])).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 // ------------------------------------------------------------------ engine
 
 struct Voice {
     id: u64,
     data: Arc<Vec<f32>>,
+    start: usize,
     pos: f64,
     end: usize,
     gain: f32,
@@ -213,8 +231,17 @@ impl Inner {
                     v.retain(|x| x.id != id); // pressing again restarts it
                 }
                 if v.len() < 16 {
-                    v.push(Voice { id, data: c.data.clone(), pos: c.start as f64, end: c.end, gain: c.volume });
+                    v.push(Voice { id, data: c.data.clone(), start: c.start, pos: c.start as f64, end: c.end, gain: c.volume });
                 }
+            }
+        }
+    }
+
+    /// Stop one sound everywhere it plays.
+    pub fn stop(&self, id: u64) {
+        for b in [&self.mic, &self.phones].into_iter().flatten() {
+            if let Ok(mut v) = b.voices.lock() {
+                v.retain(|x| x.id != id);
             }
         }
     }
@@ -230,7 +257,7 @@ impl Inner {
     /// Sounds playing now, with how far along they are (0-1).
     pub fn playing(&self) -> Vec<(u64, f32)> {
         let b = self.phones.as_ref().or(self.mic.as_ref());
-        b.and_then(|b| b.voices.lock().ok().map(|v| v.iter().map(|x| (x.id, (x.pos as f32 / x.end.max(1) as f32).clamp(0.0, 1.0))).collect())).unwrap_or_default()
+        b.and_then(|b| b.voices.lock().ok().map(|v| v.iter().map(|x| (x.id, ((x.pos as f32 - x.start as f32) / (x.end.saturating_sub(x.start)).max(1) as f32).clamp(0.0, 1.0))).collect())).unwrap_or_default()
     }
 
     fn set_clip(&self, s: &Sound, data: Arc<Vec<f32>>) {
@@ -748,12 +775,32 @@ impl App {
             let mut restart = false;
             ui.horizontal(|ui| {
                 restart |= ui.checkbox(&mut p.to_mic, super::i18n::s("Into my microphone (others hear it)")).changed();
-                if cable.is_empty() {
-                    ui.label(RichText::new(super::i18n::t("needs VB-CABLE: set it up on the Audio page")).size(12.0).color(WARN));
-                } else {
-                    ui.label(RichText::new(&cable).size(12.0).color(FAINT()));
-                }
+                // Which virtual microphone the sounds go into: automatic (VB-CABLE) or any
+                // output you pick (VoiceMeeter and other virtual cables show up here too).
+                let (_, outs) = super::audio::devices();
+                let auto = super::i18n::s("Automatic (VB-CABLE)");
+                let shown = if p.mic_device.is_empty() { if cable.is_empty() { auto.clone() } else { format!("{auto}: {cable}") } } else { p.mic_device.clone() };
+                egui::ComboBox::from_id_salt("sb-mic").width(300.0).selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(p.mic_device.is_empty(), &auto).clicked() {
+                        p.mic_device.clear();
+                        restart = true;
+                    }
+                    let mut list: Vec<&String> = outs.iter().collect();
+                    // Virtual cables first: those are what Discord and games hear as a microphone.
+                    list.sort_by_key(|o| { let l = o.to_lowercase(); !(l.contains("cable") || l.contains("voicemeeter") || l.contains("virtual")) });
+                    for o in list {
+                        if ui.selectable_label(&p.mic_device == o, o.as_str()).clicked() {
+                            p.mic_device = o.clone();
+                            restart = true;
+                        }
+                    }
+                });
             });
+            if p.to_mic && cable.is_empty() {
+                ui.label(RichText::new(super::i18n::t("No virtual microphone found: install VB-CABLE on the Audio page (one click), then choose \"CABLE Output\" as your microphone in Discord or your game.")).size(12.0).color(WARN));
+            } else if p.to_mic {
+                ui.label(RichText::new(super::i18n::t("In Discord or your game, choose \"CABLE Output\" as your microphone so others hear these sounds.")).size(12.0).color(FAINT()));
+            }
             ui.horizontal(|ui| {
                 restart |= ui.checkbox(&mut p.to_headphones, super::i18n::s("On my headphones")).changed();
                 let (_, outs) = super::audio::devices();
@@ -852,6 +899,7 @@ impl App {
             let total: usize = p.boards.iter().map(|b| b.sounds.len()).sum();
             let tile = vec2(170.0, 74.0);
             let mut play: Option<u64> = None;
+            let mut stop: Option<u64> = None;
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
                 for s in &p.boards[a].sounds {
@@ -877,8 +925,20 @@ impl App {
                         pp.rect_filled(kr, 5.0, see_through(acc, 0.16));
                         pp.galley(kr.min + vec2(5.0, 2.0), g, acc);
                     }
+                    // ▶ or ■ in the corner: click a playing sound to stop it.
+                    let mark = rr.right_top() + vec2(-18.0, 18.0);
+                    pp.circle_filled(mark, 11.0, if prog.is_some() { acc } else { see_through(TEXT(), 0.08) });
+                    if prog.is_some() {
+                        pp.rect_filled(Rect::from_center_size(mark, vec2(8.0, 8.0)), 1.5, on_color(acc));
+                    } else {
+                        pp.add(egui::Shape::convex_polygon(vec![mark + vec2(-3.0, -5.0), mark + vec2(5.0, 0.0), mark + vec2(-3.0, 5.0)], TEXT(), Stroke::NONE));
+                    }
                     if resp.clicked() {
-                        play = Some(s.id);
+                        if prog.is_some() {
+                            stop = Some(s.id);
+                        } else {
+                            play = Some(s.id);
+                        }
                         self.soundboard.selected = Some(s.id);
                     }
                     if resp.secondary_clicked() {
@@ -903,6 +963,9 @@ impl App {
                 self.soundboard_play(id, false);
                 p.enabled = self.settings.soundboard.enabled;
             }
+            if let (Some(id), Some(e)) = (stop, &self.soundboard.engine) {
+                e.inner.stop(id);
+            }
         });
         ui.add_space(10.0);
 
@@ -912,6 +975,8 @@ impl App {
             let mut delete = false;
             let mut play_all = false;
             let mut hear_self = false;
+            let mut stop_this = false;
+            let mut save_wav = false;
             let wave = self.soundboard.waves.get(&p.boards[a].sounds[i].id).cloned().unwrap_or_default();
             card(ui, "Edit sound", |ui| {
                 let s = &mut p.boards[a].sounds[i];
@@ -1009,8 +1074,13 @@ impl App {
                     }
                 });
                 ui.horizontal(|ui| {
-                    play_all = primary(ui, "▶  Play (everywhere)", acc).clicked();
+                    if playing.contains_key(&s.id) {
+                        stop_this = primary(ui, "■  Stop", acc).clicked();
+                    } else {
+                        play_all = primary(ui, "▶  Play (everywhere)", acc).clicked();
+                    }
                     hear_self = secondary(ui, "Hear it only myself").clicked();
+                    save_wav = secondary(ui, "Save as WAV").on_hover_text(super::i18n::s("Saves the part that plays to Music\\AimJuster")).clicked();
                     delete = ui.button(RichText::new(super::i18n::s("Delete sound")).color(BAD)).clicked();
                 });
             });
@@ -1022,6 +1092,25 @@ impl App {
                 self.settings.soundboard = p.clone();
                 self.soundboard_play(id, hear_self);
                 p.enabled = self.settings.soundboard.enabled;
+            }
+            if stop_this {
+                if let Some(e) = &self.soundboard.engine {
+                    e.inner.stop(id);
+                }
+            }
+            if save_wav {
+                let snd = p.boards[a].sounds[i].clone();
+                let data = self.soundboard.loaded.get(&id).cloned().or_else(|| load(&self.dir, &snd));
+                self.soundboard.msg = Some(match data {
+                    Some(d) => match save_part(&snd, &d) {
+                        Ok(path) => {
+                            let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+                            (format!("{} {}", super::i18n::t("Saved"), path.display()), GOOD)
+                        }
+                        Err(e) => (e, BAD),
+                    },
+                    None => (super::i18n::s("This sound's file is missing; add it again."), BAD),
+                });
             }
             if delete {
                 let s = p.boards[a].sounds.remove(i);

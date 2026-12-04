@@ -255,8 +255,8 @@ impl App {
                     if secondary(ui, "Start training").clicked() {
                         *go = Some(None);
                     }
-                    if secondary(ui, "▶  Video (75 s)").clicked() {
-                        super::tutorials::open_video(ui.ctx());
+                    if secondary(ui, &super::video_tour::button_label()).clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("open-video-tour"), true));
                     }
                 });
             }

@@ -209,13 +209,22 @@ pub fn refresh(refresh_token: &str, now: f64) -> Result<Session, String> {
 /// its public address. `name` is a plain file name; the file goes through a temporary copy so its
 /// bytes never pass through the command line.
 pub fn upload_media(user_id: &str, name: &str, bytes: &[u8], mime: &str, token: &str) -> Result<String, String> {
+    upload_to("profile-media", user_id, name, bytes, mime, token)
+}
+
+/// Upload into a public bucket under the player's own folder ("chat-media" or "profile-media");
+/// returns the public address.
+pub fn upload_to(bucket: &str, user_id: &str, name: &str, bytes: &[u8], mime: &str, token: &str) -> Result<String, String> {
     use std::io::Write;
+    if !matches!(bucket, "profile-media" | "chat-media") {
+        return Err("bad bucket".into());
+    }
     if !super::profile::is_uuid(user_id) || name.contains(['/', '\\', ':']) || name.contains("..") || name.is_empty() {
         return Err("bad file name".into());
     }
     let tmp = std::env::temp_dir().join(format!("aimjuster-upload-{}-{name}", std::process::id()));
     std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-    let object = format!("profile-media/{user_id}/{name}");
+    let object = format!("{bucket}/{user_id}/{name}");
     let mut cfg = String::new();
     cfg.push_str(&format!("url = {}\n", quote(&format!("{URL}/storage/v1/object/{object}"))));
     cfg.push_str("request = \"POST\"\n");
@@ -251,12 +260,16 @@ pub fn upload_media(user_id: &str, name: &str, bytes: &[u8], mime: &str, token: 
 
 /// Download a profile picture, only from AimJuster's own picture storage (max 3 MB).
 pub fn download_media(url: &str) -> Result<Vec<u8>, String> {
-    let prefix = format!("{URL}/storage/v1/object/public/profile-media/");
-    if !url.starts_with(&prefix) || url.contains("..") || url.len() > 300 {
+    let profile = format!("{URL}/storage/v1/object/public/profile-media/");
+    let chat = format!("{URL}/storage/v1/object/public/chat-media/");
+    if !(url.starts_with(&profile) || url.starts_with(&chat)) || url.contains("..") || url.len() > 300 {
         return Err("not an AimJuster picture".into());
     }
-    let tmp = std::env::temp_dir().join(format!("aimjuster-download-{}-{}", std::process::id(), url.len()));
-    let cfg = format!("url = {}\noutput = {}\nsilent\nshow-error\nfail\nmax-time = 40\nmax-filesize = 3145728\n", quote(url), quote(&tmp.display().to_string()));
+    let max = if url.starts_with(&chat) { 8_388_608 } else { 3_145_728 };
+    // A name per address (several chat pictures can download at once).
+    let h = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    let tmp = std::env::temp_dir().join(format!("aimjuster-download-{}-{h:016x}", std::process::id()));
+    let cfg = format!("url = {}\noutput = {}\nsilent\nshow-error\nfail\nmax-time = 40\nmax-filesize = {max}\n", quote(url), quote(&tmp.display().to_string()));
     let mut cmd = std::process::Command::new(curl_path());
     cmd.args(["-q", "-K", "-"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
     #[cfg(windows)]

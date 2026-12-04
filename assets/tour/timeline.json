@@ -1,0 +1,160 @@
+{
+ "total": 76.042,
+ "language": "English",
+ "scenes": [
+  {
+   "kind": "title",
+   "shot": 0,
+   "title": "AimJuster",
+   "text": "This is AimJuster. A free aim trainer for Windows that also tunes your mouse.",
+   "example": false,
+   "start": 0.0,
+   "dur": 5.961,
+   "voice_at": 0.35,
+   "voice_len": 4.261
+  },
+  {
+   "kind": "shot",
+   "shot": 1,
+   "title": "Start your way",
+   "text": "Start as a guest with every training mode, or make a free account to add friends and chat.",
+   "example": false,
+   "start": 5.961,
+   "dur": 5.883,
+   "voice_at": 6.311,
+   "voice_len": 4.783
+  },
+  {
+   "kind": "shot",
+   "shot": 2,
+   "title": "Quick setup",
+   "text": "Pick your language and your game, and AimJuster sets the rest up for you.",
+   "example": false,
+   "start": 11.844,
+   "dur": 4.629,
+   "voice_at": 12.194,
+   "voice_len": 3.529
+  },
+  {
+   "kind": "shot",
+   "shot": 3,
+   "title": "Training path",
+   "text": "The training path takes you from your first clicks to fast flicks, one short level at a time.",
+   "example": false,
+   "start": 16.474,
+   "dur": 5.709,
+   "voice_at": 16.824,
+   "voice_len": 4.609
+  },
+  {
+   "kind": "shot",
+   "shot": 4,
+   "title": "Skills",
+   "text": "Or train one skill at a time: flicking, tracking, precision and speed. Most rounds take under a minute.",
+   "example": false,
+   "start": 22.183,
+   "dur": 7.021,
+   "voice_at": 22.533,
+   "voice_len": 5.921
+  },
+  {
+   "kind": "shot",
+   "shot": 5,
+   "title": "Results",
+   "text": "After every round you see what went well, and what to work on next.",
+   "example": false,
+   "start": 29.204,
+   "dur": 4.525,
+   "voice_at": 29.554,
+   "voice_len": 3.425
+  },
+  {
+   "kind": "shot",
+   "shot": 6,
+   "title": "Ranked",
+   "text": "Ranked matches take you from Iron all the way up to Grandmaster.",
+   "example": false,
+   "start": 33.729,
+   "dur": 4.328,
+   "voice_at": 34.079,
+   "voice_len": 3.228
+  },
+  {
+   "kind": "shot",
+   "shot": 7,
+   "title": "League and daily challenge",
+   "text": "A daily challenge and a weekly league give you a reason to come back, with your friends right next to you.",
+   "example": true,
+   "start": 38.056,
+   "dur": 5.965,
+   "voice_at": 38.406,
+   "voice_len": 4.865
+  },
+  {
+   "kind": "shot",
+   "shot": 8,
+   "title": "Friends",
+   "text": "Add friends by username, see who is online, and chat.",
+   "example": true,
+   "start": 44.021,
+   "dur": 4.165,
+   "voice_at": 44.371,
+   "voice_len": 3.065
+  },
+  {
+   "kind": "shot",
+   "shot": 9,
+   "title": "Aim DNA",
+   "text": "Your Aim DNA card shows how you aim. Save it, and share it.",
+   "example": true,
+   "start": 48.186,
+   "dur": 4.409,
+   "voice_at": 48.536,
+   "voice_len": 3.309
+  },
+  {
+   "kind": "shot",
+   "shot": 10,
+   "title": "Mouse tuning",
+   "text": "The sensitivity finder and the coach use your own rounds to tune your mouse.",
+   "example": false,
+   "start": 52.595,
+   "dur": 4.943,
+   "voice_at": 52.945,
+   "voice_len": 3.843
+  },
+  {
+   "kind": "shot",
+   "shot": 11,
+   "title": "Audio",
+   "text": "There is a clean microphone, voice changers, and a soundboard for your own sounds.",
+   "example": false,
+   "start": 57.538,
+   "dur": 5.303,
+   "voice_at": 57.888,
+   "voice_len": 4.203
+  },
+  {
+   "kind": "shot",
+   "shot": 12,
+   "title": "Make it yours",
+   "text": "Make it yours, with fifteen designs, your own crosshair and your own colours.",
+   "example": false,
+   "start": 62.841,
+   "dur": 5.64,
+   "voice_at": 63.191,
+   "voice_len": 4.54
+  },
+  {
+   "kind": "end",
+   "shot": 0,
+   "title": "Free and open source",
+   "text": "AimJuster is free and open source. Get it on GitHub, and come say hi on Discord.",
+   "example": false,
+   "start": 68.48,
+   "dur": 6.762,
+   "voice_at": 68.83,
+   "voice_len": 5.062
+  }
+ ]
+}

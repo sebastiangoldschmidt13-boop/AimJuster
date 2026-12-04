@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Friend invites: https://<pages>/AimJuster/add/?u=NAME. Opens AimJuster on the Friends page with
+     NAME filled in (aimjuster://add/NAME, registered by the app), or offers the free download if
+     AimJuster isn't installed. Reads nothing and sends nothing: the name only goes into the link. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add me on AimJuster</title>
+<meta property="og:title" content="Add me on AimJuster">
+<meta property="og:description" content="A free aim trainer for Windows. Train together, compare your weekly points and chat.">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e0a16; color: #ece6f2;
+         font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { width: min(440px, 90vw); padding: 36px 32px; background: #17111f; border: 1px solid #2b2235; border-radius: 14px;
+         box-shadow: 0 20px 60px rgba(0,0,0,.45); position: relative; overflow: hidden; }
+  main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #ff3d7f, #ffb347); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: #dcd4e4; margin-bottom: 22px; }
+  .mark { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid #ff3d7f; display: grid; place-items: center; }
+  .mark::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffb347; }
+  h1 { font-size: 24px; margin: 0 0 8px; overflow-wrap: anywhere; }
+  p { color: #aaa0b6; margin: 0 0 18px; }
+  .btn { display: block; text-align: center; text-decoration: none; margin-top: 12px; width: 100%; box-sizing: border-box; padding: 12px;
+         border-radius: 8px; font-weight: 600; font-size: 15px; }
+  .main { color: #1a0814; background: linear-gradient(90deg, #ff3d7f, #ffb347); }
+  .alt { color: #ece6f2; background: #221a2c; border: 1px solid #3a3045; }
+  ol { color: #aaa0b6; padding-left: 20px; margin: 18px 0 0; }
+  code { color: #ffb347; }
+  a { color: #ffb347; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="mark"></span>AimJuster</div>
+  <h1 id="title">Add me on AimJuster</h1>
+  <p id="sub">A free aim trainer for Windows. Train together, compare your points every week and chat.</p>
+  <a class="btn main" id="open" href="aimjuster://add/">Open in AimJuster</a>
+  <a class="btn alt" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Don't have it? Download AimJuster (free)</a>
+  <ol>
+    <li>Install AimJuster and make a free account.</li>
+    <li>Open <b>Friends</b> and search <code id="name">their username</code>, or come back here and press <b>Open in AimJuster</b>.</li>
+  </ol>
+</main>
+<script>
+  // Usernames are 3-20 letters, numbers or _; anything else is ignored.
+  const u = (new URLSearchParams(location.search).get("u") || "").trim();
+  if (/^[A-Za-z0-9_]{3,20}$/.test(u)) {
+    document.getElementById("title").textContent = "Add " + u + " on AimJuster";
+    document.getElementById("name").textContent = u;
+    document.getElementById("open").href = "aimjuster://add/" + encodeURIComponent(u);
+  }
+</script>
+</body>
+</html>

@@ -327,6 +327,10 @@ impl App {
                 ui.label(RichText::new(crate::app::i18n::s("Guests get every training mode, ranked and stats, all offline. Friends, chat and an online profile need an account; you can sign in any time in Settings.")).size(12.0).color(FAINT()));
                 ui.add_space(6.0);
                 ui.label(RichText::new(crate::app::i18n::s("Your password goes straight to the account server (Supabase) and is never stored by AimJuster.")).size(11.5).color(FAINT()));
+                ui.add_space(10.0);
+                if ui.link(super::video_tour::button_label()).clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("open-video-tour"), true));
+                }
             });
         });
         true

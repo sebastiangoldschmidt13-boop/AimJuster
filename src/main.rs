@@ -625,6 +625,14 @@ SOUNDBOARD PASS", x.len() as f32 / 48_000.0, peak);
             return;
         }
     }
+    // A friend invite link (aimjuster://add/NAME) started us: leave the name for the app (this
+    // copy, or the one already running, picks it up within a second and opens Friends).
+    if let Some(name) = args.iter().find_map(|a| app::friends::invite_name(a)) {
+        let _ = std::fs::write(app::friends::pending_file(&data_dir), name);
+    }
+    if !test_run {
+        std::thread::spawn(app::friends::register_link_protocol);
+    }
     if !test_run && app::tray::activate_existing_instance() {
         return;
     }

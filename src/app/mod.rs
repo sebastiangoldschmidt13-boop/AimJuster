@@ -24,6 +24,7 @@ pub mod training_page;
 pub mod driver_files;
 pub mod feedback;
 pub mod filepick;
+pub mod chat_media;
 pub mod friends;
 pub mod league_online;
 pub mod gunsprites;
@@ -70,6 +71,7 @@ pub mod updates;
 pub mod winsettings;
 pub mod tutorial;
 pub mod tutorials;
+pub mod video_tour;
 
 use aimjuster::core::analysis::{AnalysisConfig, TrialRecord};
 use aimjuster::core::calibrate::{self, CalibrationResult};
@@ -124,7 +126,7 @@ impl Page {
         (Page::Home, "Home"),
         (Page::Training, "Training path"),
         (Page::Skills, "Skills training"),
-        (Page::Challenge, "Daily challenge"),
+        (Page::Challenge, "Daily challenges"),
         (Page::Rank, "Ranked"),
         (Page::League, "League"),
         (Page::Friends, "Friends"),
@@ -347,6 +349,7 @@ pub struct App {
     pub aimdna: aimdna_ui::AimDnaUi,
     pub friends: friends::FriendsUi,
     pub league_online: league_online::LeagueOnline,
+    pub video_tour: video_tour::VideoTourUi,
     /// The Audio page: microphone engine, game EQ, mixer ducking (Windows).
     #[cfg(windows)]
     pub audio: audio_page::AudioUi,
@@ -550,6 +553,7 @@ impl App {
             aimdna: Default::default(),
             friends: Default::default(),
             league_online: Default::default(),
+            video_tour: Default::default(),
             #[cfg(windows)]
             audio: Default::default(),
             #[cfg(windows)]
@@ -1346,7 +1350,7 @@ impl App {
     /// Today's daily challenge has not been played yet (only known once training was opened).
     fn daily_open(&self) -> bool {
         let day = aimjuster::core::training::day_of(&store::now_stamp());
-        self.training.progress.as_ref().map(|p| !p.history.iter().any(|h| h.scenario == format!("daily-{day}"))).unwrap_or(false)
+        self.training.progress.as_ref().map(|p| aimjuster::core::training::dailies_done(&p.history, day).iter().any(|d| !*d)).unwrap_or(false)
     }
 
     /// The sidebar, wide (icons and names, groups that open and close) or `narrow` (slid shut:
@@ -1770,6 +1774,10 @@ impl eframe::App for App {
         theme::set_tilt(self.settings.layout.tilt && !self.settings.reduce_motion && self.tour.is_none());
         #[cfg(windows)]
         self.soundboard_tick();
+        // The video tour plays over everything (welcome screen and quick setup included).
+        if self.video_tour_screen(ctx) {
+            return;
+        }
         if self.account_screen(ctx) {
             return;
         }

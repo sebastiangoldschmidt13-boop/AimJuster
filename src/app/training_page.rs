@@ -693,16 +693,21 @@ impl App {
             }
         });
         ui.add_space(10.0);
-        card(ui, "Daily challenge", |ui| {
-            let d = tr::daily(day);
-            ui.label(RichText::new(d.summary()).size(12.0).color(DIM()));
-            let best = p.history.iter().filter(|h| h.scenario == d.id).map(|h| h.score).fold(None, |a: Option<f64>, s| Some(a.map_or(s, |x| x.max(s))));
+        card(ui, "Daily challenges", |ui| {
+            let done = tr::dailies_done(&p.history, day);
+            let n = done.iter().filter(|d| **d).count();
             ui.horizontal(|ui| {
-                ui.label(RichText::new(crate::app::i18n::s("+50 XP once a day")).size(12.5).color(DIM()));
-                if let Some(b) = best {
-                    ui.label(RichText::new(format!("· today's best {b:.0}")).size(12.5).color(acc));
+                for d in done {
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::hover());
+                    if d {
+                        ui.painter().circle_filled(r.center(), 7.0, acc);
+                    } else {
+                        ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.5, FAINT()));
+                    }
                 }
+                ui.label(RichText::new(format!("{n} / {} {}", tr::DAILY_COUNT, crate::app::i18n::t("done today"))).strong());
             });
+            ui.label(RichText::new(crate::app::i18n::s("Five new rounds every day: +50 XP each, +100 for all five")).size(12.5).color(DIM()));
             if ui.link(crate::app::i18n::s("Open daily challenge →")).clicked() {
                 self.page = super::Page::Challenge;
             }
@@ -1004,52 +1009,72 @@ impl App {
 
     pub fn page_challenge(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
-        heading(ui, "Daily challenge", "One round for the whole day, the same targets every try. Play it daily to keep your streak.");
+        heading(ui, "Daily challenges", "Five new rounds every day, the same targets for everyone all day. Play at least one daily to keep your streak; finish all five for a bonus.");
         let day = today();
-        let d = tr::daily(day);
+        let set = tr::daily_set(day);
         let p = self.progress().clone();
-        let mut play = false;
-        card(ui, &format!("Today, {}", tr::date_of(day)), |ui| {
+        let done = tr::dailies_done(&p.history, day);
+        let n_done = done.iter().filter(|d| **d).count();
+        let mut play: Option<tr::Scenario> = None;
+        card(ui, &format!("{} {}", crate::app::i18n::t("Today,"), tr::date_of(day)), |ui| {
             ui.horizontal(|ui| {
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(260.0, 140.0), Sense::hover());
-                preview(ui.painter(), rect, &d, 0.6, category_color(category_of(&d)));
-                ui.add_space(12.0);
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(category_of(&d)).size(11.0).strong().color(category_color(category_of(&d))));
-                    ui.label(RichText::new(d.summary()).size(13.5));
-                    let today_runs: Vec<f64> = p.history.iter().filter(|h| h.scenario == d.id).map(|h| h.score).collect();
-                    let best = today_runs.iter().cloned().fold(0.0, f64::max);
-                    ui.label(RichText::new(if today_runs.is_empty() { "Not played today.".to_string() } else { format!("Today's best {best:.0} · {} tries", today_runs.len()) }).color(DIM()));
-                    ui.horizontal(|ui| {
-                        let streak = if p.last_daily >= day - 1 { p.streak } else { 0 };
-                        icons::show(ui, Icon::Flame, 18.0, if streak > 0 { Color32::from_rgb(255, 140, 60) } else { FAINT() });
-                        ui.label(RichText::new(format!("{streak} day streak")).font(strong_font(15.0)));
-                    });
-                    ui.add_space(6.0);
-                    if primary(ui, "Play today's challenge", acc).clicked() {
-                        play = true;
-                    }
-                });
+                let streak = if p.last_daily >= day - 1 { p.streak } else { 0 };
+                icons::show(ui, Icon::Flame, 20.0, if streak > 0 { Color32::from_rgb(255, 140, 60) } else { FAINT() });
+                ui.label(RichText::new(format!("{streak} {}", crate::app::i18n::t("day streak"))).font(strong_font(16.0)));
+                ui.add_space(16.0);
+                ui.label(RichText::new(format!("{n_done} / {} {}", tr::DAILY_COUNT, crate::app::i18n::t("done today"))).font(strong_font(16.0)).color(if n_done == tr::DAILY_COUNT { GOOD } else { acc }));
             });
+            progress_bar(ui, n_done as f32 / tr::DAILY_COUNT as f32, &if n_done == tr::DAILY_COUNT { crate::app::i18n::t("All five done: +100 XP bonus").to_string() } else { format!("{} {}", tr::DAILY_COUNT - n_done, crate::app::i18n::t("left for the +100 XP bonus")) }, acc);
         });
-        ui.add_space(12.0);
+        ui.add_space(10.0);
+        let w = ((ui.available_width() - 2.0 * 12.0) / 3.0).max(220.0);
+        for row in set.chunks(3) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                for s in row {
+                    let k = set.iter().position(|x| x.id == s.id).unwrap_or(0);
+                    let runs: Vec<f64> = p.history.iter().filter(|h| h.scenario == s.id).map(|h| h.score).collect();
+                    let best = runs.iter().cloned().fold(0.0, f64::max);
+                    ui.allocate_ui(Vec2::new(w, 250.0), |ui| {
+                        egui::Frame::none().fill(card_fill()).rounding(12.0).stroke(Stroke::new(if done[k] { 1.5 } else { 1.0 }, if done[k] { see_through(GOOD, 0.7) } else { LINE() })).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                            ui.set_width(w - 24.0);
+                            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w - 24.0, 110.0), Sense::click());
+                            preview(ui.painter(), rect, s, 0.6, category_color(category_of(s)));
+                            if done[k] {
+                                ui.painter().circle_filled(rect.right_top() + Vec2::new(-14.0, 14.0), 10.0, GOOD);
+                                ui.painter().text(rect.right_top() + Vec2::new(-14.0, 14.0), egui::Align2::CENTER_CENTER, "✔", egui::FontId::proportional(12.0), Color32::BLACK);
+                            }
+                            ui.add_space(6.0);
+                            ui.label(RichText::new(&s.name).font(strong_font(15.0)));
+                            ui.label(RichText::new(s.summary()).size(12.0).color(DIM()));
+                            ui.label(RichText::new(if runs.is_empty() { crate::app::i18n::t("Not played yet").to_string() } else { format!("{} {best:.0} · {} {}", crate::app::i18n::t("Best"), runs.len(), crate::app::i18n::t("tries")) }).size(12.0).color(if runs.is_empty() { FAINT() } else { acc }));
+                            ui.add_space(4.0);
+                            let label = if done[k] { "Play again" } else { "Play" };
+                            if primary(ui, label, acc).clicked() || resp.clicked() {
+                                play = Some(s.clone());
+                            }
+                        });
+                    });
+                }
+            });
+            ui.add_space(12.0);
+        }
         card(ui, "Last 7 days", |ui| {
             ui.horizontal(|ui| {
                 for k in (0..7).rev() {
                     let dd = day - k;
-                    let id = format!("daily-{dd}");
-                    let best = p.history.iter().filter(|h| h.scenario == id).map(|h| h.score).fold(None, |a: Option<f64>, s| Some(a.map_or(s, |x| x.max(s))));
-                    egui::Frame::none().fill(if best.is_some() { see_through(acc, 0.18) } else { WELL() }).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
+                    let n = tr::dailies_done(&p.history, dd).iter().filter(|d| **d).count();
+                    egui::Frame::none().fill(if n > 0 { see_through(acc, 0.08 + 0.04 * n as f32) } else { WELL() }).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
                         ui.vertical_centered(|ui| {
                             ui.label(RichText::new(&tr::date_of(dd)[5..]).size(11.0).color(DIM()));
-                            ui.label(RichText::new(best.map(|b| format!("{b:.0}")).unwrap_or("–".into())).font(strong_font(15.0)));
+                            ui.label(RichText::new(format!("{n}/{}", tr::DAILY_COUNT)).font(strong_font(15.0)));
                         });
                     });
                 }
             });
         });
-        if play {
-            self.start_scenario(d);
+        if let Some(s) = play {
+            self.start_scenario(s);
         }
         self.exercise_window(ui.ctx());
     }

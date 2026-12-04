@@ -344,22 +344,69 @@ pub fn tier(rank_score: f64) -> (usize, f64) {
     (idx, prog)
 }
 
-/// Today's challenge: the same round for the whole day (seeded by the date).
-pub fn daily(day: i64) -> Scenario {
-    let pool = [
-        Scenario::flick("", "", 25, 1.1, 10.0, 35.0, 0.8),
-        Scenario::flick("", "", 20, 0.75, 8.0, 24.0, 1.0),
-        Scenario::flick("", "", 18, 1.3, 35.0, 75.0, 0.3),
-        Scenario::tracking("", "", 1.4, 30.0, 25.0),
-        Scenario::flick("", "", 30, 1.5, 8.0, 20.0, 1.0),
-        Scenario::tracking("", "", 1.1, 22.0, 25.0),
-        Scenario::flick("", "", 22, 0.9, 15.0, 50.0, 0.6),
+/// How many daily challenges there are each day.
+pub const DAILY_COUNT: usize = 5;
+
+/// Today's five challenges: five different rounds picked from a pool by the date, the same for
+/// everyone all day (same targets every try), and a different five tomorrow. The first keeps the
+/// old id `daily-<day>` so earlier history still counts; the others are `daily-<day>-2` … `-5`.
+pub fn daily_set(day: i64) -> Vec<Scenario> {
+    let pool: Vec<(&str, Scenario)> = vec![
+        ("Quick flicks", Scenario::flick("", "", 25, 1.1, 10.0, 35.0, 0.8)),
+        ("Small targets", Scenario::flick("", "", 20, 0.75, 8.0, 24.0, 1.0)),
+        ("Wide flicks", Scenario::flick("", "", 18, 1.3, 35.0, 75.0, 0.3)),
+        ("Smooth tracking", Scenario::tracking("", "", 1.4, 30.0, 25.0)),
+        ("Speed burst", Scenario::flick("", "", 30, 1.5, 8.0, 20.0, 1.0)),
+        ("Tight tracking", Scenario::tracking("", "", 1.1, 22.0, 25.0)),
+        ("Mid-range flicks", Scenario::flick("", "", 22, 0.9, 15.0, 50.0, 0.6)),
+        ("Moving targets", Scenario::flick("", "", 16, 1.4, 8.0, 32.0, 0.4).drifting(10.0)),
+        ("Strafe and shoot", Scenario::flick("", "", 15, 1.6, 8.0, 30.0, 0.4).moving()),
+        ("Laser tracking", Scenario::tracking("", "", 1.6, 28.0, 20.0).laser()),
+        ("Health targets", Scenario::tracking("", "", 1.5, 26.0, 25.0).hp(1.0)),
+        ("Quickscope", Scenario::flick("", "", 14, 1.2, 15.0, 45.0, 0.5).scoped()),
+        ("Hold the zone", Scenario::flick("", "", 12, 1.6, 6.0, 25.0, 0.4).zoned()),
+        ("Precision", Scenario::flick("", "", 15, 0.6, 6.0, 18.0, 1.0)),
     ];
-    let mut s = pool[(day.rem_euclid(pool.len() as i64)) as usize].clone();
-    s.id = format!("daily-{day}");
-    s.name = "Daily challenge".into();
-    s.seed = Some(0xDA11_0000 ^ day as u64);
-    s
+    // Pick five different ones with a small hash of the date (splitmix64).
+    let mut x = (day as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xDA11;
+    let mut next = || {
+        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = x;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    };
+    let mut idx: Vec<usize> = (0..pool.len()).collect();
+    for i in (1..idx.len()).rev() {
+        let j = (next() % (i as u64 + 1)) as usize;
+        idx.swap(i, j);
+    }
+    idx.into_iter()
+        .take(DAILY_COUNT)
+        .enumerate()
+        .map(|(k, i)| {
+            let (label, base) = &pool[i];
+            let mut s = base.clone();
+            s.id = if k == 0 { format!("daily-{day}") } else { format!("daily-{day}-{}", k + 1) };
+            s.name = format!("Daily {} · {label}", k + 1);
+            s.seed = Some(0xDA11_0000 ^ day as u64 ^ ((k as u64) << 24));
+            s
+        })
+        .collect()
+}
+
+/// Today's first challenge.
+pub fn daily(day: i64) -> Scenario {
+    daily_set(day).remove(0)
+}
+
+/// Which of today's challenges have been played (by index).
+pub fn dailies_done(history: &[Record], day: i64) -> [bool; DAILY_COUNT] {
+    let mut done = [false; DAILY_COUNT];
+    for (k, s) in daily_set(day).iter().enumerate() {
+        done[k] = history.iter().any(|h| h.scenario == s.id);
+    }
+    done
 }
 
 // ------------------------------------------------------------------ dates (UTC, no dependency)
@@ -648,6 +695,23 @@ mod tests {
         assert_eq!(p.streak, 1, "a missed day restarts the streak");
         assert_eq!(daily(5).seed, daily(5).seed, "same day, same round");
         assert_ne!(daily(5).seed, daily(6).seed);
+    }
+
+    #[test]
+    fn five_different_dailies_a_day() {
+        for day in 19_000..19_030 {
+            let set = daily_set(day);
+            assert_eq!(set.len(), DAILY_COUNT);
+            let names: std::collections::HashSet<_> = set.iter().map(|s| s.name.split(" · ").nth(1).unwrap().to_string()).collect();
+            assert_eq!(names.len(), DAILY_COUNT, "five different rounds on {day}");
+            let ids: std::collections::HashSet<_> = set.iter().map(|s| s.id.clone()).collect();
+            assert_eq!(ids.len(), DAILY_COUNT);
+            assert_eq!(set[0].id, format!("daily-{day}"), "the first keeps the old id");
+            assert_eq!(daily_set(day).iter().map(|s| s.seed).collect::<Vec<_>>(), set.iter().map(|s| s.seed).collect::<Vec<_>>(), "same all day");
+        }
+        let a: Vec<String> = daily_set(20_000).iter().map(|s| s.name.clone()).collect();
+        let b: Vec<String> = daily_set(20_001).iter().map(|s| s.name.clone()).collect();
+        assert_ne!(a, b, "a different set tomorrow");
     }
 
     #[test]

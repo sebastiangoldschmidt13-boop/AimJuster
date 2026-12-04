@@ -356,6 +356,8 @@ pub struct Growth {
     pub rounds: u32,
     /// Seconds of training counted toward today's "minutes" quests.
     pub today_seconds: f64,
+    /// Today's daily challenges that already gave their bonus (each gives it once a day).
+    pub dailies_claimed: Vec<String>,
 }
 
 /// What a finished round earned (for the results screen).
@@ -419,7 +421,16 @@ impl Growth {
             parts.push(("Ranked".into(), 40));
         }
         if daily {
-            parts.push(("Daily challenge".into(), 50));
+            // Each of the day's challenges gives its bonus once; replays only give the round's XP.
+            let today = format!("daily-{}", r.day);
+            self.dailies_claimed.retain(|id| id == &today || id.starts_with(&format!("{today}-")));
+            if !self.dailies_claimed.iter().any(|id| id == r.id) {
+                self.dailies_claimed.push(r.id.to_string());
+                parts.push(("Daily challenge".into(), 50));
+                if self.dailies_claimed.len() == crate::core::training::DAILY_COUNT {
+                    parts.push(("All 5 dailies".into(), 100));
+                }
+            }
         }
         if first_today {
             parts.push(("First round today".into(), 50));

@@ -9,7 +9,7 @@
 use super::online;
 use super::theme::*;
 use super::App;
-use egui::{vec2, Color32, RichText, Sense};
+use egui::{vec2, Color32, RichText, Sense, Stroke};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{channel, Receiver};
@@ -42,6 +42,7 @@ enum Done {
     Search(Result<Vec<Friend>, String>),
     Chat(String, Result<Vec<Message>, String>),
     Action(Result<String, String>),
+    Profile(String, Result<super::profile::ServerProfile, String>),
 }
 
 #[derive(Default)]
@@ -62,6 +63,32 @@ pub struct FriendsUi {
     last_msg: i64,
     pub unread: HashMap<String, usize>,
     msg: Option<(String, Color32)>,
+    /// Chat pictures and profile pictures.
+    pub pics: super::chat_media::PictureCache,
+    /// A friend invite opened from a link (aimjuster://add/NAME): search that name.
+    pub pending_add: Option<String>,
+    last_link_check: f64,
+    /// The profile window: whose, and what the server sent.
+    view: Option<String>,
+    view_profile: Option<Result<super::profile::ServerProfile, String>>,
+    /// Sending a picture or video: the file being picked (for whom), then the upload.
+    attach: Option<(String, Receiver<Option<std::path::PathBuf>>)>,
+    uploading: Option<Receiver<Result<(String, String), String>>>,
+}
+
+/// The page that opens AimJuster on someone's invite, or offers the download.
+pub const INVITE_PAGE: &str = "https://sebastiangoldschmidt13-boop.github.io/AimJuster/add/";
+
+/// The username in an invite link (aimjuster://add/NAME), if it is a valid one.
+pub fn invite_name(link: &str) -> Option<String> {
+    let rest = link.trim().trim_end_matches('/').strip_prefix("aimjuster://add/")?;
+    let name = rest.split(['?', '#', '/']).next()?;
+    (name.len() >= 3 && name.len() <= 20 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| name.to_string())
+}
+
+/// Where a link that started AimJuster leaves its name for the running copy.
+pub fn pending_file(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.join("pending_friend.txt")
 }
 
 fn rpc(name: &str, body: serde_json::Value, token: &str) -> Result<String, String> {
@@ -125,6 +152,20 @@ impl App {
 
     /// Every frame: the background poll (every 30 s while signed in) and its notifications.
     pub fn friends_tick(&mut self, ctx: &egui::Context) {
+        // An invite link opened AimJuster (or reached this running copy): go to Friends.
+        if self.time - self.friends.last_link_check > 1.5 && self.tour.is_none() {
+            self.friends.last_link_check = self.time;
+            let f = pending_file(&self.dir);
+            if let Ok(name) = std::fs::read_to_string(&f) {
+                let _ = std::fs::remove_file(&f);
+                if let Some(n) = invite_name(&format!("aimjuster://add/{}", name.trim())) {
+                    self.friends.pending_add = Some(n);
+                    self.page = super::Page::Friends;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+            }
+        }
         let Some(s) = self.account.session.clone() else {
             self.friends.polled = false;
             return;
@@ -240,6 +281,11 @@ impl App {
                         self.friends.chat_loaded_at = -100.0;
                     }
                     Done::Action(Err(e)) => self.friends.msg = Some((e, BAD)),
+                    Done::Profile(id, r) => {
+                        if self.friends.view.as_deref() == Some(id.as_str()) {
+                            self.friends.view_profile = Some(r);
+                        }
+                    }
                     Done::Poll(_) => {}
                 }
             } else {
@@ -267,10 +313,66 @@ impl App {
             }
             ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
+        // An invite link: search that player straight away.
+        if let Some(name) = self.friends.pending_add.take() {
+            self.friends.search = name.clone();
+            let tok = s.access_token.clone();
+            self.friends_spawn(move || Done::Search(rpc("find_players", serde_json::json!({ "q": name }), &tok).and_then(|b| serde_json::from_str(&b).map_err(|e| e.to_string()))));
+            self.friends.msg = Some((super::i18n::s("From an invite: press Add friend to send them a request."), GOOD));
+        }
+        // A picture or video picked for the chat: upload it, then send its address.
+        if let Some((to, rx)) = &self.friends.attach {
+            match rx.try_recv() {
+                Ok(Some(path)) => {
+                    let (to, tok, uid) = (to.clone(), s.access_token.clone(), s.user_id.clone());
+                    self.friends.attach = None;
+                    let (tx, rx2) = channel();
+                    std::thread::spawn(move || {
+                        let r = (|| {
+                            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                            let (mime, video) = super::chat_media::attachment_kind(&name).ok_or("Pictures (PNG, JPEG, GIF, WebP) or videos (MP4, WebM, MOV) only.")?;
+                            let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+                            let max = if video { super::chat_media::MAX_VIDEO } else { super::chat_media::MAX_PICTURE };
+                            if bytes.len() > max {
+                                return Err(format!("Too big: at most {} MB.", max / 1024 / 1024));
+                            }
+                            let ext = name.rsplit('.').next().unwrap_or("bin").to_ascii_lowercase();
+                            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+                            let rnd = format!("{:x}{:x}", stamp, std::process::id() as u128 * 2654435761 ^ stamp.rotate_left(17));
+                            let url = online::upload_to("chat-media", &uid, &format!("{rnd}.{ext}"), &bytes, mime, &tok)?;
+                            match online::request("POST", "/rest/v1/messages", Some(&tok), Some(&serde_json::json!({ "recipient": to, "body": url }))) {
+                                Ok((200 | 201 | 204, _)) => Ok((to, url)),
+                                Ok((_, b)) => Err(online::error_text(&b)),
+                                Err(e) => Err(e),
+                            }
+                        })();
+                        let _ = tx.send(r);
+                    });
+                    self.friends.uploading = Some(rx2);
+                }
+                Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => self.friends.attach = None,
+                Err(_) => ctx.request_repaint_after(std::time::Duration::from_millis(150)),
+            }
+        }
+        if let Some(rx) = &self.friends.uploading {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    self.friends.uploading = None;
+                    self.friends.chat_loaded_at = -100.0;
+                }
+                Ok(Err(e)) => {
+                    self.friends.uploading = None;
+                    self.friends.msg = Some((e, BAD));
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.friends.uploading = None,
+                Err(_) => ctx.request_repaint_after(std::time::Duration::from_millis(200)),
+            }
+        }
         if let Some((m, c)) = &self.friends.msg {
             ui.label(RichText::new(m).color(*c));
         }
         let list = self.friends.list.clone();
+        let mut open_profile: Option<String> = None;
         let mut open_chat: Option<String> = None;
         ui.columns(2, |cols| {
             // ---------------------------------------------------- left: add, requests, friends
@@ -282,6 +384,14 @@ impl App {
                         let (q, tok) = (self.friends.search.trim().to_string(), s.access_token.clone());
                         self.friends_spawn(move || Done::Search(rpc("find_players", serde_json::json!({ "q": q }), &tok).and_then(|b| serde_json::from_str(&b).map_err(|e| e.to_string()))));
                     }
+                });
+                ui.horizontal(|ui| {
+                    if secondary(ui, "Copy my invite link").on_hover_text(super::i18n::s("A link to send in Discord or anywhere: it opens AimJuster on your name, or offers the free download.")).clicked() {
+                        let link = format!("{INVITE_PAGE}?u={}", s.username);
+                        ui.ctx().copy_text(format!("{} {link}", super::i18n::t("Add me on AimJuster, the free aim trainer:")));
+                        self.friends.msg = Some((super::i18n::s("Invite link copied. Paste it in Discord or anywhere; friends without AimJuster get the free download."), GOOD));
+                    }
+                    ui.label(RichText::new(format!("{} {}", super::i18n::t("Your name:"), s.username)).size(12.0).color(FAINT()));
                 });
                 for p in self.friends.results.clone() {
                     let known = list.iter().find(|f| f.id == p.id).map(|f| f.state.clone());
@@ -362,8 +472,20 @@ impl App {
                     if sel || resp.hovered() {
                         p.rect_filled(r, 8.0, see_through(acc, if sel { 0.16 } else { 0.07 }));
                     }
-                    super::profile::draw_avatar(p, r.left_center() + vec2(22.0, 0.0), 16.0, f.avatar);
-                    p.circle_filled(r.left_center() + vec2(34.0, 11.0), 5.5, if f.online { GOOD } else { see_through(TEXT(), 0.25) });
+                    let ac = r.left_center() + vec2(22.0, 0.0);
+                    match f.avatar_url.as_deref().and_then(|u| self.friends.pics.get(ui.ctx(), u)) {
+                        Some(t) => egui::Image::new(&t).rounding(16.0).paint_at(ui, egui::Rect::from_center_size(ac, vec2(32.0, 32.0))),
+                        None => super::profile::draw_avatar(ui.painter(), ac, 16.0, f.avatar),
+                    }
+                    // Online dot like Discord: green, or a grey ring when offline, on a dark rim.
+                    let p = ui.painter();
+                    let dot = r.left_center() + vec2(34.0, 11.0);
+                    p.circle_filled(dot, 7.0, card_fill());
+                    if f.online {
+                        p.circle_filled(dot, 5.0, GOOD);
+                    } else {
+                        p.circle_stroke(dot, 3.6, Stroke::new(2.2, see_through(TEXT(), 0.35)));
+                    }
                     p.text(r.left_center() + vec2(48.0, -8.0), egui::Align2::LEFT_CENTER, &f.username, strong_font(14.5), TEXT());
                     let status = if f.online { super::i18n::s("online") } else { f.last_seen.as_deref().map(ago).filter(|s| !s.is_empty()).map(|s| format!("{} {s}", super::i18n::t("seen"))).unwrap_or_else(|| super::i18n::s("offline")) };
                     p.text(r.left_center() + vec2(48.0, 10.0), egui::Align2::LEFT_CENTER, status, egui::FontId::proportional(12.0), if f.online { GOOD } else { DIM() });
@@ -375,6 +497,10 @@ impl App {
                         open_chat = Some(f.id.clone());
                     }
                     resp.context_menu(|ui| {
+                        if ui.button(super::i18n::s("View profile")).clicked() {
+                            open_profile = Some(f.id.clone());
+                            ui.close_menu();
+                        }
                         if ui.button(super::i18n::s("Remove friend")).clicked() {
                             let id = f.id.clone();
                             self.friends_action("Friend removed.", move |tok, me| delete_pair(tok, me, &id));
@@ -394,7 +520,7 @@ impl App {
                         }
                     });
                 }
-                ui.label(RichText::new(super::i18n::t("Right-click a friend to remove or block them.")).size(11.5).color(FAINT()));
+                ui.label(RichText::new(super::i18n::t("Click a friend to chat; right-click for their profile, remove or block.")).size(11.5).color(FAINT()));
             });
 
             // ---------------------------------------------------- right: the chat
@@ -405,6 +531,12 @@ impl App {
                     ui.label(RichText::new(super::i18n::t("Pick a friend on the left to chat.")).color(DIM()));
                     return;
                 };
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(if f.online { super::i18n::s("● online") } else { super::i18n::s("○ offline") }).size(12.5).color(if f.online { GOOD } else { DIM() }));
+                    if ui.small_button(super::i18n::s("View profile")).clicked() {
+                        open_profile = Some(f.id.clone());
+                    }
+                });
                 egui::ScrollArea::vertical().id_salt("chat").max_height(420.0).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
                     if self.friends.chat.is_empty() {
                         ui.label(RichText::new(super::i18n::t("No messages yet. Say hi!")).color(DIM()));
@@ -414,7 +546,7 @@ impl App {
                         ui.with_layout(egui::Layout::top_down(if mine { egui::Align::Max } else { egui::Align::Min }), |ui| {
                             let resp = egui::Frame::none().fill(if mine { see_through(acc, 0.22) } else { card_fill() }).rounding(12.0).inner_margin(egui::Margin::symmetric(12.0, 7.0)).show(ui, |ui| {
                                 ui.set_max_width(320.0);
-                                ui.add(egui::Label::new(RichText::new(&m.body).size(14.0)).wrap());
+                                self.chat_message(ui, &m.body);
                             }).response;
                             ui.label(RichText::new(ago(&m.created_at)).size(10.5).color(FAINT()));
                             if !mine {
@@ -435,7 +567,11 @@ impl App {
                     }
                 });
                 ui.horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.draft).hint_text(RichText::new(super::i18n::s("Write a message…")).color(FAINT())).char_limit(500).desired_width(ui.available_width() - 80.0));
+                    let sending = self.friends.attach.is_some() || self.friends.uploading.is_some();
+                    if ui.add_enabled(!sending, egui::Button::new(if sending { "…" } else { "📎" })).on_hover_text(super::i18n::s("Send a picture (up to 8 MB) or a video (up to 25 MB)")).clicked() {
+                        self.friends.attach = Some((f.id.clone(), super::filepick::open("Send a picture or video", &[("Pictures and videos", "*.png;*.jpg;*.jpeg;*.gif;*.webp;*.mp4;*.webm;*.mov")])));
+                    }
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.friends.draft).hint_text(RichText::new(super::i18n::s("Write a message… links work too")).color(FAINT())).char_limit(500).desired_width(ui.available_width() - 80.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button(super::i18n::s("Send")).clicked() || enter) && !self.friends.draft.trim().is_empty() {
                         let (body, to) = (self.friends.draft.trim().to_string(), f.id.clone());
@@ -450,6 +586,10 @@ impl App {
                 });
             });
         });
+        if let Some(id) = open_profile {
+            self.friends_open_profile(&id);
+        }
+        self.friend_profile_window(&ctx, &list);
         if let Some(id) = open_chat {
             self.friends.unread.remove(&id);
             self.friends.chat_with = Some(id);
@@ -460,6 +600,199 @@ impl App {
         if matches!(&self.friends.msg, Some((m, _)) if m.is_empty()) {
             self.friends.msg = None;
         }
+    }
+}
+
+impl App {
+    /// Open a player's profile (read from the server; counts as a profile view).
+    fn friends_open_profile(&mut self, id: &str) {
+        let Some(s) = self.account.session.clone() else { return };
+        if !super::profile::is_uuid(id) {
+            return;
+        }
+        self.friends.view = Some(id.to_string());
+        self.friends.view_profile = None;
+        let (id, tok) = (id.to_string(), s.access_token.clone());
+        self.friends_spawn(move || {
+            let _ = rpc("view_profile", serde_json::json!({ "p_target": id }), &tok);
+            let path = format!("/rest/v1/profiles?id=eq.{id}&select=username,bio,avatar,banner,background,training_seconds,profile_views,created_at,avatar_url,banner_url,links,fav_games,showcase");
+            Done::Profile(id, match online::request("GET", &path, Some(&tok), None) {
+                Ok((200, b)) => serde_json::from_str::<Vec<super::profile::ServerProfile>>(&b).map_err(|e| e.to_string()).and_then(|v| v.into_iter().next().ok_or_else(|| "This player has no profile.".to_string())),
+                Ok((_, b)) => Err(online::error_text(&b)),
+                Err(e) => Err(e),
+            })
+        });
+    }
+
+    /// A friend's profile: banner, picture, name, online dot, bio, links, games, training time.
+    fn friend_profile_window(&mut self, ctx: &egui::Context, list: &[Friend]) {
+        let Some(id) = self.friends.view.clone() else { return };
+        let acc = self.acc();
+        let friend = list.iter().find(|f| f.id == id).cloned();
+        let mut open = true;
+        let mut chat = false;
+        egui::Window::new(super::i18n::s("Profile")).id(egui::Id::new("friend-profile")).collapsible(false).resizable(false).fixed_size(vec2(420.0, 0.0)).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).open(&mut open).show(ctx, |ui| {
+            match &self.friends.view_profile {
+                None => {
+                    ui.label(RichText::new(super::i18n::t("Loading…")).color(DIM()));
+                }
+                Some(Err(e)) => {
+                    ui.label(RichText::new(e).color(BAD));
+                }
+                Some(Ok(p)) => {
+                    let p = p.clone();
+                    // Banner (their picture or gradient) with the profile picture over its edge.
+                    let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), 110.0), Sense::hover());
+                    match p.banner_url.as_deref().and_then(|u| self.friends.pics.get(ctx, u)) {
+                        Some(t) => egui::Image::new(&t).rounding(10.0).fit_to_exact_size(band.size()).paint_at(ui, band),
+                        None => {
+                            let (a, b) = super::profile::BANNERS[(p.banner as usize).min(super::profile::BANNERS.len() - 1)];
+                            let mut m = egui::Mesh::default();
+                            m.colored_vertex(band.left_top(), a);
+                            m.colored_vertex(band.right_top(), b);
+                            m.colored_vertex(band.right_bottom(), b);
+                            m.colored_vertex(band.left_bottom(), a);
+                            m.add_triangle(0, 1, 2);
+                            m.add_triangle(0, 2, 3);
+                            ui.painter().add(m);
+                        }
+                    }
+                    let ac = band.left_bottom() + vec2(52.0, 0.0);
+                    ui.painter().circle_filled(ac, 38.0, card_fill());
+                    match p.avatar_url.as_deref().and_then(|u| self.friends.pics.get(ctx, u)) {
+                        Some(t) => egui::Image::new(&t).rounding(34.0).paint_at(ui, egui::Rect::from_center_size(ac, vec2(68.0, 68.0))),
+                        None => super::profile::draw_avatar(ui.painter(), ac, 34.0, p.avatar),
+                    }
+                    let online = friend.as_ref().map(|f| f.online).unwrap_or(false);
+                    let dot = ac + vec2(25.0, 25.0);
+                    ui.painter().circle_filled(dot, 10.0, card_fill());
+                    if online {
+                        ui.painter().circle_filled(dot, 7.0, GOOD);
+                    } else {
+                        ui.painter().circle_stroke(dot, 5.0, Stroke::new(3.0, see_through(TEXT(), 0.35)));
+                    }
+                    ui.add_space(42.0);
+                    ui.label(RichText::new(&p.username).font(strong_font(22.0)));
+                    let status = match &friend {
+                        Some(f) if f.online => super::i18n::s("online"),
+                        Some(f) => f.last_seen.as_deref().map(ago).filter(|s| !s.is_empty()).map(|s| format!("{} {s}", super::i18n::t("seen"))).unwrap_or_else(|| super::i18n::s("offline")),
+                        None => String::new(),
+                    };
+                    ui.label(RichText::new(status).size(12.5).color(if online { GOOD } else { DIM() }));
+                    if !p.bio.trim().is_empty() {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(&p.bio).color(TEXT()));
+                    }
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(format!("{:.1} h {} · {} {}", p.training_seconds as f64 / 3600.0, super::i18n::t("trained"), super::i18n::t("joined"), p.created_at.get(..10).unwrap_or(""))).size(12.5).color(DIM()));
+                    if !p.fav_games.is_empty() {
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            for g in &p.fav_games {
+                                ui.label(RichText::new(format!("{} · {} h", g.game, g.hours)).size(12.5).background_color(see_through(acc, 0.12)));
+                            }
+                        });
+                    }
+                    if !p.links.is_empty() {
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            for l in &p.links {
+                                let label = if l.label.is_empty() { aimjuster::core::store::link_label(&l.url) } else { l.label.clone() };
+                                ui.hyperlink_to(label, &l.url).on_hover_text(&l.url);
+                            }
+                        });
+                    }
+                    ui.add_space(10.0);
+                    if friend.as_ref().map(|f| f.state == "friend").unwrap_or(false) && primary(ui, "Message", acc).clicked() {
+                        chat = true;
+                    }
+                }
+            }
+        });
+        if chat {
+            self.friends.unread.remove(&id);
+            self.friends.chat_with = Some(id.clone());
+            self.friends.chat.clear();
+            self.friends.chat_loaded_at = -100.0;
+            open = false;
+        }
+        if !open {
+            self.friends.view = None;
+            self.friends.view_profile = None;
+        }
+    }
+
+    /// One chat message: text, clickable links, pictures shown in place, video cards.
+    fn chat_message(&mut self, ui: &mut egui::Ui, body: &str) {
+        use super::chat_media::Part;
+        let acc = self.acc();
+        let parts = super::chat_media::split(body);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for part in &parts {
+                match part {
+                    Part::Text(t) => {
+                        ui.label(RichText::new(t).size(14.0));
+                    }
+                    Part::Link(u) => {
+                        ui.hyperlink_to(RichText::new(u).size(14.0).color(acc), u).on_hover_text(super::i18n::s("Opens in your browser"));
+                    }
+                    _ => {}
+                }
+            }
+        });
+        for part in &parts {
+            match part {
+                Part::Image(u) => match self.friends.pics.get(ui.ctx(), u) {
+                    Some(t) => {
+                        let sz = t.size_vec2();
+                        let k = (300.0 / sz.x).min(240.0 / sz.y).min(1.0);
+                        let r = ui.add(egui::Image::new(&t).fit_to_exact_size(sz * k).rounding(8.0).sense(Sense::click()));
+                        if r.on_hover_text(super::i18n::s("Click to open it full size")).clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(u));
+                        }
+                    }
+                    None if self.friends.pics.failed(u) => {
+                        ui.hyperlink_to(super::i18n::s("Picture (couldn't load: open it)"), u);
+                    }
+                    None => {
+                        ui.label(RichText::new(super::i18n::t("Loading picture…")).size(12.0).color(DIM()));
+                    }
+                },
+                Part::Video(u) => {
+                    let name = u.rsplit('/').next().unwrap_or(u).split('?').next().unwrap_or("");
+                    let label = if u.contains("youtu") { "YouTube".to_string() } else { name.chars().take(32).collect() };
+                    let r = egui::Frame::none().fill(see_through(acc, 0.12)).rounding(8.0).inner_margin(egui::Margin::symmetric(10.0, 8.0)).show(ui, |ui| {
+                        ui.label(RichText::new(format!("▶  {} · {label}", super::i18n::t("Video"))).strong());
+                    }).response.interact(Sense::click());
+                    if r.on_hover_text(super::i18n::s("Opens the video")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(u));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Let invite links (aimjuster://add/NAME) open this AimJuster: registered for the current
+/// Windows user only (no admin), and only rewritten when it points somewhere else.
+pub fn register_link_protocol() {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let Ok(exe) = std::env::current_exe() else { return };
+        let cmd = format!("\"{}\" \"%1\"", exe.display());
+        let key = r"HKCU\Software\Classes\aimjuster";
+        let hidden = |args: &[&str]| std::process::Command::new("reg").args(args).creation_flags(0x0800_0000).output();
+        if let Ok(o) = hidden(&["query", &format!(r"{key}\shell\open\command"), "/ve"]) {
+            if String::from_utf8_lossy(&o.stdout).contains(&cmd) {
+                return;
+            }
+        }
+        let _ = hidden(&["add", key, "/ve", "/d", "URL:AimJuster", "/f"]);
+        let _ = hidden(&["add", key, "/v", "URL Protocol", "/d", "", "/f"]);
+        let _ = hidden(&["add", &format!(r"{key}\shell\open\command"), "/ve", "/d", &cmd, "/f"]);
     }
 }
 
