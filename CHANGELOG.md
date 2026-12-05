@@ -2,6 +2,44 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.2.1 (2026-12-05)
+
+The social update: friends and chat, ranked from Iron to Grandmaster, five daily challenges, your Aim DNA card in 3D, a soundboard and a video tour inside the app.
+
+### Friends and chat
+- **Friends**: find players by username, send and accept friend requests, remove or block anyone. Only real players: no bots.
+- **Chat**: talk with your friends; links open in your browser, and you can send pictures (up to 8 MB) and videos (up to 25 MB) that show right in the chat. Right-click a message to report it.
+- **Online status**: a green dot when a friend is online, "seen 2 h ago" when not, and a pop-up (and a Windows notification in the background) when a friend comes online or writes. Choose Online or Invisible in Settings or on your profile.
+- **Invite link**: copy a link to send in Discord or anywhere; it opens AimJuster on your name, or offers the free download to friends who don't have it yet.
+- **Friend profiles**: open a friend's profile to see their picture, banner, bio, links, favourite games and training time.
+
+### Ranked, levels and rewards
+- **Ranked**: nine tiers from Iron to Grandmaster with five divisions each, five placement matches, rank points, a promotion shield and a rank emblem.
+- **XP and levels**: every round gives XP; a day streak with freezes, three daily quests and 16 badges. The results screen shows what you earned.
+- **Five daily challenges**: five different rounds every day, the same for everyone, and a new five tomorrow; +50 XP each and +100 for all five.
+- **League without bots**: reach the week's goal to move up a league; signed in, a Friends table shows you and your friends' points this week (also on the results screen).
+- **Challenge a friend**: send a code; your friend plays exactly the same round and you see who won.
+
+### Aim DNA and profile
+- **Aim DNA card**: your aim style as a card to post, with a radar of six traits. It floats in 3D and follows your mouse with a holographic shine; six card styles (Holo, Gold, Neon, Ice, Fire, Accent), also on the Design page. Save image keeps it as a PNG.
+- **Your own profile**: upload your own picture and banner (PNG, JPEG, GIF, WebP; animated GIFs play), up to six clickable links, up to five favourite games with hours, and choose which stats show. Change your name every 30 days.
+
+### Training
+- **7 new skill sets**: Micro-adjust, Switch flow, Smoothness, Marvel Rivals, Call of Duty and more, 21 new levels.
+
+### Audio (Windows)
+- **Soundboard**: boards of sounds from MP3, WAV, OGG, FLAC or the sound of a video; drag the handles to choose the part that plays, set a key or key combination that works in games, play and stop each sound, pick which virtual microphone they go into, and save the part that plays as a WAV.
+- **VB-CABLE in one click**: the virtual microphone installs from the Audio page.
+- **More voices**: 17 voices in all, plus grit and radio for your own voice, and voices you save yourself.
+- **Footsteps EQ with any headphones**, Bluetooth included.
+
+### Help and look
+- **Video tour inside the app**: 76 seconds with an English voice and English subtitles, from Tutorials, the welcome screen and the end of quick setup.
+- **Tutorials page**: ten short guides, each with a button that takes you there, and 16 new answers in Help.
+- **3D hover**: cards lift and the direction chart turns as you move over them (Settings, Layout).
+- **Scrolling** works again on every page, the home banner's arrows always work, and many smaller fixes.
+- **Lighter**: the sound device list is no longer read every frame, and moving backgrounds rest sooner when you're away.
+
 ## v1.2.0 (2026-12-01)
 
 The training update: a full aim trainer in a 3D room, Minecraft practice, an AI-cleaned microphone, accounts, 25 languages and a new look from the first start.

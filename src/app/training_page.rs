@@ -1027,9 +1027,9 @@ impl App {
             progress_bar(ui, n_done as f32 / tr::DAILY_COUNT as f32, &if n_done == tr::DAILY_COUNT { crate::app::i18n::t("All five done: +100 XP bonus").to_string() } else { format!("{} {}", tr::DAILY_COUNT - n_done, crate::app::i18n::t("left for the +100 XP bonus")) }, acc);
         });
         ui.add_space(10.0);
-        let w = ((ui.available_width() - 2.0 * 12.0) / 3.0).max(220.0);
+        let w = ((ui.available_width() - 2.0 * 12.0) / 3.0 - 1.0).max(220.0);
         for row in set.chunks(3) {
-            ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 for s in row {
                     let k = set.iter().position(|x| x.id == s.id).unwrap_or(0);
@@ -1037,8 +1037,10 @@ impl App {
                     let best = runs.iter().cloned().fold(0.0, f64::max);
                     ui.allocate_ui(Vec2::new(w, 250.0), |ui| {
                         egui::Frame::none().fill(card_fill()).rounding(12.0).stroke(Stroke::new(if done[k] { 1.5 } else { 1.0 }, if done[k] { see_through(GOOD, 0.7) } else { LINE() })).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
-                            ui.set_width(w - 24.0);
-                            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w - 24.0, 110.0), Sense::click());
+                            ui.set_width(w - 26.0);
+                            // Top to bottom inside the card (the row around it lays out sideways).
+                            ui.vertical(|ui| {
+                            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w - 26.0, 110.0), Sense::click());
                             preview(ui.painter(), rect, s, 0.6, category_color(category_of(s)));
                             if done[k] {
                                 ui.painter().circle_filled(rect.right_top() + Vec2::new(-14.0, 14.0), 10.0, GOOD);
@@ -1053,6 +1055,7 @@ impl App {
                             if primary(ui, label, acc).clicked() || resp.clicked() {
                                 play = Some(s.clone());
                             }
+                            });
                         });
                     });
                 }

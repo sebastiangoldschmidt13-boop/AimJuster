@@ -1,17 +1,26 @@
-# Post texts for AimJuster v1.1.1
+# Post texts for AimJuster v1.2.1
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
 
-Images to attach: `docs/banner.png` (release banner), `docs/social-preview.png` (1280×640, for X /
-Discord link cards), `assets/icon-256.png` (icon), and from `docs/screenshots/`: `01_home.jpg`,
-`23_arena3d.jpg`, `16b_aimjuster_curve.jpg`, `25_update_available.jpg`.
+Images to attach: `docs/media/AimJuster-1.2.1-banner.gif` (animated banner), `docs/banner.png`
+(release banner), `docs/social-preview.png` (1280×640, for X / Discord link cards),
+`assets/icon-256.png` (icon), and from `docs/screenshots/`: `92_aim_dna.jpg`, `94_friends.jpg`,
+`44_ranked.jpg`, `97_daily_challenges.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.1.1_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.1.1-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.1-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.1_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.1-macos-universal.dmg
 
 ---
+
+## Update post (v1.2.1, the social update)
+
+AimJuster 1.2.1 is out 🎯 Add friends and chat (send pictures and clips), see who's online, climb
+ranked from Iron to Grandmaster, play five new daily challenges every day, and post your Aim DNA
+card, now in 3D. Plus a soundboard with keys that work in games, and a video tour right in the app.
+Already installed? Press Update in the app. Free and open source, by FrDevSpeefe.
+https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
 
 ## Update post (v1.1.1, fixes and speed)
 
