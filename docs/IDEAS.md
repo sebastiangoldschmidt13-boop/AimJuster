@@ -1,42 +1,51 @@
-# Ideas for Sebastian to review
+# Ideas for the next versions
 
-Nothing here is built. Each line says what it is, why it helps, and what it costs. Tell me which
-ones to do (and in which order); the rest stay here.
+Nothing here is built. Each line says what it is, why it helps, and what it costs. Order = what I
+would build first. Pick numbers; the rest stay here.
 
-## Online (the server side is already ready)
+## 1.3.1: small fixes after the launch (about a week after 1.3.0)
 
-1. **Friends, teams and chat screens.** The database with its rules is live (friends, groups,
-   messages, block, report, 5 messages / 10 s). Missing: the screens. Medium job.
-2. **Leaderboards per exercise** (today, week, month, all time) with a server check that replays
-   each round from its seed, so faked scores fail. Needs two small server functions. Medium–large.
-3. **Delete my account button** in the app (privacy law expects it). Needs one server function
-   with the secret key kept on the server. Small.
-4. **Public profile link** (aimjuster profile card you can share in Discord). Small once 1 exists.
+1. **Fix what players report.** Read the comments, Discord and GitHub issues first. This comes
+   before anything new.
+2. **Delete my account button.** Today people have to ask on Discord or GitHub. Privacy law
+   expects an easy way. Needs one server function. Small.
+3. **Performance mode.** One switch: no moving backgrounds, fewer redraws. For old PCs. Small.
+4. **Colour-blind targets.** Three target colour sets checked for the common types, in Design.
+   Small.
+5. **"What's new" with a try button.** After an update, each new feature has a button that opens
+   it. Small.
 
-## Training and motivation
+## 1.4.0: "The rival update" (makes players come back and bring friends)
 
-5. **Weekly aim report** on Home: what improved, your weakest skill, three exercises picked for
-   it. Uses data you already have. Small–medium.
-6. **Shareable result card**: a picture of a round (score, stars, accuracy, your banner) to post
-   on Discord or TikTok, made in the app. Small.
-7. **Warm-up routine**: 5 minutes, picked for your game, one button before you play. Small.
-8. **Ghost of your best run** in flick rounds (where your best clicks landed, shown faintly).
-   Medium.
-9. **Controller aim in the 3D room** (right stick look, deadzone, own sensitivity). Medium.
+6. **Rematch chain.** Beat a challenge and send it back: the link remembers the score so far
+   ("Nova 2 : 1 You"). Works without an account, like the links today. Small to medium.
+   *My first pick: every rematch is one more link sent to a friend.*
+7. **Target of the day in the browser.** The same 20 targets for everyone, new each day, one
+   scored try, with a small result to paste in Discord. No download needed. Medium.
+   *My second pick: a reason to come back tomorrow.*
+8. **Streamer overlay.** A window for OBS with live score, rank and streak. The OBS overlay with
+   keys and mouse exists already; this adds the training numbers. Medium.
+9. **Watch your best round.** Play a round back, slow it down, see where the crosshair went past
+   the target. The path is already recorded for the ghost. Medium.
+10. **Weekly aim report.** On Home every Monday: what got better, your weakest skill, three
+    exercises for it, one picture to share. Uses data the app has. Small to medium.
+11. **Clips for tracking rounds.** "Make a video" for moving targets too, not only flicks. Medium.
 
-## App feel
+## 1.5 and later: bigger jobs
 
-10. **Performance mode** for old PCs: no animations or moving backgrounds, fewer redraws, one
-    switch. Small.
-11. **Command search (Ctrl+K)**: type a page, setting or exercise and jump to it. Small–medium.
-12. **Discord "Playing AimJuster: Strafe & shoot · hard" status** (Rich Presence, optional).
-    Small; needs a Discord application id from you.
-13. **Sound packs you can drop in** (.wav files for hit, miss, star). Small.
+12. **Playlists.** Put exercises in your own order and share them as a link. Good for coaches and
+    creators ("play my warm-up"). Medium.
+13. **Leaderboards with a server check.** The server replays each round, so a faked score fails.
+    Needed before any public top list. Large.
+14. **Discord status.** "Playing AimJuster: Strafe & shoot". Small, needs a Discord application
+    from you.
+15. **Your own hit sounds.** Drop in .wav files for hit, miss and star. Small.
+16. **Quick search.** Press Ctrl+K, type a page or exercise, jump there. Small to medium.
 
-## Release
+## Needs you, not code
 
-14. **Code signing** (Authenticode certificate, or at least an Ed25519 key for updates), so
-    Windows SmartScreen and the updater can prove the files are yours. Needs you to buy or
-    create the certificate/key; then small.
-15. **Release video and banner in the new style** for 1.2.0 (the showcase video + new screenshots
-    from the tour). After your test and go.
+- **Mail for confirmation emails** (Gmail app password in Supabase). Without it only a few people
+  an hour can sign up. Do this before the launch posts.
+- **Google and Discord sign-in** (create the two apps, paste the keys into Supabase).
+- **Code signing certificate**, so Windows stops warning about an unknown publisher. Costs money.
+- **Native speakers** for a quick look at the translations.
