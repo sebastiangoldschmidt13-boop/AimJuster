@@ -7,6 +7,9 @@ would build first. Pick numbers; the rest stay here.
 
 1. **Fix what players report.** Read the comments, Discord and GitHub issues first. This comes
    before anything new.
+   Already known: when an antivirus (seen with Avast) holds a new version back, the update window
+   freezes for up to a minute and shows a technical error. It should stay usable and say "Your
+   antivirus is still checking this version, try again later".
 2. **Delete my account button.** Today people have to ask on Discord or GitHub. Privacy law
    expects an easy way. Needs one server function. Small.
 3. **Performance mode.** One switch: no moving backgrounds, fewer redraws. For old PCs. Small.

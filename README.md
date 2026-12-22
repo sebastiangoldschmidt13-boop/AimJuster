@@ -345,6 +345,14 @@ download's SHA-256 is in `SHA256SUMS.txt`, and the source is all here.
 </details>
 
 <details>
+<summary><b>Avast or AVG holds the download, or it doesn't start right after a release</b></summary>
+
+Avast and AVG hold back new files they haven't seen before until their lab has checked them. Wait
+for their message and try again later. If the **Update** button reports "Couldn't start the update",
+your old version keeps working; press it again later.
+</details>
+
+<details>
 <summary><b>The translation in my language is wrong</b></summary>
 
 The 25 languages are machine-translated and not yet checked by native speakers. Tell us on
