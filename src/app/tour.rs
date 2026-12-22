@@ -76,7 +76,7 @@ impl Tour {
             return;
         }
         self.frames += 1;
-        if self.started.elapsed().as_secs() > 240 {
+        if self.started.elapsed().as_secs() > 420 {
             self.log.push(format!("TIMEOUT at step {} after {} frames (a hidden or background window draws too few frames)", self.step, self.frames));
             self.save_log();
             self.done = true;
@@ -1165,12 +1165,19 @@ impl Tour {
             }
             119 | 120 => {
                 // A round with fixed targets played twice by the simulated player: the first run is
-                // recorded and saved as the ghost, the second shows it with the live coach's tip.
+                // recorded and saved as the ghost, and becomes a challenge link from "Nova"; the second
+                // accepts that link and races Nova's ghost, with the live coach's tip.
                 if f == 1 {
                     app.results.open = false;
                     app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
                     let mut s = aimjuster::core::training::path_levels()[0].clone();
                     s.seed = Some(4242);
+                    if self.step == 120 {
+                        match app.accept_challenge() {
+                            Some(sc) => s = sc,
+                            None => self.log.push(format!("step 120: FAIL, the challenge link was refused: {:?}", app.training.challenge_msg)),
+                        }
+                    }
                     app.page = Page::Training;
                     app.start_scenario_sim(s);
                     self.round_started = Some(Instant::now());
@@ -1181,6 +1188,11 @@ impl Tour {
                     if (app.arena.is_none() && f > 5) || el > 60.0 {
                         let n = std::fs::read_dir(app.dir.join("ghosts")).map(|d| d.count()).unwrap_or(0);
                         self.log.push(format!("ghost: first run done in {el:.1}s, {n} ghost file(s) saved"));
+                        if let (Some(l), Some(g)) = (&app.training.last, &app.training.run_ghost) {
+                            let c = aimjuster::core::challenge::Challenge { scenario: l.scenario.id.clone(), seed: l.seed as u32, score: l.score, name: "Nova".into() };
+                            app.training.challenge_code = aimjuster::core::challenge::link(&c, Some(g));
+                            self.log.push(format!("challenge link: {}", app.training.challenge_code));
+                        }
                         self.step += 1;
                         self.frames = 0;
                     }
@@ -1189,7 +1201,7 @@ impl Tour {
                 if self.waiting.is_none() {
                     if let Some((ghost, Some((tip, age)))) = state {
                         if age > 0.6 && age < 3.5 {
-                            self.log.push(format!("ghost loaded: {ghost}, coach tip: {tip:?}"));
+                            self.log.push(format!("ghost loaded: {ghost} ({:?}), coach tip: {tip:?}", app.arena.as_ref().and_then(|a| a.ghost_name.clone())));
                             self.shoot(ctx, "98_coach_ghost");
                         }
                     }
@@ -1202,9 +1214,21 @@ impl Tour {
                 return;
             }
             121 => {
-                if let Some(mut a) = app.arena.take() {
-                    a.release(ctx);
+                // That race's result: you against Nova.
+                if app.arena.is_some() {
+                    self.frames = 0;
+                    return;
                 }
+                if f == 20 {
+                    self.log.push(format!("challenge result: against {:?}", app.training.last.as_ref().and_then(|l| l.vs.as_ref().map(|c| c.name.clone()))));
+                }
+                if f > 20 {
+                    self.shoot(ctx, "99_challenge_result");
+                }
+            }
+            122 => {
+                app.training.challenge = None;
+                app.training.rival_ghost = None;
                 app.results.open = false;
                 app.account.session = None;
                 app.friends = Default::default();

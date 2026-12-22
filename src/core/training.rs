@@ -154,11 +154,28 @@ impl Scenario {
         0.25 + 0.12 * (d / w + 1.0).log2()
     }
 
+    /// A flick round with nothing special (no scope, movement, zone, moving or health targets):
+    /// the browser test can play it too.
+    pub fn plain_flick(&self) -> bool {
+        self.mode == Mode::Flick && self.theme == Theme::Room && !self.movement && !self.zone && !self.scope && !self.hold_fire && self.target_move == 0.0
+    }
+
     /// Tracking: the share of time a solid player keeps on the target.
     pub fn par_on_target(&self) -> f64 {
         let ratio = (self.speed_deg / self.radius_deg.max(0.1)).max(1.0);
         (0.9 - 0.15 * (ratio / 5.0).log2()).clamp(0.2, 0.9)
     }
+}
+
+/// The next flick target from where you look (yaw, pitch in degrees), and which way a moving one
+/// sways first. The browser test repeats exactly this (docs/play/core.js), in this order.
+pub fn flick_target(rng: &mut crate::core::rng::Rng, min: f64, max: f64, vertical: f64, view: (f64, f64)) -> ((f64, f64), f64) {
+    let a = rng.range(min, max.max(min + 0.5));
+    let phi = rng.range(0.0, std::f64::consts::TAU);
+    let (dx, dy) = (phi.cos(), phi.sin() * vertical.clamp(0.05, 1.0));
+    let len = (dx * dx + dy * dy).sqrt().max(1e-6);
+    let sway = if rng.range(0.0, 1.0) < 0.5 { 1.0 } else { -1.0 };
+    ((view.0 + a * dx / len, (view.1 + a * dy / len).clamp(-55.0, 55.0)), sway)
 }
 
 /// What a round measured.
@@ -588,7 +605,7 @@ impl Progress {
 
     /// Total time spent in rounds, seconds.
     pub fn training_seconds(&self) -> f64 {
-        self.history.iter().map(|h| h.seconds).sum()
+        self.history.iter().map(|h| h.seconds).fold(0.0, |a, b| a + b)
     }
 
     /// Every scenario that has an id, for lookups (path, skills, rank rounds).

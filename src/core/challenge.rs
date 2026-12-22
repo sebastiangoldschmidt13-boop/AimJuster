@@ -109,9 +109,113 @@ pub fn decode(code: &str, ids: &[String]) -> Result<Challenge, String> {
     Ok(Challenge { scenario, seed, score, name })
 }
 
+/// The browser flick test: it plays a challenge link without the app (same targets and score).
+pub const PLAY_PAGE: &str = "https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/";
+
+/// The link to send: the code and, for flick rounds, your ghost.
+pub fn link(c: &Challenge, ghost: Option<&crate::core::ghost::Ghost>) -> String {
+    let g = ghost.map(|g| format!("&g={}", g.pack())).unwrap_or_default();
+    format!("{PLAY_PAGE}?c={}{g}", encode(c))
+}
+
+/// What a friend sent: a code, a link (also inside a whole message), or aimjuster://play/CODE.
+/// Gives the code and the ghost, if the link carries one.
+pub fn read_shared(text: &str) -> (String, Option<crate::core::ghost::Ghost>) {
+    let t = text.trim();
+    if !t.contains("://") {
+        return (t.to_string(), None);
+    }
+    let lower = t.to_ascii_lowercase();
+    let code: String = lower.find("aj1-").map(|i| t[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect()).unwrap_or_default();
+    let ghost = t.find("&g=").or_else(|| t.find("?g=")).and_then(|i| {
+        let g: String = t[i + 3..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+        crate::core::ghost::Ghost::unpack(&g)
+    });
+    (code, ghost)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_carry_the_code_and_the_ghost() {
+        let c = Challenge { scenario: "skill-flick-2".into(), seed: 77, score: 140.0, name: "Nova".into() };
+        let mut g = crate::core::ghost::Ghost::default();
+        g.record(0, 0.0, 10.0, 0.0);
+        g.finish(0, 0.3, 0.0, 0.0);
+        let l = link(&c, Some(&g));
+        for text in [l.clone(), format!("I hit 140 on AimJuster. Race my ghost: {l} gl"), format!("aimjuster://play/{}?g={}", encode(&c), g.pack())] {
+            let (code, ghost) = read_shared(&text);
+            assert_eq!(decode(&code, &ids()).unwrap(), c, "{text}");
+            assert_eq!(ghost.unwrap().targets.len(), 1);
+        }
+        assert_eq!(read_shared(&encode(&c)).0, encode(&c), "a plain code still works");
+        assert!(read_shared("https://example.com/").0.is_empty());
+        // Any letters at all: never a panic.
+        read_shared("héllo ://ÄAJ1-ß&g=é");
+    }
+
+    /// Equal, with a hair of room for numbers: each system's sin and cos differ in the last digit.
+    fn same(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+        use serde_json::Value::*;
+        match (a, b) {
+            (Number(x), Number(y)) => (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-6,
+            (Array(x), Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+            (Object(x), Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
+            _ => a == b,
+        }
+    }
+
+    /// The browser test (docs/play) plays the same rounds as the app: its round list and the test
+    /// vectors it is checked with are written here. AJ_WRITE_VECTORS=1 rewrites both files.
+    #[test]
+    fn the_browser_test_matches_the_app() {
+        use crate::core::{ghost::Ghost, rng::Rng, training as tr};
+        use serde_json::{json, Map, Value};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs").join("play");
+        let write = std::env::var("AJ_WRITE_VECTORS").is_ok();
+        let r6 = |x: f64| (x * 1e6).round() / 1e6;
+        let mut rounds = Map::new();
+        for s in tr::path_levels().into_iter().chain(tr::skills().into_iter().flat_map(|s| s.levels)).filter(|s| s.plain_flick()) {
+            rounds.insert(s.id.clone(), json!({ "name": s.name, "targets": s.targets, "radius": r6(s.radius_deg), "min": r6(s.min_deg), "max": r6(s.max_deg), "vertical": s.vertical }));
+        }
+        let round = tr::Progress::find("skill-flick-2").unwrap();
+        let mut rng = Rng::new(4242);
+        let values: Vec<f64> = (0..8).map(|_| rng.f64()).collect();
+        let mut rng = Rng::new(4242);
+        let mut view = (0.0, 0.0);
+        let targets: Vec<[f64; 2]> = (0..20)
+            .map(|_| {
+                view = tr::flick_target(&mut rng, round.min_deg, round.max_deg, round.vertical, view).0;
+                [view.0, view.1]
+            })
+            .collect();
+        let c = Challenge { scenario: round.id.clone(), seed: 4242, score: 131.5, name: "FrSpeefe".into() };
+        let scores: Vec<Value> = [(0.42, 0.9), (0.8, 0.5), (0.3, 1.0)]
+            .iter()
+            .map(|&(time, first_hit)| json!({ "round": round.id, "hits": 20, "time": time, "firstHit": first_hit, "score": tr::score(&round, &tr::RoundResult { hits: 20, clicks: 24, time, first_hit, ..Default::default() }) }))
+            .collect();
+        let mut g = Ghost::default();
+        for k in 0..3 {
+            for i in 0..12 {
+                g.record(k, i as f32 * 0.04, 20.0 - 1.7 * i as f32, 3.0 - 0.25 * i as f32);
+            }
+            g.finish(k, 0.45 + k as f32 * 0.1, 0.0, 0.0);
+        }
+        let text = g.pack();
+        let u = Ghost::unpack(&text).unwrap();
+        let at: Vec<Value> = [(0usize, 0.0f32), (0, 0.1), (1, 0.33), (2, 0.6), (2, 0.7)].iter().map(|&(k, t)| { let ((x, y), done) = u.at(k, t).unwrap(); json!({ "k": k, "t": t, "x": x, "y": y, "done": done }) }).collect();
+        let vectors = json!({ "rng": { "seed": 4242, "values": values }, "spawn": { "seed": 4242, "round": round.id, "targets": targets }, "code": { "from": { "id": c.scenario, "seed": c.seed, "score": c.score, "name": c.name }, "code": encode(&c) }, "scores": scores, "ghost": { "text": text, "targets": 3, "at": at } });
+        for (name, value) in [("rounds.json", Value::Object(rounds)), ("vectors.json", vectors)] {
+            let f = dir.join(name);
+            if write {
+                std::fs::write(&f, serde_json::to_string(&value).unwrap() + "\n").unwrap();
+            }
+            let on_disk: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+            assert!(same(&on_disk, &value), "docs/play/{name} is out of date: run the tests once with AJ_WRITE_VECTORS=1");
+        }
+    }
 
     fn ids() -> Vec<String> {
         vec!["path-1-1".into(), "skill-flick-2".into(), "ranked-wide".into()]

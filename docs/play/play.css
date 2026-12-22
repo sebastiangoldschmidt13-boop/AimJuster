@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: MIT */
+/* The app's own colours (src/app/theme.rs): blue-black room, teal targets. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0d13; --panel: #151a25; --line: #262e3e; --text: #e6ecf3; --dim: #a3b0c0; --teal: #40e0d0; --gold: #ffd666;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; overscroll-behavior: none; }
+canvas#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+a { color: var(--teal); }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 8px; }
+
+#top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: max(18px, env(safe-area-inset-top)) 28px 18px; z-index: 3; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 18px; }
+.get { text-decoration: none; font-weight: 600; font-size: 15px; }
+.get:hover { text-decoration: underline; }
+body.playing #top { opacity: 0; pointer-events: none; }
+
+#intro { position: relative; z-index: 2; min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 110px 28px max(48px, env(safe-area-inset-bottom)); max-width: 760px; pointer-events: none; }
+#intro > * { pointer-events: auto; }
+h1 { font-size: clamp(42px, 8vw, 84px); line-height: 1; letter-spacing: -0.025em; margin: 0 0 16px; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
+#lead { font-size: clamp(17px, 2.2vw, 21px); color: var(--dim); margin: 0 0 28px; max-width: 34em; text-wrap: pretty; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--dim); }
+.row label { flex: 1 1 200px; max-width: 260px; }
+select, input[type=number], .name input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; min-height: 48px; }
+input[type=range] { width: min(300px, 100%); accent-color: var(--teal); min-height: 32px; }
+button { font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 20px; min-height: 48px; cursor: pointer; }
+button:hover { border-color: #41506a; }
+button.play { background: var(--teal); border-color: var(--teal); color: #06221f; }
+button.play:hover { background: #64ebde; border-color: #64ebde; }
+#setup button { font-size: 20px; min-height: 58px; padding: 0 44px; }
+.how { font-size: 15px; color: var(--dim); margin: 14px 0 0; }
+#problem { color: #ffb4a8; margin: 14px 0 0; }
+
+#hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#count, #last { position: absolute; top: max(20px, env(safe-area-inset-top)); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#count { left: 24px; } #last { right: 24px; color: var(--dim); }
+#race { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font-weight: 600; font-variant-numeric: tabular-nums; }
+#race.ahead { color: #7fe0a8; } #race.behind { color: #ffb4a8; }
+#ready { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: clamp(24px, 4vw, 36px); font-weight: 700; text-align: center; width: 90%; }
+#fire { position: absolute; left: 24px; bottom: max(44px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; pointer-events: auto; touch-action: none; background: rgba(64, 224, 208, .16); border: 2px solid var(--teal); }
+
+#result { position: relative; z-index: 2; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 56px; align-items: center; max-width: 1120px; margin: 0 auto; padding: 96px 28px 48px; }
+#verdict { font-size: 21px; margin: 0; color: var(--text); font-weight: 600; text-wrap: balance; }
+#points { font-size: clamp(96px, 15vw, 168px); font-weight: 700; line-height: .95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--teal); }
+#starline { font-size: 34px; letter-spacing: 6px; color: var(--gold); min-height: 46px; }
+#starline span { color: #33405a; }
+.par { color: var(--dim); font-size: 15px; margin: 2px 0 20px; }
+#stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 24px; margin: 0 0 24px; }
+#stats dt { font-size: 14px; color: var(--dim); } #stats dd { margin: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.name { max-width: 280px; margin-bottom: 16px; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+#note { min-height: 1.5em; margin: 14px 0 0; color: #7fe0a8; }
+.more { color: var(--dim); font-size: 15px; max-width: 46em; margin: 10px 0 0; text-wrap: pretty; }
+#dna { height: min(78vh, 760px); width: auto; border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+
+.touch { display: none; }
+body.phone .touch { display: grid; } body.phone label.touch { margin-bottom: 20px; } body.phone p.touch { display: block; } body.phone .desk { display: none; }
+body.phone #fire { display: block; }
+@media (max-width: 860px) {
+  #result { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  #dna { height: auto; width: min(100%, 420px); justify-self: center; }
+  .acts button { flex: 1 1 100%; }
+}
+
+/* The clip being made: the whole portrait frame stays in view above its buttons. */
+#clipbox { border: 0; padding: 0; background: none; color: var(--text); width: min(420px, 100vw - 32px); text-align: center; }
+#clipbox[open] { display: grid; justify-items: center; gap: 12px; }
+#clipbox::backdrop { background: rgba(6, 8, 12, .94); }
+#clip { height: min(calc(100dvh - 210px), 640px) !important; width: auto !important; aspect-ratio: 9 / 16; border-radius: 12px; }
+#clipnote { margin: 0; min-height: 3em; font-variant-numeric: tabular-nums; }
+#clipbox .acts { justify-content: center; }
+.cliponly #setup > :not(button) { display: none; }
+.cliponly #setup button { margin-right: 10px; }

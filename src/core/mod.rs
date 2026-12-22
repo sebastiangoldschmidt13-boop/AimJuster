@@ -33,6 +33,7 @@ pub mod rawaccel;
 pub mod rng;
 pub mod sensconv;
 pub mod sensfind;
+pub mod session;
 pub mod sha256;
 pub mod sim;
 pub mod soundboard;

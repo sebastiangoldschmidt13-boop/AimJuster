@@ -1,4 +1,4 @@
-# Post texts for AimJuster v1.2.2
+# Post texts for AimJuster v1.3.0
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
@@ -8,18 +8,63 @@ Images to attach: `docs/media/AimJuster-1.2.1-banner.gif` (animated banner), `do
 `assets/icon-256.png` (icon), and from `docs/screenshots/`: `92_aim_dna.jpg`, `94_friends.jpg`,
 `44_ranked.jpg`, `97_daily_challenges.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.2_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg
 
 ---
 
-## Update post (v1.2.2, the coach update)
+## Launch posts (v1.3.0, the challenge update)
 
-AimJuster 1.2.2 is out 🎯 A live coach now tells you what to fix while you train (overshooting,
-stopping short, clicking too early), a ghost crosshair lets you race your own best run on the daily
-challenges, and every screen is in all 25 languages. Already installed? Press Update in the app.
-Free and open source, by FrDevSpeefe.
+Post the browser test, not the download: people click a game, not an installer. Use your own score
+and your own link (Copy challenge link), so every post is a dare. Answer the first comments with
+"beat it?" and the link.
+
+### TikTok, Shorts, Reels (film the screen, or use "Make a video")
+
+1. **The dare.** On screen: "This aim test shows you my ghost while you play." Play your round, cut
+   to the score. Caption: *Beat my ghost. 20 targets, in your browser, free. Link in bio.
+   #valorant #cs2 #aimtraining #aimtrainer*
+2. **The reveal.** On screen: "I always miss to the same side. So I built an app that measures it."
+   Show the Aim DNA card turning. Caption: *What's your aim type? Free test, no download. Link in bio.*
+3. **The builder.** On screen: "Aim trainers tell you that you missed. Mine tells you why." Show a
+   coach tip appearing. Caption: *I made a free, open-source aim trainer that coaches you while you
+   play.*
+
+### X
+
+I made an aim test where you race your friend's ghost 👻
+
+Same 20 targets, your own VALORANT or CS2 sensitivity, in your browser. No download, no account.
+
+Mine is [SCORE]. Beat it: [YOUR CHALLENGE LINK]
+
+### Discord
+
+**Beat my ghost** 👻 20 targets, same for both of us, in your browser: [YOUR CHALLENGE LINK]
+It takes a minute. Post your score or your Aim DNA card here.
+
+### Reddit (read each subreddit's self-promotion rules first; say you made it)
+
+Title: I built a free, open-source aim trainer where you race your friend's ghost from a link
+
+Hi, I'm the developer. After a round you copy a link; whoever opens it plays exactly the same 20
+targets in the browser, with your crosshair shown as a ghost. There's nothing to install and no account.
+
+The desktop app (Windows; Linux and macOS as a preview) goes further: it measures where your flicks land in every
+direction, coaches you while you train, and can put the correction into your mouse driver. It's not
+a cheat: it never touches a game.
+
+Test: https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/
+Code: https://github.com/sebastiangoldschmidt13-boop/AimJuster
+
+I'd like to know whether the score feels fair at your sensitivity.
+
+### Update post for people who have it
+
+AimJuster 1.3.0 is out 👻 Copy a challenge link and your friends race your ghost in their browser,
+no install. Plus a live coach, a warm-up for your weakest skills, and your best streak as a TikTok
+clip. Already installed? Press Update in the app. Free and open source, by FrDevSpeefe.
 https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
 
 ## Update post (v1.2.1, the social update)

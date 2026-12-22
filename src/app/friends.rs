@@ -86,6 +86,18 @@ pub fn invite_name(link: &str) -> Option<String> {
     (name.len() >= 3 && name.len() <= 20 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| name.to_string())
 }
 
+/// A challenge from the browser test (aimjuster://play/CODE?g=GHOST), checked before use.
+pub fn challenge_link(link: &str) -> Option<String> {
+    let l = link.trim();
+    let ok = l.len() < 9500 && l.starts_with("aimjuster://play/") && l.chars().all(|c| c.is_ascii_alphanumeric() || "-_:/?&=".contains(c));
+    (ok && !aimjuster::core::challenge::read_shared(l).0.is_empty()).then(|| l.to_string())
+}
+
+/// Where a challenge link that started AimJuster waits for the running copy.
+pub fn pending_challenge(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.join("pending_challenge.txt")
+}
+
 /// Where a link that started AimJuster leaves its name for the running copy.
 pub fn pending_file(dir: &std::path::Path) -> std::path::PathBuf {
     dir.join("pending_friend.txt")
@@ -155,6 +167,16 @@ impl App {
         // An invite link opened AimJuster (or reached this running copy): go to Friends.
         if self.time - self.friends.last_link_check > 1.5 && self.tour.is_none() {
             self.friends.last_link_check = self.time;
+            // A challenge link: the Training page with it on top; you press Play when ready.
+            let f = pending_challenge(&self.dir);
+            if let Ok(l) = std::fs::read_to_string(&f) {
+                let _ = std::fs::remove_file(&f);
+                if let Some(l) = challenge_link(&l) {
+                    self.open_challenge_link(l);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+            }
             let f = pending_file(&self.dir);
             if let Ok(name) = std::fs::read_to_string(&f) {
                 let _ = std::fs::remove_file(&f);

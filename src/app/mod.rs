@@ -1961,7 +1961,7 @@ impl eframe::App for App {
                         // A training round: scored, saved and shown on the page it came from
                         // (Esc before the end gives no result and no stars).
                         Some(s) => {
-                            self.training.run_ghost = (a.record_ghost && a.result.is_some()).then(|| std::mem::take(&mut a.run_ghost));
+                            self.training.run_ghost = a.result.is_some().then(|| std::mem::take(&mut a.run_ghost));
                             self.training_round_finished(s, a.result.clone())
                         }
                         None => {

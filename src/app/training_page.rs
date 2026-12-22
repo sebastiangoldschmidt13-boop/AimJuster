@@ -29,8 +29,22 @@ pub struct LastRound {
 #[derive(Default)]
 pub struct TrainingUi {
     pub progress: Option<Progress>,
-    /// The ghost path of the round that just ended (kept if it beats best you).
+    /// The ghost path of the round that just ended (kept if it beats best you, and sent along in
+    /// a challenge link).
     pub run_ghost: Option<aimjuster::core::ghost::Ghost>,
+    /// The warm-up being played: the round you're on and those still to come, and how many in all.
+    pub warmup: Option<(Vec<Scenario>, usize)>,
+    /// Rounds finished since AimJuster started; when the break signal last showed; and its answer
+    /// for the results on screen (worked out once per round).
+    pub session_rounds: usize,
+    pub break_told: Option<f64>,
+    pub break_checked: Option<(f64, Option<u32>)>,
+    /// This round's ghost is worth keeping (fixed targets, ghosts on).
+    keep_ghost: bool,
+    /// A challenge link opened AimJuster: "Challenge from NAME · SCORE to beat", until it's played.
+    pub link_from: Option<String>,
+    /// The ghost a friend's challenge link brought.
+    pub rival_ghost: Option<aimjuster::core::ghost::Ghost>,
     pub last: Option<LastRound>,
     /// The exercise window (None = closed).
     pub detail: Option<Scenario>,
@@ -283,12 +297,77 @@ fn preview(p: &egui::Painter, rect: Rect, s: &Scenario, t: f64, col: Color32) {
     }
 }
 
+type Shared = (aimjuster::core::challenge::Challenge, Option<aimjuster::core::ghost::Ghost>);
+
+/// A pasted or opened challenge: its round, and the ghost if it's a link with one.
+fn read_challenge(text: &str) -> Result<Shared, String> {
+    let ids: Vec<String> = tr::path_levels().into_iter().chain(tr::skills().into_iter().flat_map(|s| s.levels)).chain(tr::rank_rounds()).map(|s| s.id).collect();
+    let (code, ghost) = aimjuster::core::challenge::read_shared(text);
+    Ok((aimjuster::core::challenge::decode(&code, &ids)?, ghost))
+}
+
+fn challenge_line(ch: &aimjuster::core::challenge::Challenge) -> String {
+    format!("{} {} · {:.0} {}", crate::app::i18n::t("Challenge from"), ch.name, ch.score, crate::app::i18n::t("to beat"))
+}
+
 impl App {
     pub(super) fn progress(&mut self) -> &mut Progress {
         if self.training.progress.is_none() {
             self.training.progress = Some(Progress::load(&self.dir));
         }
         self.training.progress.as_mut().unwrap()
+    }
+
+    /// A challenge link opened AimJuster: the Training page with it on top, ready to play.
+    pub fn open_challenge_link(&mut self, link: String) {
+        self.page = super::Page::Training;
+        self.scroll_frac = Some(0.0);
+        match read_challenge(&link) {
+            Ok((ch, _)) => {
+                self.training.challenge_msg = None;
+                self.training.link_from = Some(challenge_line(&ch));
+            }
+            Err(e) => {
+                self.training.link_from = None;
+                self.toast(e.clone(), BAD);
+                self.training.challenge_msg = Some(e);
+            }
+        }
+        self.training.challenge_code = link;
+    }
+
+    /// Read the pasted challenge (a code or a link) and give its round, ready to start; None with a
+    /// message on the card if it isn't one.
+    pub fn accept_challenge(&mut self) -> Option<Scenario> {
+        self.training.link_from = None;
+        let (ch, ghost) = match read_challenge(&self.training.challenge_code) {
+            Ok(c) => c,
+            Err(e) => {
+                self.training.challenge_msg = Some(e);
+                return None;
+            }
+        };
+        let Some(mut sc) = Progress::find(&ch.scenario) else {
+            self.training.challenge_msg = Some(crate::app::i18n::s("That exercise isn't in this version."));
+            return None;
+        };
+        sc.seed = Some(ch.seed as u64);
+        self.training.challenge_msg = None;
+        self.training.challenge_code.clear();
+        self.toast(challenge_line(&ch), self.acc());
+        self.training.challenge = Some(ch);
+        self.training.rival_ghost = ghost.filter(|g| sc.mode == tr::Mode::Flick && g.targets.len() == sc.targets);
+        Some(sc)
+    }
+
+    /// The warm-up: five short rounds one after another (the results screen offers the next).
+    pub fn start_warmup(&mut self) {
+        let game = self.game().id.clone();
+        let rounds = aimjuster::core::session::warmup(self.progress(), &game);
+        let Some(first) = rounds.first().cloned() else { return };
+        let all = rounds.len();
+        self.training.warmup = Some((rounds, all));
+        self.start_scenario(first);
     }
 
     /// Start a training round in the 3D room.
@@ -306,20 +385,33 @@ impl App {
         // Seeds fit in 32 bits so a challenge code can carry them exactly.
         let seed = s.seed.unwrap_or(((self.time * 1000.0) as u64 ^ 0x7A) & 0xFFFF_FFFF);
         self.training.round_seed = seed;
-        // Ghost crosshair: only rounds with the same targets every try (dailies, rank rounds,
-        // challenge codes).
-        let ghost_on = self.settings.feedback.ghost && aimjuster::core::ghost::fixed_targets(&s.id, s.seed.is_some() || self.training.challenge.is_some());
-        let ghost = if ghost_on { aimjuster::core::ghost::load(&self.dir, &aimjuster::core::ghost::key(&s.id, seed)) } else { None };
-        if self.training.challenge.as_ref().map(|c| c.scenario != s.id).unwrap_or(false) {
-            self.training.challenge = None;
+        // Playing something else ends the warm-up.
+        if self.training.warmup.as_ref().map(|(left, _)| left.first().map(|w| w.id != s.id).unwrap_or(true)).unwrap_or(false) {
+            self.training.warmup = None;
         }
+        if self.training.challenge.as_ref().map(|c| c.scenario != s.id || c.seed as u64 != seed).unwrap_or(false) {
+            self.training.challenge = None;
+            self.training.rival_ghost = None;
+        }
+        // Ghost crosshair: only rounds with the same targets every try (dailies, rank rounds,
+        // challenge codes). A friend's link brings their ghost; otherwise you race your own best.
+        let show_ghost = self.settings.feedback.ghost && aimjuster::core::ghost::fixed_targets(&s.id, s.seed.is_some());
+        self.training.keep_ghost = show_ghost;
+        let rival = self.training.challenge.as_ref().zip(self.training.rival_ghost.clone()).map(|(c, g)| (c.name.clone(), g));
+        let (ghost_name, ghost) = match rival {
+            Some((n, g)) if show_ghost => (Some(n), Some(g)),
+            _ if show_ghost => (None, aimjuster::core::ghost::load(&self.dir, &aimjuster::core::ghost::key(&s.id, seed))),
+            _ => (None, None),
+        };
         match Arena::with_scenario(self.active.profile, gain, dpc, fov, self.settings.target_size, seed, Some(s)) {
             Ok(mut a) => {
                 a.gun = if round_gun != 0 && self.settings.layout.gun != 0 { round_gun } else { self.settings.layout.gun };
                 a.effects = self.settings.feedback.effects;
                 a.live_coach = self.settings.feedback.live_coach;
-                a.record_ghost = ghost_on;
+                // Every round is recorded: the results screen can put your ghost in a challenge link.
+                a.record_ghost = true;
                 a.ghost = ghost;
+                a.ghost_name = ghost_name;
                 // Minecraft rounds hold the block sword.
                 let held = if blocky && a.gun != 0 { usize::MAX } else { a.gun };
                 a.sprites = self.gun_sprites(&self.egui_ctx(), held);
@@ -464,11 +556,14 @@ impl App {
         let rr = RoundResult { hits: a.hits, clicks: a.clicks, time: a.time, first_error: a.first_error, first_hit: a.first_hit, on_target: a.on_target, offsets: a.offsets };
         let day = today();
         let dir = self.dir.clone();
+        self.training.session_rounds += 1;
         let p = self.progress();
         let (score, stars, best) = p.record(&s, &rr, day);
-        if let Some(mut g) = self.training.run_ghost.take() {
+        if let Some(g) = &mut self.training.run_ghost {
             g.score = score;
-            let _ = aimjuster::core::ghost::save_if_better(&dir, &aimjuster::core::ghost::key(&s.id, self.training.round_seed), &g);
+            if self.training.keep_ghost {
+                let _ = aimjuster::core::ghost::save_if_better(&dir, &aimjuster::core::ghost::key(&s.id, self.training.round_seed), g);
+            }
         }
         let p = self.progress();
         let reward = p.growth.on_round(&aimjuster::core::progression::RoundInfo {
@@ -647,6 +742,9 @@ impl App {
             });
             ui.add_space(14.0);
             ui.vertical(|ui| {
+                if self.training.link_from.is_some() {
+                    self.challenge_card(ui);
+                }
                 let done_chapters = chapters.iter().filter(|c| c.levels.iter().all(|l| p.stars.get(&l.id).copied().unwrap_or(0) > 0)).count();
                 card(ui, "My overall progress", |ui| {
                     let ts = p.total_stars();
@@ -672,33 +770,28 @@ impl App {
         self.exercise_window(ui.ctx());
     }
 
-    /// Your progress (level, streak, quests), daily challenge, ranked and league in short (right
-    /// side of the path).
-    fn side_cards(&mut self, ui: &mut egui::Ui, p: &Progress) {
+    /// Paste a friend's code or link, or play the one that opened AimJuster.
+    fn challenge_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
-        let day = today();
-        self.growth_card(ui);
-        ui.add_space(10.0);
         card(ui, "Challenge a friend", |ui| {
-            ui.label(RichText::new(crate::app::i18n::s("Got a code (AJ1-…) from a friend? Paste it and play exactly their round.")).size(12.5).color(DIM()));
+            // A link opened AimJuster: who sent it, and one button.
+            if let Some(from) = self.training.link_from.clone() {
+                ui.label(RichText::new(from).font(strong_font(17.0)));
+                ui.add_space(4.0);
+                if primary(ui, "Play", acc).clicked() {
+                    if let Some(sc) = self.accept_challenge() {
+                        self.start_scenario(sc);
+                    }
+                }
+                return;
+            }
+            ui.label(RichText::new(crate::app::i18n::s("Got a link or a code (AJ1-…) from a friend? Paste it and play exactly their round; a link brings their ghost to race.")).size(12.5).color(DIM()));
             ui.horizontal(|ui| {
                 let r = ui.add(egui::TextEdit::singleline(&mut self.training.challenge_code).hint_text("AJ1-…").desired_width(170.0));
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if (ui.button(crate::app::i18n::s("Play")).clicked() || enter) && !self.training.challenge_code.trim().is_empty() {
-                    let ids: Vec<String> = tr::path_levels().into_iter().chain(tr::skills().into_iter().flat_map(|s| s.levels)).chain(tr::rank_rounds()).map(|s| s.id).collect();
-                    match aimjuster::core::challenge::decode(&self.training.challenge_code, &ids) {
-                        Ok(ch) => match Progress::find(&ch.scenario) {
-                            Some(mut sc) => {
-                                sc.seed = Some(ch.seed as u64);
-                                self.training.challenge_msg = None;
-                                self.training.challenge_code.clear();
-                                self.toast(format!("{} {} · {:.0} {}", crate::app::i18n::t("Challenge from"), ch.name, ch.score, crate::app::i18n::t("to beat")), acc);
-                                self.training.challenge = Some(ch);
-                                self.start_scenario(sc);
-                            }
-                            None => self.training.challenge_msg = Some(crate::app::i18n::s("That exercise isn't in this version.")),
-                        },
-                        Err(e) => self.training.challenge_msg = Some(e),
+                    if let Some(sc) = self.accept_challenge() {
+                        self.start_scenario(sc);
                     }
                 }
             });
@@ -707,6 +800,25 @@ impl App {
             }
         });
         ui.add_space(10.0);
+    }
+
+    /// Your progress (level, streak, quests), daily challenge, ranked and league in short (right
+    /// side of the path).
+    fn side_cards(&mut self, ui: &mut egui::Ui, p: &Progress) {
+        let acc = self.acc();
+        let day = today();
+        self.growth_card(ui);
+        ui.add_space(10.0);
+        card(ui, "Warm up before you play", |ui| {
+            ui.label(RichText::new(crate::app::i18n::s("Five short rounds, about 3 minutes: easy flicks, your two weakest skills, your game and a fast finish.")).size(12.5).color(DIM()));
+            if secondary(ui, "Start the warm-up").clicked() {
+                self.start_warmup();
+            }
+        });
+        ui.add_space(10.0);
+        if self.training.link_from.is_none() {
+            self.challenge_card(ui);
+        }
         card(ui, "Daily challenges", |ui| {
             let done = tr::dailies_done(&p.history, day);
             let n = done.iter().filter(|d| **d).count();

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banners/v1.2.2.png" alt="AimJuster v1.2.2 by FrDevSpeefe" width="100%">
+  <img src="docs/banners/v1.3.0.png" alt="AimJuster v1.3.0 by FrDevSpeefe" width="100%">
 </p>
 
 <h1 align="center">
@@ -24,9 +24,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.2_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/"><img alt="Play in your browser" src="https://img.shields.io/badge/Play%20now-in%20your%20browser-40e0d0?style=for-the-badge&labelColor=0a0d13"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -49,18 +50,28 @@
 
 ## Contents
 
-[What's new in 1.2.2](#whats-new-in-122) · [Download and install](#download-and-install) ·
+[What's new in 1.3.0](#whats-new-in-130) · [Download and install](#download-and-install) ·
 [Requirements and best settings](#requirements-and-best-settings) · [Features](#features) ·
 [Screenshots](#screenshots) · [What works where](#what-works-where) ·
 [Fair play and privacy](#fair-play-and-privacy) · [Tested and measured](#tested-and-measured) ·
 [FAQ](#faq) · [Build from source](#build-from-source) · [Support and credits](#support-and-credits)
 
-## What's new in 1.2.2
+## What's new in 1.3.0
 
-**The coach update**: a **live coach** gives one short tip during every training round (flicking
-past the target, stopping short, clicking too early…), a **ghost crosshair** replays your best run
-on daily challenges, challenge codes and rank rounds so you can race yourself, the Audio and Game
-mode pages are simpler, and every new screen is in **all 25 languages**.
+**The challenge update** (the full list is in the [update log](CHANGELOG.md)):
+
+- 👻 **Race a friend's ghost**: copy a challenge link after a round. Your friend plays exactly your
+  targets **in the browser**, no install, and races your ghost.
+- 🌐 **[Flick test in your browser](https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/)**: 20 targets at your own game sensitivity, on a computer
+  or a phone, with an Aim DNA card to save.
+- 🎬 **Your best streak as a video**: a vertical clip of about ten seconds for TikTok, Shorts or Reels.
+- 🧠 **Live coach**: one short tip while you train (going past the target, stopping short, clicking
+  too early…), a **warm-up** for your weakest skills before you play, and a hint when it's time for a
+  break.
+- 🎯 **[Sensitivity converter](https://sebastiangoldschmidt13-boop.github.io/AimJuster/sens/)** for VALORANT, CS2, Apex Legends, Overwatch 2 and more.
+- Simpler Audio and Game mode pages, and every screen in **25 languages** (machine-translated).
+
+![A training round with the live coach and the ghost crosshair](docs/screenshots/98_coach_ghost.jpg)
 
 ## What's new in 1.2.1
 
@@ -111,9 +122,9 @@ with checksums in `SHA256SUMS.txt`.
 
 | System | One click | Also there |
 |:--|:--|:--|
-| **Windows 10 / 11** | [`AimJuster-v1.2.2-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
-| **Linux** x64 · *preview* | [`aimjuster_1.2.2_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.2_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
-| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.2.2-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-macos-universal.dmg) | `.zip` |
+| **Windows 10 / 11** | [`AimJuster-v1.3.0-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
+| **Linux** x64 · *preview* | [`aimjuster_1.3.0_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
+| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.3.0-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg) | `.zip` |
 
 <details open>
 <summary><b>Windows</b></summary>
@@ -137,7 +148,7 @@ with checksums in `SHA256SUMS.txt`.
 <summary><b>Linux</b> (preview)</summary>
 
 1. Double-click the `.deb` and press **Install** in your software centre, or
-   `sudo apt install ./aimjuster_1.2.2_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
+   `sudo apt install ./aimjuster_1.3.0_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
    `install.sh` (app menu entry, no sudo), or run `./aimjuster` directly.
 2. For exact mouse counts AimJuster reads `/dev/input`, which needs the `input` group
    (`sudo usermod -aG input $USER`, then log out and in). Without it AimJuster uses the window's own

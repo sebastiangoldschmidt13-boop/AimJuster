@@ -2,11 +2,19 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
-## v1.2.2 (2026-12-21)
+## v1.3.0 (2026-12-21)
 
-The coach update: a live coach in every round, a ghost of your best run, simpler audio and game pages, and every new screen in all 25 languages.
+The challenge update: friends race your ghost from a link, in their browser, without installing anything. Plus a live coach, a warm-up before you play, and your best streak as a video.
+
+### Play and share
+- **Challenge links**: "Copy challenge link" on the results screen. Your friend plays exactly your targets in their browser and races your ghost, or pastes the link into AimJuster. Rounds the browser can't play (tracking, moving targets) open in the app.
+- **Browser flick test**: 20 targets at your own game sensitivity, on a computer or a phone, with an Aim DNA card to save. The targets, score and ghost are exactly the app's.
+- **Make a video**: your best streak as a vertical clip of about ten seconds for TikTok, Shorts or Reels, recorded in your browser. MP4 in Chrome and Edge.
+- **Sensitivity converter**: a web page that converts between VALORANT, CS2, Apex Legends, Overwatch 2 and more, with cm/360.
 
 ### Training
+- **Warm up before you play**: five short rounds, about three minutes: easy flicks, your two weakest skills, your game and a fast finish.
+- **Break signal**: when your last five rounds are clearly below how you started the session, the results screen suggests a break. It compares each score with your own average on that exercise.
 - **Live coach**: one short tip during training rounds, read from your last shots: flicking past or short of the target, drifting to the side, clicking too early, shooting while still moving, or tracking too slowly. It only changes when your pattern does, and praises clean rounds. Turn it off in Settings.
 - **Ghost crosshair**: on daily challenges, challenge codes and rank rounds, a faint crosshair replays your best run on each target, so you can race yourself; "best 312 ms" shows where best you was faster. Turn it off in Settings.
 
@@ -15,7 +23,7 @@ The coach update: a live coach in every round, a ghost of your best run, simpler
 - **Game mode**: only the games you gave a preset show; add one from "+ Add a game" or show all.
 
 ### Languages
-- **Every 1.2.1 and 1.2.2 screen translated** into all 24 other languages (friends, chat, ranked, daily challenges, Aim DNA, soundboard, video tour, coach and more), made by machine and not yet checked by native speakers.
+- **Every 1.2.1 and 1.3.0 screen translated** into all 24 other languages (friends, chat, ranked, daily challenges, Aim DNA, soundboard, video tour, coach, warm-up and more), made by machine and not yet checked by native speakers.
 
 ## v1.2.1 (2026-12-05)
 

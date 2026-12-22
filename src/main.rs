@@ -630,6 +630,9 @@ SOUNDBOARD PASS", x.len() as f32 / 48_000.0, peak);
     if let Some(name) = args.iter().find_map(|a| app::friends::invite_name(a)) {
         let _ = std::fs::write(app::friends::pending_file(&data_dir), name);
     }
+    if let Some(l) = args.iter().find_map(|a| app::friends::challenge_link(a)) {
+        let _ = std::fs::write(app::friends::pending_challenge(&data_dir), l);
+    }
     if !test_run {
         std::thread::spawn(app::friends::register_link_protocol);
     }

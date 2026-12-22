@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- AimJuster in the browser: a 20-target flick test at your own game sensitivity, your Aim DNA card
+     and a challenge link that carries your ghost. Nothing is uploaded: a score only leaves this page
+     inside the link you copy yourself. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>How good is your aim? · AimJuster</title>
+<meta name="description" content="20 targets at your own game sensitivity. Get your Aim DNA card and race a friend's ghost. Free, no download, no sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How good is your aim? Race my ghost.">
+<meta property="og:description" content="20 targets at your own game sensitivity. Get your Aim DNA card. Free, no download.">
+<meta property="og:image" content="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0d13">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="play.css">
+</head>
+<body>
+<canvas id="room" aria-hidden="true"></canvas>
+
+<header id="top">
+  <a class="brand" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster"><img src="icon.png" alt="" width="30" height="30">AimJuster</a>
+  <a class="get" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Get the free app</a>
+</header>
+
+<main id="intro">
+  <h1 id="headline">How good is your aim?</h1>
+  <p id="lead">20 targets, at your own game sensitivity. Get your Aim DNA card and a link that lets a friend race your ghost.</p>
+  <form id="setup">
+    <div class="row desk">
+      <label>Your game
+        <select id="game"></select>
+      </label>
+      <label>Sensitivity in that game
+        <input id="sens" type="number" inputmode="decimal" min="0.001" max="200" step="any" required>
+      </label>
+    </div>
+    <label class="touch">Look speed
+      <input id="look" type="range" min="0.05" max="0.4" step="0.01" value="0.16">
+    </label>
+    <button class="play" type="button" id="mine" hidden>Make the video</button>
+    <button class="play" type="submit" id="start">Play</button>
+    <p class="how desk">Click a target to hit it. The first click on each one counts most. Esc stops.</p>
+    <p class="how desk">Other game? <a href="../sens/">Convert your sensitivity</a><span id="inapp" hidden> · <a id="applink" href="#">Open this challenge in AimJuster</a></span></p>
+    <p class="how touch">Drag to aim with one thumb, press Fire with the other. A mouse gives a fairer score.</p>
+  </form>
+  <p id="problem" role="alert" hidden></p>
+</main>
+
+<div id="hud" hidden>
+  <div id="count">0 / 20</div>
+  <div id="last"></div>
+  <div id="race"></div>
+  <div id="ready">Click to start</div>
+  <button id="fire" class="touch" aria-label="Fire">Fire</button>
+</div>
+
+<main id="result" hidden>
+  <section class="score">
+    <p id="verdict"></p>
+    <div id="points">0</div>
+    <div id="starline" aria-hidden="true"></div>
+    <p class="par">100 is par for targets this size and distance.</p>
+    <dl id="stats"></dl>
+    <label class="name">Your name on the card and link
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
+    </label>
+    <div class="acts">
+      <button class="play" id="share">Challenge a friend</button>
+      <button id="card">Save my card</button>
+      <button id="video">Make a video</button>
+      <button id="again">Play again</button>
+    </div>
+    <p id="note" role="status"></p>
+    <p class="more">This was 4 of your 6 Aim DNA traits. The free app reads tracking and consistency too, coaches you while you train and applies the fix to your mouse.
+      <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Get AimJuster for Windows</a></p>
+  </section>
+  <canvas id="dna" width="1080" height="1920" role="img" aria-label="Your Aim DNA card"></canvas>
+</main>
+
+<dialog id="clipbox" aria-label="Your clip">
+  <canvas id="clip" width="1080" height="1920" role="img" aria-label="Replay of your best streak"></canvas>
+  <p id="clipnote" role="status"></p>
+  <div class="acts">
+    <button class="play" id="clipsave" hidden>Save the video</button>
+    <button id="clipclose">Close</button>
+  </div>
+</dialog>
+
+<noscript><p style="position:fixed;inset:auto 0 40%;text-align:center">The flick test needs JavaScript.</p></noscript>
+<script type="module" src="play.js"></script>
+</body>
+</html>

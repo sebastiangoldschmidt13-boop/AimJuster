@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Sensitivity converter: the app's own maths (src/core/sensconv.rs) and game values
+     (src/core/games.rs). Everything is worked out on this page; nothing is sent anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VALORANT to CS2 sensitivity converter · AimJuster</title>
+<meta name="description" content="Convert your mouse sensitivity between VALORANT, CS2, Apex Legends, Overwatch 2 and more, with cm/360. Then test it in your browser.">
+<meta property="og:title" content="Same aim in every game">
+<meta property="og:description" content="Convert your sensitivity between VALORANT, CS2, Apex and Overwatch 2, then test it in your browser.">
+<meta property="og:image" content="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/og.png">
+<meta name="theme-color" content="#0a0d13">
+<link rel="canonical" href="https://sebastiangoldschmidt13-boop.github.io/AimJuster/sens/">
+<link rel="icon" href="../play/icon.png">
+<link rel="stylesheet" href="../play/play.css">
+<style>
+  body { overflow: auto; }
+  main { max-width: 820px; margin: 0 auto; padding: 120px 28px 64px; }
+  h1 { font-size: clamp(38px, 6.4vw, 64px); }
+  .lead { color: var(--dim); font-size: 19px; max-width: 36em; margin: 0 0 32px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: end; }
+  .pair > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } label { min-width: 0; }
+  #swap { width: 48px; padding: 0; font-size: 20px; }
+  output { display: block; font-size: clamp(56px, 11vw, 104px); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; color: var(--teal); font-variant-numeric: tabular-nums; margin: 28px 0 4px; overflow-wrap: anywhere; }
+  .facts { color: var(--dim); margin: 0 0 24px; font-variant-numeric: tabular-nums; }
+  .go { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 10px; background: var(--teal); color: #06221f; font-weight: 600; text-decoration: none; }
+  h2 { font-size: 26px; margin: 56px 0 10px; }
+  p.t { color: var(--dim); max-width: 42em; }
+  .wide { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child { text-align: left; } thead th { color: var(--dim); font-weight: 600; font-size: 15px; }
+  @media (max-width: 620px) { .pair { grid-template-columns: minmax(0, 1fr); } #swap { width: 100%; } }
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster"><img src="../play/icon.png" alt="" width="30" height="30">AimJuster</a>
+  <a class="get" href="../play/">Test your aim</a>
+</header>
+<main>
+  <h1>Same aim in every game</h1>
+  <p class="lead">Type your sensitivity in one game and get the one that turns exactly as far in the other.</p>
+  <div class="pair">
+    <div>
+      <label>From <select id="a"><option value="valorant">VALORANT</option><option value="cs2">Counter-Strike 2</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="source">TF2, CS:S, Garry's Mod</option><option value="quake">Quake Live</option><option value="cm">Any game (cm/360)</option></select></label>
+      <label><span id="al">Sensitivity</span> <input id="s" type="number" inputmode="decimal" min="0.001" step="any" value="0.35"></label>
+    </div>
+    <button id="swap" type="button" aria-label="Swap the two games">⇄</button>
+    <div>
+      <label>To <select id="b"><option value="valorant">VALORANT</option><option value="cs2">Counter-Strike 2</option><option value="apex">Apex Legends</option><option value="overwatch">Overwatch 2</option><option value="source">TF2, CS:S, Garry's Mod</option><option value="quake">Quake Live</option></select></label>
+      <label>Mouse DPI <input id="d" type="number" inputmode="numeric" min="50" max="64000" step="50" value="800"></label>
+    </div>
+  </div>
+  <output id="r" for="a s b d">1.114</output>
+  <p class="facts" id="f"></p>
+  <a class="go" id="go" href="../play/">Test it on 20 targets</a>
+
+  <h2>VALORANT to CS2, Apex and Overwatch 2</h2>
+  <p class="t">Divide by 0.314 (multiply by 3.18) to go from VALORANT to CS2 or Apex. Your DPI stays the same.</p>
+  <div class="wide"><table>
+    <thead><tr><th scope="col">VALORANT</th><th scope="col">CS2 and Apex</th><th scope="col">Overwatch 2</th><th scope="col">cm/360 at 800 DPI</th></tr></thead>
+    <tbody>
+<tr><th scope="row">0.15</th><td>0.477</td><td>1.591</td><td>108.857 cm</td></tr>
+<tr><th scope="row">0.2</th><td>0.636</td><td>2.121</td><td>81.643 cm</td></tr>
+<tr><th scope="row">0.25</th><td>0.795</td><td>2.652</td><td>65.314 cm</td></tr>
+<tr><th scope="row">0.3</th><td>0.955</td><td>3.182</td><td>54.429 cm</td></tr>
+<tr><th scope="row">0.35</th><td>1.114</td><td>3.712</td><td>46.653 cm</td></tr>
+<tr><th scope="row">0.4</th><td>1.273</td><td>4.242</td><td>40.821 cm</td></tr>
+<tr><th scope="row">0.45</th><td>1.432</td><td>4.773</td><td>36.286 cm</td></tr>
+<tr><th scope="row">0.5</th><td>1.591</td><td>5.303</td><td>32.657 cm</td></tr>
+<tr><th scope="row">0.6</th><td>1.909</td><td>6.364</td><td>27.214 cm</td></tr>
+<tr><th scope="row">0.8</th><td>2.545</td><td>8.485</td><td>20.411 cm</td></tr>
+    </tbody>
+  </table></div>
+  <h2>Playing Fortnite, Siege or PUBG?</h2>
+  <p class="t">Their sensitivity numbers don't follow one fixed value we could check, so this page won't guess. Measure how many centimetres your mouse moves for a full turn, choose "Any game (cm/360)", and convert from there.</p>
+  <p class="t">Matching the turn makes hipfire feel the same. If your flicks still miss to one side or stop short, that's your aim and not the number: <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">AimJuster for Windows</a> measures it and corrects your mouse for every game.</p>
+</main>
+<script>
+  const G = [["valorant",'VALORANT',0.07,0.35],["cs2",'Counter-Strike 2',0.022,1.2],["apex",'Apex Legends',0.022,1.5],["overwatch",'Overwatch 2',0.0066,5],["source","TF2, CS:S, Garry's Mod",0.022,2],["quake",'Quake Live',0.022,3]], $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+  const has = v => G.some(g => g[0] === v);
+  $("a").value = has(q.get("from")) ? q.get("from") : "valorant";
+  $("b").value = has(q.get("to")) ? q.get("to") : "cs2";
+  if (+q.get("s") > 0) $("s").value = +q.get("s");
+  const fmt = x => String(+x.toFixed(x < 10 ? 3 : 2));
+  function run() {
+    const cm = $("a").value === "cm", a = G.find(g => g[0] === $("a").value), b = G.find(g => g[0] === $("b").value), s = +$("s").value, d = +$("d").value;
+    $("al").textContent = cm ? "Centimetres for a full turn" : "Sensitivity";
+    if (!(s > 0) || !(d > 0)) { $("r").textContent = "–"; $("f").textContent = "Enter your sensitivity and DPI."; return; }
+    const deg = cm ? 360 * 2.54 / (s * d) : a[2] * s, out = deg / b[2];
+    $("r").textContent = fmt(out);
+    $("f").textContent = `${b[1]} sensitivity · ${fmt(360 / (deg * d) * 2.54)} cm/360 · eDPI ${Math.round(out * d)}`;
+    $("go").href = `../play/?game=${b[0]}&sens=${fmt(out)}`;
+    document.title = `${cm ? "cm/360" : a[1]} to ${b[1]} sensitivity converter · AimJuster`;
+  }
+  $("swap").onclick = () => { if ($("a").value === "cm") return; const r = $("r").textContent, a = $("a").value; $("a").value = $("b").value; $("b").value = a; if (r !== "–") $("s").value = r; run(); };
+  for (const id of ["a", "b", "s", "d"]) $(id).oninput = run;
+  run();
+</script>
+</body>
+</html>

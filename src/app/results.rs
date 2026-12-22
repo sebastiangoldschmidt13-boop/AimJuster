@@ -81,7 +81,23 @@ impl App {
         let rec = this_idx.and_then(|i| prog.history.get(i)).cloned().unwrap_or_default();
         let today = tr::day_of(&aimjuster::core::store::now_stamp());
         let rank_round = s.id.starts_with("ranked-");
-        let next = if rank_round { None } else { next_level(&s) };
+        // In a warm-up the next round is the warm-up's.
+        let warm = self.training.warmup.clone();
+        let next = if let Some((left, _)) = &warm { left.get(1).cloned() } else if rank_round { None } else { next_level(&s) };
+        // Scores well below the start of this session: suggest a break (at most every 20 minutes).
+        let since = self.results.since;
+        let tired = match self.training.break_checked {
+            Some((at, d)) if at == since => d,
+            _ => {
+                let quiet = self.training.break_told.map(|t| since - t < 1200.0).unwrap_or(false);
+                let d = if quiet { None } else { aimjuster::core::session::tired(&prog.history, self.training.session_rounds) };
+                if d.is_some() {
+                    self.training.break_told = Some(since);
+                }
+                self.training.break_checked = Some((since, d));
+                d
+            }
+        };
         let mut action: Option<u8> = None; // 1 again, 2 next, 3 back
         if !ctx.wants_keyboard_input() {
             ctx.input(|i| {
@@ -183,6 +199,18 @@ impl App {
                             ui.add_space(8.0);
                         }
                         ui.add_space(6.0);
+                        if let Some(d) = tired {
+                            card(ui, "Time for a break", |ui| {
+                                ui.label(RichText::new(format!("{} {d}% {}", super::i18n::t("Your last five rounds are"), super::i18n::t("below how you started this session. A few minutes away from the screen helps more than another round."))).color(DIM()));
+                            });
+                            ui.add_space(10.0);
+                        }
+                        if let Some((_, all)) = warm.as_ref().filter(|w| w.0.len() <= 1) {
+                            card(ui, "Warm-up done", |ui| {
+                                ui.label(RichText::new(format!("{all} / {all}. {}", super::i18n::t("You're warm: go and play."))).color(GOOD));
+                            });
+                            ui.add_space(10.0);
+                        }
                         // A friend's challenge: who won. Or make a code for this round.
                         if vs.is_some() || challengeable {
                             card(ui, "Challenge a friend", |ui| {
@@ -197,11 +225,25 @@ impl App {
                                     });
                                     ui.label(RichText::new(if won { format!("{} {:.0} {}", super::i18n::t("You beat their score by"), score - ch.score, super::i18n::t("points. Send them a code back:")) } else { format!("{:.0} {}", ch.score - score, super::i18n::t("points short. Try again (R) or send your own challenge:")) }).size(12.5).color(DIM()));
                                 } else {
-                                    ui.label(RichText::new(super::i18n::t("Send this code to a friend: they paste it under Challenge a friend and play exactly this round to beat your score.")).size(12.5).color(DIM()));
+                                    ui.label(RichText::new(if s.plain_flick() { super::i18n::t("Send the link to a friend: they play exactly this round in their browser, no install needed, or paste it here in AimJuster.") } else { super::i18n::t("Send the link to a friend: it opens exactly this round in their AimJuster.") }).size(12.5).color(DIM()));
                                 }
                                 if challengeable {
-                                    let code = aimjuster::core::challenge::encode(&aimjuster::core::challenge::Challenge { scenario: s.id.clone(), seed: seed as u32, score, name: my_name.clone() });
+                                    let mine = aimjuster::core::challenge::Challenge { scenario: s.id.clone(), seed: seed as u32, score, name: my_name.clone() };
+                                    let code = aimjuster::core::challenge::encode(&mine);
                                     ui.horizontal(|ui| {
+                                        if primary(ui, "Copy challenge link", acc).clicked() {
+                                            let ghost = self.training.run_ghost.as_ref().filter(|g| s.mode == aimjuster::core::training::Mode::Flick && g.targets.len() == s.targets);
+                                            let dare = if ghost.is_some() { super::i18n::t("on AimJuster. Race my ghost:") } else { super::i18n::t("on AimJuster. Can you beat it?") };
+                                            ui.ctx().copy_text(format!("{} {:.0} {} {}", super::i18n::t("I hit"), score, dare, aimjuster::core::challenge::link(&mine, ghost)));
+                                            self.toast(super::i18n::s("Link copied: paste it in Discord or a chat."), GOOD);
+                                        }
+                                        // The browser page replays the ghost and records it as a vertical MP4.
+                                        let run = self.training.run_ghost.as_ref().filter(|g| s.plain_flick() && g.targets.len() == s.targets);
+                                        if let Some(g) = run {
+                                            if secondary(ui, "Make a video").on_hover_text(super::i18n::t("Your best streak as a 10-second vertical clip for TikTok, Shorts or Reels. Opens in your browser.")).clicked() {
+                                                ui.ctx().open_url(egui::OpenUrl::new_tab(format!("{}&clip=1", aimjuster::core::challenge::link(&mine, Some(g)))));
+                                            }
+                                        }
                                         ui.label(RichText::new(&code).monospace().size(15.0).color(acc));
                                         if secondary(ui, "Copy code").clicked() {
                                             ui.ctx().copy_text(code.clone());
@@ -291,11 +333,20 @@ impl App {
                         });
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
-                            if primary(ui, if rank_round { "Next ranked match  (R)" } else { "Play again  (R)" }, acc).clicked() {
-                                action = Some(1);
-                            }
-                            if next.is_some() && secondary(ui, "Next level  (N)").clicked() {
-                                action = Some(2);
+                            if let Some((left, all)) = warm.as_ref().filter(|w| w.0.len() > 1) {
+                                if primary(ui, &format!("{} ({} / {all})  (N)", super::i18n::t("Next warm-up round"), all - left.len() + 2), acc).clicked() {
+                                    action = Some(2);
+                                }
+                                if secondary(ui, "Play again  (R)").clicked() {
+                                    action = Some(1);
+                                }
+                            } else {
+                                if primary(ui, if rank_round { "Next ranked match  (R)" } else { "Play again  (R)" }, acc).clicked() {
+                                    action = Some(1);
+                                }
+                                if next.is_some() && secondary(ui, "Next level  (N)").clicked() {
+                                    action = Some(2);
+                                }
                             }
                             if secondary(ui, "Back  (Esc)").clicked() {
                                 action = Some(3);
@@ -323,11 +374,17 @@ impl App {
             }
             Some(2) => {
                 self.results.open = false;
+                if let Some((left, _)) = &mut self.training.warmup {
+                    if !left.is_empty() {
+                        left.remove(0);
+                    }
+                }
                 if let Some(n) = next {
                     self.start_scenario(n);
                 }
             }
             Some(3) => {
+                self.training.warmup = None;
                 self.results.open = false;
                 self.training.detail = Some(s);
             }

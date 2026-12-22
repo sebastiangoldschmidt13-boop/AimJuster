@@ -184,6 +184,8 @@ pub struct Arena {
     pub ghost: Option<aimjuster::core::ghost::Ghost>,
     pub run_ghost: aimjuster::core::ghost::Ghost,
     pub record_ghost: bool,
+    /// Whose ghost it is: a friend's name from their link (None = your own best run).
+    pub ghost_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -268,6 +270,7 @@ impl Arena {
             ghost: None,
             run_ghost: Default::default(),
             record_ghost: false,
+            ghost_name: None,
         };
         a.spawn(super::rawinput::now());
         Ok(a)
@@ -376,17 +379,11 @@ impl Arena {
         // Somewhere around where you look: 8° up to 40% of your field of view away, or the
         // scenario's distance and direction spread.
         let (min, max, vertical) = match &self.scenario {
-            Some(s) => (s.min_deg, s.max_deg.max(s.min_deg + 0.5), s.vertical.clamp(0.05, 1.0)),
+            Some(s) => (s.min_deg, s.max_deg, s.vertical),
             None => (8.0, (self.fov_h * 0.4).max(12.0), 1.0),
         };
-        let a = self.rng.range(min, max);
-        let phi = self.rng.range(0.0, std::f64::consts::TAU);
-        let (dx, dy) = (phi.cos(), phi.sin() * vertical);
-        let len = (dx * dx + dy * dy).sqrt().max(1e-6);
-        let pitch = (self.pitch + a * dy / len).clamp(-55.0, 55.0);
-        self.target = (self.yaw + a * dx / len, pitch);
+        (self.target, self.drift_sign) = aimjuster::core::training::flick_target(&mut self.rng, min, max, vertical, (self.yaw, self.pitch));
         self.drift_base = self.target.0;
-        self.drift_sign = if self.rng.range(0.0, 1.0) < 0.5 { 1.0 } else { -1.0 };
         self.spawn_view = (self.yaw, self.pitch);
         self.shown_at = t;
         self.first_click = None;
@@ -523,6 +520,9 @@ impl Arena {
                     self.combo_t = e.t;
                     self.events.push(ArenaEvent::Hit { combo: self.combo.saturating_sub(1) });
                     self.pops.push((self.target.0, self.target.1, e.t));
+                    if self.record_ghost {
+                        self.run_ghost.finish(self.times.len(), (e.t - self.shown_at) as f32, (self.yaw - self.target.0) as f32, (self.pitch - self.target.1) as f32);
+                    }
                     self.times.push(e.t - self.shown_at);
                     self.flash = e.t;
                     if self.zone_round() {
@@ -772,7 +772,7 @@ impl Arena {
                         }
                         if done && !self.tracking() {
                             if let Some(bt) = self.ghost.as_ref().and_then(|g| g.time_on(k)) {
-                                p.text(gp + vec2(0.0, -26.0), egui::Align2::CENTER_BOTTOM, format!("{} {:.0} ms", crate::app::i18n::t("best"), bt * 1000.0), egui::FontId::proportional(12.0), gc);
+                                p.text(gp + vec2(0.0, -26.0), egui::Align2::CENTER_BOTTOM, format!("{} {:.0} ms", self.ghost_name.clone().unwrap_or_else(|| crate::app::i18n::s("best")), bt * 1000.0), egui::FontId::proportional(12.0), gc);
                             }
                         }
                     }
@@ -960,13 +960,15 @@ impl Arena {
                     let text = coach_text(tip);
                     let font = egui::FontId::proportional(16.0);
                     let g = p.layout_no_wrap(text, font, Color32::WHITE);
-                    let w = g.size().x + 64.0;
+                    let who = p.layout_no_wrap(crate::app::i18n::s("Coach"), egui::FontId::proportional(12.0), Color32::WHITE);
+                    let w = 18.0 + who.size().x + 8.0 + g.size().x + 18.0;
                     let r = egui::Rect::from_center_size(pos2(rect.center().x, rect.top() + 70.0 - (1.0 - a) * 10.0), vec2(w, 36.0));
                     let col = if tip.is_fix() { acc } else { Color32::from_rgb(110, 220, 140) };
                     p.rect_filled(r, 18.0, Color32::from_black_alpha((170.0 * a) as u8));
                     p.rect_stroke(r, 18.0, Stroke::new(1.5, col.gamma_multiply(a)));
-                    p.text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, crate::app::i18n::t("Coach"), egui::FontId::proportional(12.0), col.gamma_multiply(a));
-                    p.galley_with_override_text_color(r.left_center() + vec2(56.0, -g.size().y / 2.0), g, Color32::WHITE.gamma_multiply(a));
+                    let tx = 18.0 + who.size().x + 8.0;
+                    p.galley_with_override_text_color(r.left_center() + vec2(18.0, 1.0 - who.size().y / 2.0), who, col.gamma_multiply(a));
+                    p.galley_with_override_text_color(r.left_center() + vec2(tx, -g.size().y / 2.0), g, Color32::WHITE.gamma_multiply(a));
                 }
             }
         }
