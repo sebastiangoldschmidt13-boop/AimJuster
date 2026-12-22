@@ -23,6 +23,7 @@ enum Done {
     Created(Result<(), String>),
     Reset(Result<(), String>),
     Refreshed(Result<Session, String>),
+    Deleted(Result<(), String>),
 }
 
 #[derive(Default)]
@@ -45,6 +46,9 @@ pub struct AccountUi {
     pub admin: bool,
     admin_rx: Option<Receiver<bool>>,
     admin_asked: bool,
+    /// "Delete my account" is open: what the player typed to confirm.
+    pub delete_confirm: Option<String>,
+    deleting: bool,
 }
 
 impl App {
@@ -143,6 +147,17 @@ impl App {
                     self.toast(crate::app::i18n::s("Please sign in again."), WARN);
                 }
             }
+            Done::Deleted(r) => {
+                self.account.deleting = false;
+                match r {
+                    Ok(()) => {
+                        self.account.delete_confirm = None;
+                        self.sign_out();
+                        self.toast(crate::app::i18n::s("Your account is deleted. Training stays on this PC."), DIM());
+                    }
+                    Err(e) => self.toast(format!("{} {e}", crate::app::i18n::t("Your account wasn't deleted:")), BAD),
+                }
+            }
             Done::Created(Ok(())) => {
                 self.account.tab = Tab::SignIn;
                 self.account.msg = Some((format!("Account made. We sent a confirmation link to {}: open it, then sign in here.", self.account.email.trim()), GOOD));
@@ -161,6 +176,7 @@ impl App {
     }
 
     pub fn sign_out(&mut self) {
+        self.account.delete_confirm = None;
         self.account.admin = false;
         self.account.admin_asked = false;
         if let Some(s) = self.account.session.take() {
@@ -181,7 +197,7 @@ impl App {
         let acc = self.acc();
         let busy = self.account.busy.is_some();
         let now = ctx.input(|i| i.time);
-        let still = self.settings.reduce_motion || self.tour.is_some();
+        let still = self.settings.calm() || self.tour.is_some();
         // When the screen first showed, for the entrance (kept for this run).
         let since: f64 = ctx.data(|d| d.get_temp(egui::Id::new("welcome-since"))).unwrap_or_else(|| {
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("welcome-since"), now));
@@ -336,6 +352,28 @@ impl App {
         true
     }
 
+    /// Deleting the account: what goes, what stays, and your username typed to confirm.
+    fn delete_account_panel(&mut self, ui: &mut egui::Ui) {
+        let (Some(mut typed), Some(s)) = (self.account.delete_confirm.clone(), self.account.session.clone()) else { return };
+        ui.add_space(8.0);
+        ui.label(RichText::new(crate::app::i18n::s("This deletes your account for good: your profile, friends, messages, pictures and league points. It can't be undone. Your training, presets and settings stay on this PC.")).size(12.5).color(WARN));
+        ui.label(RichText::new(format!("{} {}", crate::app::i18n::t("To confirm, type your username:"), s.username)).size(12.5).color(DIM()));
+        ui.add_enabled(!self.account.deleting, egui::TextEdit::singleline(&mut typed).desired_width(220.0));
+        let ready = typed.trim() == s.username && !self.account.deleting && self.account.busy.is_none();
+        self.account.delete_confirm = Some(typed);
+        ui.horizontal(|ui| {
+            let label = if self.account.deleting { "Deleting…" } else { "Delete for good" };
+            if ui.add_enabled(ready, egui::Button::new(RichText::new(crate::app::i18n::s(label)).strong().color(BAD))).clicked() {
+                self.account.deleting = true;
+                let (id, token) = (s.user_id.clone(), s.access_token.clone());
+                self.spawn_account(move || Done::Deleted(online::delete_account(&id, &token)));
+            }
+            if ui.add_enabled(!self.account.deleting, egui::Button::new(crate::app::i18n::s("Keep my account"))).clicked() {
+                self.account.delete_confirm = None;
+            }
+        });
+    }
+
     /// Settings: who you are signed in as, sign in / sign out.
     pub fn account_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
@@ -364,9 +402,15 @@ impl App {
                         self.save_settings();
                         self.friends.last_poll_reset();
                     }
-                    if secondary(ui, "Sign out").clicked() {
-                        self.sign_out();
-                    }
+                    ui.horizontal(|ui| {
+                        if secondary(ui, "Sign out").clicked() {
+                            self.sign_out();
+                        }
+                        if self.account.delete_confirm.is_none() && ui.link(RichText::new(crate::app::i18n::s("Delete my account")).size(12.5)).clicked() {
+                            self.account.delete_confirm = Some(String::new());
+                        }
+                    });
+                    self.delete_account_panel(ui);
                 }
                 (None, AccountMode::Online) => {
                     ui.label(RichText::new(crate::app::i18n::s("Signing you in…")).color(DIM()));

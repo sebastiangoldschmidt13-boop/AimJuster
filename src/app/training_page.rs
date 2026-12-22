@@ -24,6 +24,8 @@ pub struct LastRound {
     pub seed: u64,
     /// The friend's challenge this round answered, if any.
     pub vs: Option<aimjuster::core::challenge::Challenge>,
+    /// Rematches with a friend: their name, their wins and yours.
+    pub tally: Option<(String, (u32, u32))>,
 }
 
 #[derive(Default)]
@@ -60,6 +62,8 @@ pub struct TrainingUi {
     pub round_seed: u64,
     /// A friend's challenge being played now.
     pub challenge: Option<aimjuster::core::challenge::Challenge>,
+    /// The score between you two that its link carried (their wins, yours).
+    pub challenge_tally: (u32, u32),
     pub challenge_code: String,
     pub challenge_msg: Option<String>,
 }
@@ -353,11 +357,27 @@ impl App {
         };
         sc.seed = Some(ch.seed as u64);
         self.training.challenge_msg = None;
+        self.training.challenge_tally = aimjuster::core::challenge::read_tally(&self.training.challenge_code);
         self.training.challenge_code.clear();
         self.toast(challenge_line(&ch), self.acc());
         self.training.challenge = Some(ch);
         self.training.rival_ghost = ghost.filter(|g| sc.mode == tr::Mode::Flick && g.targets.len() == sc.targets);
         Some(sc)
+    }
+
+    /// Open a new live duel in the browser and give the link for the friend.
+    pub fn open_live_duel(&mut self, ctx: &egui::Context) -> String {
+        use aimjuster::core::challenge as ch;
+        let mut random = [0u8; 12];
+        // Seeded by the system for every new RandomState.
+        for part in random.chunks_mut(4) {
+            use std::hash::{BuildHasher, Hasher};
+            part.copy_from_slice(&std::collections::hash_map::RandomState::new().build_hasher().finish().to_le_bytes()[..4]);
+        }
+        let room = ch::duel_room(random);
+        let name = self.account.session.as_ref().map(|s| s.username.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| self.settings.profile.name.clone());
+        ctx.open_url(egui::OpenUrl::new_tab(ch::duel_link(&room, Some((&name, &self.game().id, self.settings.game_sens)))));
+        ch::duel_link(&room, None)
     }
 
     /// The warm-up: five short rounds one after another (the results screen offers the next).
@@ -406,7 +426,7 @@ impl App {
         match Arena::with_scenario(self.active.profile, gain, dpc, fov, self.settings.target_size, seed, Some(s)) {
             Ok(mut a) => {
                 a.gun = if round_gun != 0 && self.settings.layout.gun != 0 { round_gun } else { self.settings.layout.gun };
-                a.effects = self.settings.feedback.effects;
+                a.effects = self.settings.feedback.effects && !self.settings.performance;
                 a.live_coach = self.settings.feedback.live_coach;
                 // Every round is recorded: the results screen can put your ghost in a challenge link.
                 a.record_ghost = true;
@@ -559,6 +579,9 @@ impl App {
         self.training.session_rounds += 1;
         let p = self.progress();
         let (score, stars, best) = p.record(&s, &rr, day);
+        if let Some(r) = p.history.last_mut() {
+            r.hour = store::now_stamp().get(11..13).and_then(|h| h.parse().ok());
+        }
         if let Some(g) = &mut self.training.run_ghost {
             g.score = score;
             if self.training.keep_ghost {
@@ -621,7 +644,12 @@ impl App {
             }
         });
         let vs = self.training.challenge.take().filter(|c| c.scenario == s.id);
-        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr, reward: Some(reward), seed: self.training.round_seed, vs });
+        // Only the first try at a challenge counts; playing on keeps the score for your answer.
+        let tally = match &vs {
+            Some(c) => Some((c.name.clone(), aimjuster::core::challenge::tally_after(self.training.challenge_tally, c.score, score))),
+            None => self.training.last.take().filter(|l| l.scenario.id == s.id).and_then(|l| l.tally),
+        };
+        self.training.last = Some(LastRound { scenario: s.clone(), score, stars, best, result: rr, reward: Some(reward), seed: self.training.round_seed, vs, tally });
         self.training.show_last = true;
         self.training.detail = None;
         self.open_results();
@@ -798,6 +826,13 @@ impl App {
             if let Some(m) = &self.training.challenge_msg {
                 ui.label(RichText::new(m).size(12.0).color(BAD));
             }
+            ui.add_space(4.0);
+            ui.label(RichText::new(crate::app::i18n::s("Or play at the same moment: the same targets for both, and you see each other's crosshair.")).size(12.5).color(DIM()));
+            if secondary(ui, "Live duel").on_hover_text(crate::app::i18n::t("Opens in your browser and copies the link for your friend. They don't need AimJuster.")).clicked() {
+                let link = self.open_live_duel(ui.ctx());
+                ui.ctx().copy_text(format!("{} {link}", crate::app::i18n::t("Duel me live on AimJuster:")));
+                self.toast(crate::app::i18n::s("Link copied: paste it in Discord or a chat."), GOOD);
+            }
         });
         ui.add_space(10.0);
     }
@@ -813,6 +848,9 @@ impl App {
             ui.label(RichText::new(crate::app::i18n::s("Five short rounds, about 3 minutes: easy flicks, your two weakest skills, your game and a fast finish.")).size(12.5).color(DIM()));
             if secondary(ui, "Start the warm-up").clicked() {
                 self.start_warmup();
+            }
+            if cfg!(windows) && ui.checkbox(&mut self.settings.offer_warmup, crate::app::i18n::s("Offer it when my game starts")).changed() {
+                self.save_settings();
             }
         });
         ui.add_space(10.0);
@@ -908,7 +946,7 @@ impl App {
                 let (prect, _) = ui.allocate_exact_size(Vec2::new(720.0, 170.0), Sense::hover());
                 preview(ui.painter(), prect, &s, t, category_color(cat));
                 // Moves only while this window is open (30 fps); motion off shows a still.
-                if !self.settings.reduce_motion {
+                if !self.settings.calm() {
                     ctx.request_repaint_after(std::time::Duration::from_millis(33));
                 }
                 ui.add_space(8.0);
@@ -1359,6 +1397,8 @@ impl App {
         }
         stat_row(ui, &items);
         ui.add_space(10.0);
+        best_time_card(ui, &p.history, acc);
+        ui.add_space(10.0);
         ui.columns(2, |cols| {
             card(&mut cols[0], "Score over your last rounds", |ui| {
                 let vals: Vec<f64> = runs.iter().rev().take(40).rev().map(|r| r.score).collect();
@@ -1404,6 +1444,31 @@ impl App {
     }
 }
 
+/// Stats: the time of day you aim best, or how many rounds are still missing to say it.
+fn best_time_card(ui: &mut egui::Ui, history: &[tr::Record], acc: Color32) {
+    use aimjuster::core::insights::{best_time, BestTime, PARTS, PART_ROUNDS};
+    let name = |i: usize| crate::app::i18n::s(["Morning", "Afternoon", "Evening", "Night"][i]);
+    let hours = |i: usize| format!("{}:00-{}:00", PARTS[i].1, PARTS[i].2);
+    card(ui, "Your best time of day", |ui| match best_time(history) {
+        BestTime::Best { part, percent } => {
+            ui.label(RichText::new(format!("{} ({}): +{percent}%", name(part), hours(part))).font(strong_font(20.0)).color(acc));
+            ui.label(RichText::new(crate::app::i18n::s("Compared with the rest of your day, on the same exercises.")).size(12.5).color(DIM()));
+        }
+        BestTime::Same => {
+            ui.label(RichText::new(crate::app::i18n::s("You aim about equally well all day.")).color(DIM()));
+        }
+        BestTime::NeedMore(n) => {
+            ui.label(RichText::new(format!("{} {PART_ROUNDS} {}", crate::app::i18n::t("Needs"), crate::app::i18n::t("rounds in two parts of the day, on three different days each. So far:"))).size(12.5).color(DIM()));
+            ui.horizontal_wrapped(|ui| {
+                for (i, k) in n.iter().enumerate() {
+                    ui.label(RichText::new(format!("{} {}", name(i), k)).size(13.0).color(if *k >= PART_ROUNDS { GOOD } else { FAINT() }));
+                    ui.add_space(10.0);
+                }
+            });
+        }
+    });
+}
+
 /// A made-up week of rounds for the screenshot tour, so the pages show real numbers (never saved).
 pub fn sample_progress() -> Progress {
     let mut p = Progress::default();
@@ -1443,6 +1508,11 @@ pub fn sample_progress() -> Progress {
         play(&mut p, &tr::daily(d), d, 1.0, &mut rnd);
     }
     // Placements and a few ranked matches, so the Ranked page and the rewards show real numbers.
+    // The hour of each round, evenings a little better, for "Your best time of day".
+    for (i, r) in p.history.iter_mut().enumerate() {
+        r.hour = Some([9, 15, 20][i % 3]);
+        r.score *= [0.97, 0.96, 1.07][i % 3];
+    }
     for k in 0..9 {
         let m = aimjuster::core::progression::ranked_match(p.growth.ranked.matches);
         play(&mut p, &m, today, 1.05 + 0.03 * (k % 3) as f64, &mut rnd);

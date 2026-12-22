@@ -56,6 +56,21 @@ button.play:hover { background: #64ebde; border-color: #64ebde; }
 .more { color: var(--dim); font-size: 15px; max-width: 46em; margin: 10px 0 0; text-wrap: pretty; }
 #dna { height: min(78vh, 760px); width: auto; border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
 
+#channel { font-size: 19px; margin: 0 0 14px; }
+#lobby { margin: 4px 0 6px; } #lobbytext { margin: 0 0 12px; max-width: 34em; font-size: 18px; }
+#setup .name { margin-bottom: 18px; }
+#tally { font-size: 20px; font-weight: 600; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+#creator { margin-top: 18px; color: var(--dim); font-size: 15px; max-width: 46em; } #creator summary { cursor: pointer; color: var(--text); padding: 8px 0; } #creator p { margin: 4px 0 12px; }
+.sheet { position: relative; z-index: 2; max-width: 820px; margin: 0 auto; min-height: 100%; padding: 110px 28px 48px; display: flex; flex-direction: column; justify-content: center; }
+.kicker { font-size: 21px; font-weight: 600; margin: 0; }
+.big { font-size: clamp(84px, 15vw, 152px); font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: var(--teal); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sheet > p { max-width: 46em; } #bestline { font-size: 19px; margin: 6px 0 20px; }
+.sheet table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; margin: 0 0 14px; }
+.sheet th, .sheet td { text-align: right; padding: 9px 12px; border-bottom: 1px solid var(--line); } .sheet th:first-child { text-align: left; } .sheet thead th { color: var(--dim); font-weight: 600; font-size: 15px; }
+.sheet tr.best th, .sheet tr.best td { color: var(--teal); font-weight: 600; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-weight: 600; font-size: 16px; text-decoration: none; }
+.btn:hover { border-color: #41506a; }
+
 .touch { display: none; }
 body.phone .touch { display: grid; } body.phone label.touch { margin-bottom: 20px; } body.phone p.touch { display: block; } body.phone .desk { display: none; }
 body.phone #fire { display: block; }

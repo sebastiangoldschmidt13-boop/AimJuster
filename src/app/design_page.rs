@@ -113,7 +113,7 @@ impl App {
                 ui.label(RichText::new(crate::app::i18n::s("Stops by itself while you train, while the window is in the background, and with \"Fewer animations\" in Settings.")).size(12.0).color(FAINT()));
             });
             // Tiles only move while one is hovered (and not with fewer animations).
-            if tile_hovered && !self.settings.reduce_motion {
+            if tile_hovered && !self.settings.calm() {
                 ctx.request_repaint_after(std::time::Duration::from_millis(33));
             }
         });
@@ -1024,6 +1024,16 @@ impl App {
                 for (sh, name) in [(TargetShape::Orb, "Orbs"), (TargetShape::Cube, "Cubes"), (TargetShape::Voxel, "Voxels"), (TargetShape::Ring, "Rings")] {
                     if ui.selectable_label(self.settings.room.shape == sh, crate::app::i18n::s(name)).clicked() {
                         self.settings.room.shape = sh;
+                        changed = true;
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(crate::app::i18n::s("Colour-blind targets")).color(DIM()));
+                for (id, name, ..) in RoomLook::VISION {
+                    let c = self.settings.room.vision_target(id);
+                    if ui.selectable_label(c.is_some() && self.settings.room.target == c, crate::app::i18n::s(name)).clicked() {
+                        self.settings.room.target = c;
                         changed = true;
                     }
                 }

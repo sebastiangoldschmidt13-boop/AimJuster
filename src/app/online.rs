@@ -314,6 +314,42 @@ pub fn sign_out(access_token: &str) {
     let _ = request("POST", "/auth/v1/logout", Some(access_token), None);
 }
 
+/// Delete the signed-in account for good: first the player's own files (Storage only lets the API
+/// remove them), then the account with everything linked to it.
+pub fn delete_account(user_id: &str, token: &str) -> Result<(), String> {
+    if !super::profile::is_uuid(user_id) {
+        return Err("bad account".into());
+    }
+    for bucket in ["chat-media", "profile-media"] {
+        // 100 at a time; the cap only stops an endless loop.
+        for _ in 0..200 {
+            let list = serde_json::json!({ "prefix": user_id, "limit": 100, "offset": 0 });
+            let (code, body) = request("POST", &format!("/storage/v1/object/list/{bucket}"), Some(token), Some(&list))?;
+            if code != 200 {
+                return Err(err_text(&body));
+            }
+            let files = own_files(&body, user_id);
+            if files.is_empty() {
+                break;
+            }
+            let (code, body) = request("DELETE", &format!("/storage/v1/object/{bucket}"), Some(token), Some(&serde_json::json!({ "prefixes": files })))?;
+            if code != 200 {
+                return Err(err_text(&body));
+            }
+        }
+    }
+    match request("POST", "/rest/v1/rpc/delete_my_account", Some(token), Some(&serde_json::json!({})))? {
+        (200 | 204, _) => Ok(()),
+        (_, body) => Err(err_text(&body)),
+    }
+}
+
+/// The paths in a Storage list answer, inside the player's own folder.
+fn own_files(list: &str, user_id: &str) -> Vec<String> {
+    let v: serde_json::Value = serde_json::from_str(list).unwrap_or_default();
+    v.as_array().map(|a| a.iter().filter_map(|f| f["name"].as_str()).map(|n| format!("{user_id}/{n}")).collect()).unwrap_or_default()
+}
+
 /// Send a password-reset email.
 pub fn reset_password(email: &str) -> Result<(), String> {
     let (code, resp) = request("POST", "/auth/v1/recover", None, Some(&serde_json::json!({ "email": email.trim() })))?;
@@ -470,6 +506,14 @@ pub fn self_check() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn account_files_stay_in_the_players_folder() {
+        let id = "11111111-2222-3333-4444-555555555555";
+        assert_eq!(own_files(r#"[{"name":"a.png","id":"x"},{"name":"b.mp4"}]"#, id), vec![format!("{id}/a.png"), format!("{id}/b.mp4")]);
+        assert!(own_files("[]", id).is_empty() && own_files("nonsense", id).is_empty());
+        assert!(delete_account("../other", "t").is_err());
+    }
 
     #[test]
     fn checks_names_emails_and_passwords() {

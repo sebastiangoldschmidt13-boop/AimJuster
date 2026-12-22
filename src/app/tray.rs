@@ -13,6 +13,8 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 static QUIT: AtomicBool = AtomicBool::new(false);
 static TOGGLE: AtomicBool = AtomicBool::new(false);
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
+static WARMUP_SHOWN: AtomicBool = AtomicBool::new(false);
+static WARMUP: AtomicBool = AtomicBool::new(false);
 static CTX: OnceLock<egui::Context> = OnceLock::new();
 
 /// The main window's title (used to find it from the tray thread and from a second instance).
@@ -33,6 +35,7 @@ pub fn take_toggle() -> bool {
 /// A Windows notification from the tray icon (when it's there): "a friend is online" while
 /// AimJuster is in the background.
 pub fn balloon(title: &str, text: &str) {
+    WARMUP_SHOWN.store(false, Ordering::SeqCst);
     #[cfg(windows)]
     {
         use win::*;
@@ -59,6 +62,16 @@ pub fn balloon(title: &str, text: &str) {
     }
     #[cfg(not(windows))]
     let _ = (title, text);
+}
+
+/// The "warm up first?" notification: a click on it opens AimJuster and starts the warm-up.
+pub fn balloon_warmup(title: &str, text: &str) {
+    balloon(title, text);
+    WARMUP_SHOWN.store(true, Ordering::SeqCst);
+}
+/// The warm-up notification was clicked.
+pub fn take_warmup() -> bool {
+    WARMUP.swap(false, Ordering::SeqCst)
 }
 
 pub fn running() -> bool {
@@ -98,6 +111,8 @@ mod win {
     pub const WM_LBUTTONUP: u32 = 0x0202;
     pub const WM_LBUTTONDBLCLK: u32 = 0x0203;
     pub const WM_RBUTTONUP: u32 = 0x0205;
+    /// Our notification was clicked.
+    pub const NIN_BALLOONUSERCLICK: u32 = 0x0405;
     pub const WM_CONTEXTMENU: u32 = 0x007B;
     pub const NIM_ADD: u32 = 0;
     pub const NIM_DELETE: u32 = 2;
@@ -243,6 +258,11 @@ unsafe extern "system" fn wndproc(h: win::HWND, m: u32, w: usize, l: isize) -> i
         WM_TRAY => {
             let ev = (l as u32) & 0xFFFF;
             if ev == WM_LBUTTONUP || ev == WM_LBUTTONDBLCLK {
+                open_now();
+            } else if ev == NIN_BALLOONUSERCLICK {
+                if WARMUP_SHOWN.swap(false, Ordering::SeqCst) {
+                    WARMUP.store(true, Ordering::SeqCst);
+                }
                 open_now();
             } else if ev == WM_RBUTTONUP || ev == WM_CONTEXTMENU {
                 let menu = CreatePopupMenu();

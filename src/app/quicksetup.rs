@@ -35,7 +35,7 @@ impl App {
         let Some(step) = self.setup_step else { return false };
         let acc = self.acc();
         let now = ctx.input(|i| i.time);
-        let still = self.settings.reduce_motion || self.tour.is_some();
+        let still = self.settings.calm() || self.tour.is_some();
         let id = egui::Id::new("qs-anim");
         let mut an: Anim = ctx.data(|d| d.get_temp(id)).unwrap_or(Anim { step, since: now, dir: 1.0 });
         if an.step != step {
@@ -186,7 +186,7 @@ impl App {
                 }
                 for (i, d) in found.iter().enumerate() {
                     // Each found device glides in a moment after the one before.
-                    let e = onboard::entrance(ui.ctx().input(|x| x.time), ui.ctx().input(|x| x.time) - shown_for, 0.25 + i as f64 * 0.12, self.settings.reduce_motion);
+                    let e = onboard::entrance(ui.ctx().input(|x| x.time), ui.ctx().input(|x| x.time) - shown_for, 0.25 + i as f64 * 0.12, self.settings.calm());
                     onboard::rise(ui, e, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("✔").color(GOOD));
@@ -238,7 +238,7 @@ impl App {
             }
             _ => {
                 let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), egui::Sense::hover());
-                onboard::check_mark(ui.painter(), rect.center(), 38.0, if self.settings.reduce_motion { 2.0 } else { shown_for as f32 }, acc);
+                onboard::check_mark(ui.painter(), rect.center(), 38.0, if self.settings.calm() { 2.0 } else { shown_for as f32 }, acc);
                 ui.add_space(6.0);
                 // What you picked, so you can see it's all set.
                 let lang = super::i18n::picker_name(&self.settings.layout.lang);

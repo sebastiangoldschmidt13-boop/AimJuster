@@ -1081,7 +1081,7 @@ impl App {
         match Arena::new(self.active.profile, gain, dpc, self.settings.fov_h, self.settings.target_size, (self.time * 1000.0) as u64 ^ 0x3D) {
             Ok(mut a) => {
                 a.gun = self.settings.layout.gun;
-                a.effects = self.settings.feedback.effects;
+                a.effects = self.settings.feedback.effects && !self.settings.performance;
                 a.sprites = self.gun_sprites(&self.egui_ctx(), a.gun);
                 a.look = self.settings.room.clone();
                 a.left_hand = self.settings.layout.hand == aimjuster::core::store::Hand::Left;

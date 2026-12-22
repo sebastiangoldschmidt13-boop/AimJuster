@@ -3,7 +3,7 @@
 //! (0-100) and an archetype from the strongest one (or "All-rounder" when they're close).
 //! Needs a few rounds to say anything; it only reads what you've played on this PC.
 
-use crate::core::training::{Mode, Progress};
+use crate::core::training::{Mode, Progress, Record};
 
 pub const MIN_ROUNDS: usize = 5;
 
@@ -47,7 +47,11 @@ pub fn archetype(t: &[f32; 6]) -> (&'static str, &'static str) {
 
 /// Aim DNA from your history (None until you've played MIN_ROUNDS rounds).
 pub fn compute(p: &Progress) -> Option<Dna> {
-    let h = &p.history;
+    compute_from(&p.history)
+}
+
+/// Aim DNA from some of your rounds (one month's, say).
+pub fn compute_from(h: &[Record]) -> Option<Dna> {
     if h.len() < MIN_ROUNDS {
         return None;
     }
@@ -67,7 +71,7 @@ pub fn compute(p: &Progress) -> Option<Dna> {
     let control = mean(&flick.iter().map(|r| 100.0 - (r.overshoot + r.undershoot) * 100.0).collect::<Vec<_>>()).unwrap_or(0.0);
     let traits = [pct(flicking), pct(tracking), pct(precision), pct(speed), pct(consistency), pct(control)];
     let (archetype, tagline) = archetype(&traits);
-    Some(Dna { traits, archetype, tagline, rounds: h.len(), hours: p.training_seconds() / 3600.0, best: h.iter().map(|r| r.score).fold(0.0, f64::max) })
+    Some(Dna { traits, archetype, tagline, rounds: h.len(), hours: h.iter().map(|r| r.seconds).fold(0.0, |a, b| a + b) / 3600.0, best: h.iter().map(|r| r.score).fold(0.0, f64::max) })
 }
 
 #[cfg(test)]

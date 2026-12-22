@@ -287,7 +287,7 @@ impl App {
         let n = list.len();
         let now = self.time;
         let focused = ui.ctx().input(|i| i.focused);
-        let reduce = self.settings.reduce_motion;
+        let reduce = self.settings.calm();
         if !self.promo.started {
             self.promo.started = true;
             self.promo.shown_since = now;

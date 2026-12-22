@@ -2,6 +2,35 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.3.1 (2026-12-22)
+
+The rematch update: duel a friend live, keep the score between you two, find your best sensitivity in the browser, and see how far you've come.
+
+### Play with friends
+- **Live duel**: you and a friend on the same 15 targets at the same moment, each seeing the other's crosshair. Start one from a chat or from Training; your friend needs only a browser. Your name, crosshair and hits go to your friend while you play, and nothing is stored.
+- **Rematches**: answer a challenge link and the link you send back carries the score between you two. Your first try at each challenge counts; "Rematch on new targets" plays the next one.
+- **Your channel on the challenge page**: streamers and creators can show their Twitch, YouTube, TikTok or Kick on the page their link opens. Off until you turn it on.
+
+### In your browser
+- **Sensitivity finder**: 60 targets at five sensitivities in shuffled order, then the one you aim best with and how sure the result is. The same maths as in the app.
+- **Reaction test**: five tries, your average, a card to save and a link that dares a friend.
+- **Mouse test**: finds buttons that double-click by themselves and measures how often your mouse reports.
+
+### Your progress
+- **Then and now**: your Aim DNA today over the outline from a month ago.
+- **Your year in aim**: rounds, longest streak, biggest improvement, best score and most played as cards to save.
+- **Your best time of day**: whether you aim better in the morning, afternoon, evening or at night, compared on the same exercises. It counts rounds played from this version on.
+- **Miss map**: every first click of a flick round around the target in one picture, on the results screen.
+- **Warm-up before a match**: when your game starts while AimJuster is running, it offers the 3-minute warm-up. It only looks at which programs run and never touches the game. Turn it off on the Training page.
+
+### Settings
+- **Performance mode**: no moving background, animations, 3D hover or hit effects, for slower PCs.
+- **Colour-blind targets**: target colours for red, green and blue weakness that stand out in all six rooms.
+- **Delete my account**: removes your profile, friends, messages and pictures for good. Your training stays on your PC.
+
+### Fixed
+- **Updates and antivirus**: when an antivirus holds the new version back to check it, AimJuster now says so and keeps working, and the next try uses the file it already has.
+
 ## v1.3.0 (2026-12-21)
 
 The challenge update: friends race your ghost from a link, in their browser, without installing anything. Plus a live coach, a warm-up before you play, and your best streak as a video.

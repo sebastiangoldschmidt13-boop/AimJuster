@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Mouse test: buttons that double-click by themselves, and how often the mouse reports. Everything
+     is measured on this page; nothing is sent anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mouse test: double-click and polling rate · AimJuster</title>
+<meta name="description" content="Check whether your mouse double-clicks by itself and measure its polling rate in Hz. Free, in your browser.">
+<meta property="og:title" content="Is your mouse double-clicking?">
+<meta property="og:description" content="Check every button and measure the polling rate, in your browser.">
+<meta property="og:image" content="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/og.png">
+<meta name="theme-color" content="#0a0d13">
+<link rel="canonical" href="https://sebastiangoldschmidt13-boop.github.io/AimJuster/mouse/">
+<link rel="icon" href="../play/icon.png">
+<link rel="stylesheet" href="../play/play.css">
+<style>
+  main { max-width: 1000px; margin: 0 auto; padding: 104px 28px 64px; }
+  h1 { font-size: clamp(36px, 6vw, 60px); }
+  h2 { font-size: 26px; margin: 48px 0 6px; }
+  p { max-width: 44em; } .t { color: var(--dim); margin: 0 0 16px; }
+  .pad { display: grid; place-content: center; width: 100%; min-height: 220px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: center; font-size: 20px; font-weight: 600; user-select: none; -webkit-user-select: none; touch-action: none; padding: 16px; }
+  .pad.bad { border-color: #ffb4a8; }
+  table { border-collapse: collapse; width: 100%; max-width: 640px; font-variant-numeric: tabular-nums; margin-top: 16px; }
+  th, td { text-align: right; padding: 9px 12px; border-bottom: 1px solid var(--line); } th:first-child { text-align: left; } thead th { color: var(--dim); font-weight: 600; font-size: 15px; }
+  td.bad { color: #ffb4a8; font-weight: 600; }
+  #hz { font-size: clamp(64px, 11vw, 104px); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; color: var(--teal); font-variant-numeric: tabular-nums; }
+  #hz small { font-size: .35em; letter-spacing: 0; }
+  #verdict { min-height: 3em; font-size: 19px; margin: 16px 0 0; }
+  #reset { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster"><img src="../play/icon.png" alt="" width="30" height="30">AimJuster</a>
+  <a class="get" href="../play/">Test your aim</a>
+</header>
+<main>
+  <h1>Is your mouse OK?</h1>
+  <p class="t" id="touch" hidden>You're on a touch screen. Open this page on your computer to test its mouse.</p>
+
+  <h2>Does it double-click by itself?</h2>
+  <p class="t">Click slowly in the box, about once a second, 30 times for each button. A worn switch sends two clicks for one press.</p>
+  <div class="pad" id="clicks">Click here, slowly</div>
+  <p id="verdict" role="status"></p>
+  <table><thead><tr><th scope="col">Button</th><th scope="col">Clicks</th><th scope="col">Doubled</th><th scope="col">Shortest gap</th></tr></thead><tbody id="rows"></tbody></table>
+  <button type="button" id="reset">Start over</button>
+
+  <h2>How often does it report?</h2>
+  <p class="t">Move the mouse in fast circles inside the box for a few seconds.</p>
+  <div class="pad" id="move"><div id="hz">0 <small>Hz</small></div></div>
+  <p class="t" id="hzline" style="margin-top:16px" role="status">Polling rate: how many times a second your mouse tells the computer where it is.</p>
+  <p class="t">A browser can miss reports, above all from mice faster than 1000 Hz, so your mouse may be faster than this number, not slower. <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">AimJuster for Windows</a> reads the mouse directly and shows its rate under Settings.</p>
+  <p class="t">Mouse is fine? <a href="../play/">Test your aim</a> or <a href="../play/?find=1">find your best sensitivity</a>.</p>
+</main>
+<script type="module">
+  const $ = id => document.getElementById(id);
+  $("touch").hidden = !(matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches);
+
+  // Two presses closer than this weren't two fingers' work: quick double-clicks are 80 ms or more apart.
+  const FAULT_MS = 60, ENOUGH = 30, NAMES = ["Left", "Wheel", "Right", "Back", "Forward"];
+  let b;
+  function reset() {
+    b = NAMES.map(() => ({ n: 0, bad: 0, gap: Infinity, last: -Infinity }));
+    $("clicks").textContent = "Click here, slowly";
+    draw();
+  }
+  function press(button, at) {
+    const x = b[button];
+    if (!x) return;
+    const gap = at - x.last;
+    x.last = at;
+    x.n++;
+    if (gap >= 0) x.gap = Math.min(x.gap, gap);
+    if (gap >= 0 && gap < FAULT_MS) x.bad++;
+    $("clicks").textContent = `${NAMES[button]}: ${x.n}`;
+    draw();
+  }
+  function draw() {
+    $("rows").replaceChildren(...b.map((x, i) => {
+      const tr = document.createElement("tr"), td = (t, c = "") => Object.assign(document.createElement("td"), { textContent: t, className: c });
+      tr.append(Object.assign(document.createElement("th"), { scope: "row", textContent: NAMES[i] }), td(x.n), td(x.bad, x.bad ? "bad" : ""), td(Number.isFinite(x.gap) ? `${Math.round(x.gap)} ms` : "–"));
+      return tr;
+    }));
+    const bad = b.map((x, i) => (x.bad ? NAMES[i].toLowerCase() : "")).filter(Boolean), done = b.map((x, i) => (x.n >= ENOUGH && !x.bad ? NAMES[i].toLowerCase() : "")).filter(Boolean);
+    $("clicks").classList.toggle("bad", bad.length > 0);
+    $("verdict").textContent = bad.length
+      ? `The ${bad.join(" and ")} button sent two clicks less than ${FAULT_MS} ms apart. If you clicked once, its switch is wearing out: clean it, or use the warranty.`
+      : done.length ? `The ${done.join(" and ")} button is fine: ${ENOUGH} clicks and none doubled.` : "";
+  }
+  // Back and Forward must not leave the page, Right must not open a menu.
+  const stop = e => e.preventDefault();
+  $("clicks").addEventListener("mousedown", e => { stop(e); press(e.button, e.timeStamp); });
+  for (const k of ["mouseup", "auxclick", "contextmenu", "dragstart"]) $("clicks").addEventListener(k, stop);
+  $("reset").onclick = reset;
+  reset();
+
+  // Reports are counted over a quarter of a second of steady movement; the best one stands.
+  const WINDOW = 250, RATES = [125, 250, 500, 1000, 2000, 4000, 8000];
+  let stamps = [], best = 0;
+  function reports(e) {
+    if (e.pointerType !== "mouse") return;
+    const many = e.getCoalescedEvents?.() ?? [];
+    for (const x of many.length ? many : [e]) {
+      // A pause means the mouse stood still: start again.
+      if (stamps.length && x.timeStamp - stamps.at(-1) > 40) stamps = [];
+      stamps.push(x.timeStamp);
+    }
+    const span = stamps.at(-1) - stamps[0];
+    if (span < WINDOW) return;
+    rate((stamps.length - 1) / (span / 1000));
+    stamps = [];
+  }
+  function rate(hz) {
+    best = Math.max(best, hz);
+    $("hz").firstChild.textContent = `${Math.round(best)} `;
+    const near = RATES.find(r => Math.abs(best / r - 1) < 0.12);
+    $("hzline").textContent = near ? `That fits a ${near} Hz mouse.` : best < 110 ? "Keep moving, faster and without stopping." : "Between two usual rates: keep moving, faster and without stopping.";
+  }
+  $("move").addEventListener("onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove", reports);
+  window.__aj = { press, state: () => b, rate, best: () => best };
+</script>
+</body>
+</html>

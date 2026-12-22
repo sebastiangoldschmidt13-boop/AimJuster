@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Reaction test: five tries, the average, a card to post and a link a friend can beat. Everything
+     stays on this page; a time only leaves it inside the link you copy yourself. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reaction time test · AimJuster</title>
+<meta name="description" content="Test your reaction time in five tries, save a card and dare a friend to beat it. Free, no sign-up.">
+<meta property="og:title" content="How fast do you react?">
+<meta property="og:description" content="Five tries, one average. Then dare a friend to beat it.">
+<meta property="og:image" content="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0d13">
+<link rel="canonical" href="https://sebastiangoldschmidt13-boop.github.io/AimJuster/react/">
+<link rel="icon" href="../play/icon.png">
+<link rel="stylesheet" href="../play/play.css">
+<style>
+  main { max-width: 1000px; margin: 0 auto; padding: 104px 28px 64px; }
+  h1 { font-size: clamp(36px, 6vw, 60px); }
+  .lead { color: var(--dim); font-size: 19px; max-width: 36em; margin: 0 0 24px; }
+  #pad { display: grid; place-content: center; gap: 8px; width: 100%; min-height: min(46vh, 420px); border-radius: 16px; font-size: clamp(28px, 5vw, 46px); font-weight: 700; line-height: 1.15; text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #pad small { font-size: 17px; font-weight: 400; line-height: 1.5; color: var(--dim); }
+  #pad.go, #pad.go:hover { background: var(--teal); border-color: var(--teal); color: #06221f; }
+  #tries { display: flex; flex-wrap: wrap; gap: 8px 28px; list-style: none; margin: 18px 0 0; padding: 0; color: var(--dim); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+  #tries b { color: var(--text); font-weight: 600; }
+  #end { margin-top: 24px; } #end .name { margin-top: 4px; }
+  #end .btn.go { background: var(--teal); border-color: var(--teal); color: #06221f; }
+  .small { color: var(--dim); font-size: 15px; max-width: 46em; margin: 22px 0 0; }
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="https://github.com/sebastiangoldschmidt13-boop/AimJuster"><img src="../play/icon.png" alt="" width="30" height="30">AimJuster</a>
+  <a class="get" href="../play/">Test your aim</a>
+</header>
+<main>
+  <h1 id="head">How fast do you react?</h1>
+  <p class="lead" id="lead">Wait for the box to turn teal, then click it as fast as you can. Five tries.</p>
+  <button type="button" id="pad">Click to start</button>
+  <ol id="tries" aria-label="Your tries"></ol>
+  <section id="end" hidden>
+    <label class="name">Your name on the card and link <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>
+    <div class="acts">
+      <a class="btn go" href="../play/">Now test your aim</a>
+      <button type="button" id="dare">Dare a friend</button>
+      <button type="button" id="save">Save my card</button>
+      <button type="button" id="again">Try again</button>
+    </div>
+    <p id="note" role="status"></p>
+  </section>
+  <p class="small">Your screen, mouse and browser add a little to every try: a 60 Hz screen alone adds up to 17 ms. Compare times from the same computer. Space or Enter works too.</p>
+</main>
+<script type="module">
+  import { cleanName } from "../play/core.js";
+  const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), TRIES = 5;
+  const phone = matchMedia("(pointer: coarse)").matches;
+  const load = () => { try { return JSON.parse(localStorage.getItem("aj-name")) || ""; } catch { return ""; } };
+  const avg = v => Math.round(v.reduce((a, b) => a + b) / v.length);
+  let state = "idle", times = [], timer, shown = 0;
+  // A friend's link: ?ms=187&n=Nova
+  const rivalMs = Math.round(+q.get("ms")), rival = rivalMs >= 80 && rivalMs <= 2000 ? cleanName(q.get("n") || "") : null;
+  if (rival) {
+    $("head").textContent = `Beat ${rival}'s ${rivalMs} ms`;
+    document.title = `Beat ${rival}'s ${rivalMs} ms · AimJuster`;
+  }
+  $("name").value = load();
+  function pad(big, small, go) {
+    $("pad").className = go ? "go" : "";
+    $("pad").replaceChildren(big, ...(small ? [Object.assign(document.createElement("small"), { textContent: small })] : []));
+  }
+  function list() {
+    $("tries").replaceChildren(...times.map((t, i) => {
+      const li = document.createElement("li");
+      li.append(`${i + 1}. `, Object.assign(document.createElement("b"), { textContent: `${Math.round(t)} ms` }));
+      return li;
+    }));
+  }
+  function wait() {
+    state = "wait";
+    pad("Wait for teal…");
+    timer = setTimeout(() => requestAnimationFrame(() => {
+      if (state !== "wait") return;
+      pad("Click!", "", true);
+      state = "go";
+      shown = performance.now();
+    }), 1500 + Math.random() * 3000);
+  }
+  function press(at) {
+    if (state === "wait") {
+      clearTimeout(timer);
+      state = "early";
+      pad("Too early", "That one doesn't count. Click to try it again.");
+    } else if (state === "go") {
+      const t = at - shown;
+      // Nobody reacts in under 80 ms: that was a guess.
+      if (t < 80) { state = "early"; return pad("Too early", "That was a lucky guess. Click to try it again."); }
+      times.push(t);
+      list();
+      if (times.length < TRIES) { state = "next"; pad(`${Math.round(t)} ms`, `Click for try ${times.length + 1} of ${TRIES}.`); }
+      else done();
+    } else if (state !== "done") wait();
+  }
+  function done() {
+    state = "done";
+    const a = avg(times);
+    pad(`${a} ms`, `Your average. Best try: ${Math.round(Math.min(...times))} ms.` + (rival ? a < rivalMs ? ` You beat ${rival} by ${rivalMs - a} ms.` : a === rivalMs ? ` A draw with ${rival}.` : ` ${rival} is ${a - rivalMs} ms faster.` : ""));
+    $("end").hidden = false;
+    $("note").textContent = "";
+  }
+  $("pad").addEventListener("pointerdown", e => { if (e.button === 0) press(e.timeStamp); });
+  $("pad").addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); press(e.timeStamp); } });
+  $("again").onclick = () => { times = []; list(); $("end").hidden = true; $("pad").focus(); wait(); };
+  $("name").oninput = () => { try { localStorage.setItem("aj-name", JSON.stringify(cleanName($("name").value))); } catch { /* private mode */ } };
+  function link() {
+    const u = new URL(location.pathname, location.origin);
+    u.searchParams.set("ms", avg(times));
+    u.searchParams.set("n", cleanName($("name").value));
+    return u.href;
+  }
+  $("dare").onclick = async () => {
+    const text = `My reaction time is ${avg(times)} ms. Beat it:`, url = link();
+    if (phone && navigator.share) { try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); $("note").textContent = "Copied. Paste it to a friend."; } catch { prompt("Copy this link:", url); }
+  };
+  const icon = new Image();
+  icon.src = "../play/icon.png";
+  /** The card: the app's Holo colours, 1080 x 1350. */
+  function card() {
+    const cv = Object.assign(document.createElement("canvas"), { width: 1080, height: 1350 }), c = cv.getContext("2d"), W = 1080, H = 1350;
+    const font = (px, w) => (c.font = `${w} ${px}px "Segoe UI", system-ui, sans-serif`);
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#46348c");
+    bg.addColorStop(1, "#0c0a1a");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+    c.strokeStyle = "#bea0ff";
+    c.lineWidth = 8;
+    c.strokeRect(4, 4, W - 8, H - 8);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const put = (t, y, px, w, col) => { font(px, w); font(px * Math.min(1, (W - 140) / c.measureText(t).width), w); c.fillStyle = col; c.fillText(t, W / 2, y); };
+    put("My reaction time", 140, 50, 600, "rgba(255,255,255,.8)");
+    put(cleanName($("name").value), 230, 84, 700, "#fff");
+    put(String(avg(times)), 520, 330, 700, "#ffd666");
+    put("milliseconds, average of five", 720, 44, 400, "rgba(255,255,255,.86)");
+    // The five tries as bars from zero.
+    const top = Math.max(...times);
+    times.forEach((t, i) => {
+      const x = 150 + i * 160, h = (t / top) * 220;
+      c.fillStyle = t === Math.min(...times) ? "#ffd666" : "#bea0ff";
+      c.fillRect(x, 1050 - h, 140, h);
+      font(36, 600);
+      c.fillStyle = "#fff";
+      c.fillText(Math.round(t), x + 70, 1086);
+    });
+    c.textAlign = "left";
+    if (icon.complete && icon.naturalWidth) c.drawImage(icon, 80, 1180, 110, 110);
+    font(48, 700);
+    c.fillText("AimJuster", 220, 1212);
+    font(34, 400);
+    c.fillStyle = "rgba(255,255,255,.75)";
+    c.fillText("Free aim trainer. Play it in your browser.", 220, 1268);
+    return cv;
+  }
+  $("save").onclick = () => card().toBlob(async b => {
+    const file = new File([b], "my-reaction-time.png", { type: "image/png" });
+    if (phone && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: file.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $("note").textContent = "Card saved.";
+  });
+  window.__aj = { state: () => state, times: () => times, link, card: () => card().toDataURL() };
+</script>
+</body>
+</html>

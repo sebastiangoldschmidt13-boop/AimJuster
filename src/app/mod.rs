@@ -39,6 +39,7 @@ pub mod layout_page;
 pub mod home_quick;
 pub mod live;
 pub mod profile;
+pub mod prematch;
 pub mod profile_media;
 pub mod onboard;
 pub mod promo;
@@ -326,7 +327,10 @@ pub struct App {
     /// Update download running, its last problem, the update window, when the last check ran
     /// (app seconds, below 0 = not yet) and whether the window already opened by itself.
     pub update_dl: Option<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
+    /// The downloaded version is being started (an antivirus can hold this for a minute).
+    pub update_start: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     pub update_msg: Option<String>,
+    pub prematch: prematch::Prematch,
     pub update_window: bool,
     pub update_checked_at: f64,
     pub update_popup_shown: bool,
@@ -537,7 +541,9 @@ impl App {
             update_rx: None,
             update_result: None,
             update_dl: None,
+            update_start: None,
             update_msg: None,
+            prematch: Default::default(),
             update_window: false,
             update_checked_at: -1.0,
             update_popup_shown: false,
@@ -1770,8 +1776,9 @@ impl eframe::App for App {
         #[cfg(windows)]
         self.audio_autostart();
         self.friends_tick(ctx);
+        self.prematch_tick(ctx);
         self.league_tick();
-        theme::set_tilt(self.settings.layout.tilt && !self.settings.reduce_motion && self.tour.is_none());
+        theme::set_tilt(self.settings.layout.tilt && !self.settings.calm() && self.tour.is_none());
         #[cfg(windows)]
         self.soundboard_tick();
         // The video tour plays over everything (welcome screen and quick setup included).
@@ -1995,7 +2002,7 @@ impl eframe::App for App {
         // window and rests where it is after 8 s without input, so a window left open costs
         // nothing (it moves on with the next mouse move).
         let idle = self.time - self.last_input > 8.0;
-        let animate = self.settings.design.animate_bg && !self.settings.reduce_motion && self.tour.is_none() && (focused || self.measure) && !idle && theme::background_moves();
+        let animate = self.settings.design.animate_bg && !self.settings.calm() && self.tour.is_none() && (focused || self.measure) && !idle && theme::background_moves();
         if animate {
             self.bg_t = self.time;
         }
@@ -2008,7 +2015,7 @@ impl eframe::App for App {
         // App shortcuts (rebindable in Settings; Ctrl+B slides the sidebar by default).
         self.handle_shortcuts(ctx);
         let side = self.settings.layout.side;
-        let k = ctx.animate_bool_with_time(egui::Id::new("nav-tuck"), self.settings.layout.tucked, if self.settings.reduce_motion || self.tour.is_some() { 0.0 } else { 0.18 });
+        let k = ctx.animate_bool_with_time(egui::Id::new("nav-tuck"), self.settings.layout.tucked, if self.settings.calm() || self.tour.is_some() { 0.0 } else { 0.18 });
         let w = 214.0 + (64.0 - 214.0) * k;
         let narrow = w < 140.0;
         let nav_frame = egui::Frame::none().fill(theme::panel_fill()).stroke(egui::Stroke::new(1.0, LINE()));
@@ -2047,7 +2054,7 @@ impl eframe::App for App {
             } else if self.tour.is_some() {
                 self.page_since = self.time - 1.0; // the screenshot tour skips the animation
             }
-            theme::set_page_clock(ui.ctx(), if self.tour.is_some() || self.settings.reduce_motion { self.time - 10.0 } else { self.page_since }, self.acc());
+            theme::set_page_clock(ui.ctx(), if self.tour.is_some() || self.settings.calm() { self.time - 10.0 } else { self.page_since }, self.acc());
             let out = area.show(ui, |ui| {
                 ui.set_width(w);
                 if e < 1.0 && self.tour.is_none() {
@@ -2123,6 +2130,7 @@ impl eframe::App for App {
             }
         });
         tutorial::show(self, ctx);
+        self.prematch_bar(ctx);
         // Toast.
         if let Some((text, color, until)) = self.toast.clone() {
             if self.time > until {

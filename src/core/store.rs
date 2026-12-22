@@ -65,6 +65,8 @@ pub struct Settings {
     pub dpi: f64,
     pub game_id: String,
     pub game_sens: f64,
+    /// Challenge links also show your Twitch, YouTube, TikTok or Kick channel (from your profile).
+    pub link_channel: bool,
     /// Used when the game has no known yaw (or "Any game").
     pub cm360: f64,
     pub fov_h: f64,
@@ -130,6 +132,10 @@ pub struct Settings {
     /// A version the player chose to skip ("Skip this version").
     pub skipped_version: String,
     pub reduce_motion: bool,
+    /// Performance mode: no moving background, no animations, no 3D hover, no hit effects.
+    pub performance: bool,
+    /// Offer the warm-up when one of your games starts.
+    pub offer_warmup: bool,
     pub accent: [u8; 3],
     pub show_trails: bool,
     pub sound: bool,
@@ -263,6 +269,25 @@ impl RoomLook {
             "Meadow" => RoomLook { shape: TargetShape::Voxel, target: Some([92, 160, 64]), ..base("Meadow", [120, 168, 255], [178, 210, 255], Some([96, 160, 64]), [80, 140, 54], [150, 190, 250]) },
             _ => base("Night grid", [20, 26, 40], [9, 11, 16], None, [38, 48, 66], [30, 38, 54]),
         }
+    }
+
+    /// Target colours that stay easy to see with a colour vision deficiency: (id, name, on dark
+    /// rooms, on light rooms).
+    pub const VISION: [(&'static str, &'static str, [u8; 3], [u8; 3]); 3] = [
+        ("red", "Red weakness", [255, 220, 70], [0, 20, 60]),
+        ("green", "Green weakness", [120, 210, 255], [45, 12, 0]),
+        ("blue", "Blue weakness", [255, 150, 140], [70, 0, 18]),
+    ];
+
+    /// The colour of a VISION set that stands out most from this room's sky and ground.
+    pub fn vision_target(&self, id: &str) -> Option<[u8; 3]> {
+        let (_, _, bright, dark) = Self::VISION.iter().find(|v| v.0 == id)?;
+        let lum = |c: [u8; 3]| {
+            let l = c.map(|v| (v as f64 / 255.0).powf(2.2));
+            0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05
+        };
+        let worst = |c: [u8; 3]| [Some(self.sky_top), Some(self.sky_bottom), self.ground].into_iter().flatten().map(|b| (lum(c) / lum(b)).max(lum(b) / lum(c))).fold(f64::MAX, f64::min);
+        Some(if worst(*bright) >= worst(*dark) { *bright } else { *dark })
     }
 
     /// A light or dark room, keeping your target shape and colour.
@@ -553,6 +578,7 @@ impl Default for Settings {
             dpi: 800.0,
             game_id: "any".into(),
             game_sens: 1.0,
+            link_channel: false,
             cm360: 40.0,
             fov_h: 103.0,
             mode: Mode::Standard,
@@ -598,6 +624,8 @@ impl Default for Settings {
             auto_update_check: true,
             skipped_version: String::new(),
             reduce_motion: false,
+            performance: false,
+            offer_warmup: true,
             accent: [64, 224, 208],
             show_trails: true,
             sound: false,
@@ -650,6 +678,11 @@ pub fn safe_local_dir(p: &str) -> bool {
 }
 
 impl Settings {
+    /// Nothing moves on its own: "Fewer animations" or performance mode.
+    pub fn calm(&self) -> bool {
+        self.reduce_motion || self.performance
+    }
+
     pub fn load(dir: &Path) -> Settings {
         let mut s: Settings = read_json(&dir.join("settings.json")).unwrap_or_default();
         if !safe_local_dir(&s.rawaccel_dir) {
@@ -1082,6 +1115,33 @@ mod profile_link_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colour_blind_targets_stand_out_in_every_room() {
+        // How each vision type sees a colour (Machado 2009, full severity, linear light).
+        let see = |id: &str, c: [u8; 3]| {
+            let m = match id {
+                "red" => [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+                "green" => [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+                _ => [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
+            };
+            let l = c.map(|v| (v as f64 / 255.0).powf(2.2));
+            let s = m.map(|r| (r[0] * l[0] + r[1] * l[1] + r[2] * l[2]).clamp(0.0, 1.0));
+            0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] + 0.05
+        };
+        for (id, ..) in RoomLook::VISION {
+            for name in RoomLook::PRESETS {
+                let r = RoomLook::preset(name);
+                let t = see(id, r.vision_target(id).unwrap());
+                for b in [Some(r.sky_top), Some(r.sky_bottom), r.ground].into_iter().flatten() {
+                    let b = see(id, b);
+                    let contrast = (t / b).max(b / t);
+                    assert!(contrast >= 2.5, "{id} in {name}: {contrast:.2}");
+                }
+            }
+        }
+        assert!(RoomLook::default().vision_target("?").is_none());
+    }
 
     #[test]
     fn updating_from_an_older_version_skips_the_new_quick_setup() {

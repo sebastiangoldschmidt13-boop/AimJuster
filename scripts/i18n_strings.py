@@ -84,6 +84,8 @@ def main() -> None:
                         found.add(unescape(g))
     # Texts picked at run time elsewhere (the movement speed meter).
     found.update(["Standing", "Strafing", "Still: shoot", "Moving: stop to shoot", "Hit", "Miss", "Round done", "Stars", "New best", "Menu tick", "Arcade", "Soft", "Focus (no misses)", "Silent", "Tick", "Thud", "Ding", "Laser", "BOTH MOVING"])
+    # The year cards, the time of day and the colour-blind targets.
+    found.update(["day", "days", "rounds played", "day in a row", "days in a row", "Your longest streak", "biggest improvement", "best score", "most played", "Red weakness", "Green weakness", "Blue weakness", "Morning", "Afternoon", "Evening", "Night"])
     out = sorted(found, key=str.lower)
     (ROOT / "assets" / "i18n" / "strings.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(out)} texts")

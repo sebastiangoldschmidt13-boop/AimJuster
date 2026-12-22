@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banners/v1.3.0.png" alt="AimJuster v1.3.0 by FrDevSpeefe" width="100%">
+  <img src="docs/banners/v1.3.1.png" alt="AimJuster v1.3.1 by FrDevSpeefe" width="100%">
 </p>
 
 <h1 align="center">
@@ -25,9 +25,9 @@
 
 <p align="center">
   <a href="https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/"><img alt="Play in your browser" src="https://img.shields.io/badge/Play%20now-in%20your%20browser-40e0d0?style=for-the-badge&labelColor=0a0d13"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
-  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.1_amd64.deb"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20.deb-e95420?style=for-the-badge&logo=linux&logoColor=white"></a>
+  <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS%20.dmg-111111?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -50,11 +50,24 @@
 
 ## Contents
 
-[What's new in 1.3.0](#whats-new-in-130) · [Download and install](#download-and-install) ·
+[What's new in 1.3.1](#whats-new-in-131) · [Download and install](#download-and-install) ·
 [Requirements and best settings](#requirements-and-best-settings) · [Features](#features) ·
 [Screenshots](#screenshots) · [What works where](#what-works-where) ·
 [Fair play and privacy](#fair-play-and-privacy) · [Tested and measured](#tested-and-measured) ·
 [FAQ](#faq) · [Build from source](#build-from-source) · [Support and credits](#support-and-credits)
+
+## What's new in 1.3.1
+
+**The rematch update** (the full list is in the [update log](CHANGELOG.md)):
+
+- ⚔️ **[Duel a friend live](https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?duel=new)**: the same targets at the same moment, and you see each
+  other's crosshair. Your friend needs only a browser. Then keep the score with rematch links.
+- 🎯 **[Find your best sensitivity](https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?find=1)** in the browser: 60 targets, and how sure the result is.
+- ⚡ **[Reaction test](https://sebastiangoldschmidt13-boop.github.io/AimJuster/react/)** and 🖱️ **[mouse test](https://sebastiangoldschmidt13-boop.github.io/AimJuster/mouse/)**: your time as a card, and a check for
+  buttons that double-click by themselves.
+- 📈 **Then and now** and **your year in aim** as cards, your best time of day, and a map of your misses.
+- 🔥 **Warm up before a match**: AimJuster offers the 3-minute warm-up when your game starts.
+- Performance mode, colour-blind targets and a "Delete my account" button.
 
 ## What's new in 1.3.0
 
@@ -122,9 +135,9 @@ with checksums in `SHA256SUMS.txt`.
 
 | System | One click | Also there |
 |:--|:--|:--|
-| **Windows 10 / 11** | [`AimJuster-v1.3.0-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
-| **Linux** x64 · *preview* | [`aimjuster_1.3.0_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
-| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.3.0-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg) | `.zip` |
+| **Windows 10 / 11** | [`AimJuster-v1.3.1-windows-x64.exe`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-windows-x64.exe) | `.zip` with AimJuster Driver, licence and readme |
+| **Linux** x64 · *preview* | [`aimjuster_1.3.1_amd64.deb`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.1_amd64.deb) (Ubuntu, Mint, Debian, Pop!_OS) | `.tar.gz` for any distribution |
+| **macOS 11+** Apple Silicon and Intel · *preview* | [`AimJuster-v1.3.1-macos-universal.dmg`](https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-macos-universal.dmg) | `.zip` |
 
 <details open>
 <summary><b>Windows</b></summary>
@@ -148,7 +161,7 @@ with checksums in `SHA256SUMS.txt`.
 <summary><b>Linux</b> (preview)</summary>
 
 1. Double-click the `.deb` and press **Install** in your software centre, or
-   `sudo apt install ./aimjuster_1.3.0_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
+   `sudo apt install ./aimjuster_1.3.1_amd64.deb`. Other distributions: unpack the `.tar.gz` and run
    `install.sh` (app menu entry, no sudo), or run `./aimjuster` directly.
 2. For exact mouse counts AimJuster reads `/dev/input`, which needs the `input` group
    (`sudo usermod -aG input $USER`, then log out and in). Without it AimJuster uses the window's own
@@ -286,6 +299,9 @@ machines but haven't been tried by hand yet: please
 - **Optional account**: everything works as a guest and stays on your PC. Signed in, your profile
   goes to AimJuster's account server (Supabase, row-level rules on every table, passwords hashed
   there, never stored by AimJuster). No telemetry, no ads.
+  Settings → Account → Delete my account removes all of it.
+- **Live duels** send your name, crosshair and hits to your friend through the account server while
+  you play. Nothing of it is stored.
 - Network: an update check with GitHub (can be turned off), the account server when signed in, and
   downloads or the connection test when you press their buttons. Updates install only after their
   SHA-256 matches the release's checksum file.

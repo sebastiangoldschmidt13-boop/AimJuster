@@ -395,6 +395,7 @@ impl App {
         }
         let list = self.friends.list.clone();
         let mut open_profile: Option<String> = None;
+        let mut duel: Option<String> = None;
         let mut open_chat: Option<String> = None;
         ui.columns(2, |cols| {
             // ---------------------------------------------------- left: add, requests, friends
@@ -558,6 +559,9 @@ impl App {
                     if ui.small_button(super::i18n::s("View profile")).clicked() {
                         open_profile = Some(f.id.clone());
                     }
+                    if ui.small_button(super::i18n::s("Live duel")).on_hover_text(super::i18n::t("Opens in your browser and sends them the link here. The same targets for both, at the same moment.")).clicked() {
+                        duel = Some(f.id.clone());
+                    }
                 });
                 egui::ScrollArea::vertical().id_salt("chat").max_height(420.0).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| {
                     if self.friends.chat.is_empty() {
@@ -608,6 +612,14 @@ impl App {
                 });
             });
         });
+        if let Some(to) = duel {
+            let body = format!("{} {}", super::i18n::t("Duel me live on AimJuster:"), self.open_live_duel(&ctx));
+            self.friends_action("", move |tok, _| match online::request("POST", "/rest/v1/messages", Some(tok), Some(&serde_json::json!({ "recipient": to, "body": body }))) {
+                Ok((200 | 201 | 204, _)) => Ok(()),
+                Ok((_, b)) => Err(online::error_text(&b)),
+                Err(e) => Err(e),
+            });
+        }
         if let Some(id) = open_profile {
             self.friends_open_profile(&id);
         }

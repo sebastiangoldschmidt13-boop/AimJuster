@@ -17,6 +17,7 @@ pub mod flick;
 pub mod games;
 pub mod ghost;
 pub mod ingame;
+pub mod insights;
 pub mod keys;
 pub mod icon;
 pub mod linalg;

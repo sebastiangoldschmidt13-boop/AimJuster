@@ -2,7 +2,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- AimJuster in the browser: a 20-target flick test at your own game sensitivity, your Aim DNA card
      and a challenge link that carries your ghost. Nothing is uploaded: a score only leaves this page
-     inside the link you copy yourself. -->
+     inside the link you copy yourself. Only a live duel sends something: your name, crosshair and
+     hits go to your friend while you play, and nothing of it is stored (duel.js). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -30,6 +31,7 @@
 
 <main id="intro">
   <h1 id="headline">How good is your aim?</h1>
+  <p id="channel" hidden></p>
   <p id="lead">20 targets, at your own game sensitivity. Get your Aim DNA card and a link that lets a friend race your ghost.</p>
   <form id="setup">
     <div class="row desk">
@@ -43,9 +45,17 @@
     <label class="touch">Look speed
       <input id="look" type="range" min="0.05" max="0.4" step="0.01" value="0.16">
     </label>
+    <label class="name" id="duelname" hidden>Your name
+      <input id="dname" maxlength="16" autocomplete="nickname" placeholder="Player">
+    </label>
     <button class="play" type="button" id="mine" hidden>Make the video</button>
     <button class="play" type="submit" id="start">Play</button>
-    <p class="how desk">Click a target to hit it. The first click on each one counts most. Esc stops.</p>
+    <div id="lobby" hidden>
+      <p id="lobbytext" role="status"></p>
+      <button type="button" id="copyduel">Copy the link</button>
+    </div>
+    <p class="how" id="modes"><a href="?duel=new">Duel a friend live</a> · <a href="?find=1" class="desk">Find your best sensitivity</a><span class="desk"> · </span><a href="../react/">Reaction test</a><span class="desk"> · <a href="../mouse/">Mouse test</a></span></p>
+    <p class="how desk" id="howto">Click a target to hit it. The first click on each one counts most. Esc stops.</p>
     <p class="how desk">Other game? <a href="../sens/">Convert your sensitivity</a><span id="inapp" hidden> · <a id="applink" href="#">Open this challenge in AimJuster</a></span></p>
     <p class="how touch">Drag to aim with one thumb, press Fire with the other. A mouse gives a fairer score.</p>
   </form>
@@ -65,6 +75,7 @@
     <p id="verdict"></p>
     <div id="points">0</div>
     <div id="starline" aria-hidden="true"></div>
+    <p id="tally" hidden></p>
     <p class="par">100 is par for targets this size and distance.</p>
     <dl id="stats"></dl>
     <label class="name">Your name on the card and link
@@ -75,12 +86,48 @@
       <button id="card">Save my card</button>
       <button id="video">Make a video</button>
       <button id="again">Play again</button>
+      <button id="rematch" hidden>Rematch on new targets</button>
     </div>
     <p id="note" role="status"></p>
+    <details id="creator">
+      <summary>Streamer or creator? Make this your page</summary>
+      <p>Add your channel and the link opens a page with your name on it: viewers play your exact round against your ghost and find your channel there.</p>
+      <div class="row">
+        <label>Where <select id="site"><option value="">No channel</option><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="kick">Kick</option></select></label>
+        <label>Channel name <input id="chan" maxlength="60" placeholder="yourname"></label>
+      </div>
+      <p id="channote" role="status"></p>
+    </details>
     <p class="more">This was 4 of your 6 Aim DNA traits. The free app reads tracking and consistency too, coaches you while you train and applies the fix to your mouse.
       <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Get AimJuster for Windows</a></p>
   </section>
   <canvas id="dna" width="1080" height="1920" role="img" aria-label="Your Aim DNA card"></canvas>
+</main>
+
+<main id="found" class="sheet" hidden>
+  <p class="kicker">Your best sensitivity</p>
+  <div class="big" id="bestsens"></div>
+  <p id="bestline"></p>
+  <table id="levels"><thead><tr><th scope="col">Sensitivity</th><th scope="col">First click off by</th><th scope="col">Time per target</th><th scope="col">Hit first</th></tr></thead><tbody></tbody></table>
+  <p class="par">Off by: how far the first click landed from the target, compared with the flick. One round is a first answer. Play it again on another day before you change your settings for good.</p>
+  <div class="acts">
+    <button class="play" id="usefound">Play a round with it</button>
+    <button id="findagain">Test again</button>
+    <a class="btn" id="convfound" href="../sens/">Convert it to another game</a>
+  </div>
+  <p class="more">The free app runs the same test, applies the result to your mouse for every game and corrects where your flicks miss.
+    <a href="https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest">Get AimJuster for Windows</a></p>
+</main>
+
+<main id="duelend" class="sheet" hidden>
+  <p class="kicker" id="duelverdict"></p>
+  <div class="big" id="duelscore"></div>
+  <table id="dueltable"><thead><tr><th scope="col"></th><th scope="col" id="dme">You</th><th scope="col" id="dthem"></th></tr></thead><tbody></tbody></table>
+  <div class="acts">
+    <button class="play" id="duelagain">Rematch</button>
+    <button id="duelleave">Leave</button>
+  </div>
+  <p id="duelnote" role="status"></p>
 </main>
 
 <dialog id="clipbox" aria-label="Your clip">

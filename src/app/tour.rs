@@ -1190,7 +1190,8 @@ impl Tour {
                         self.log.push(format!("ghost: first run done in {el:.1}s, {n} ghost file(s) saved"));
                         if let (Some(l), Some(g)) = (&app.training.last, &app.training.run_ghost) {
                             let c = aimjuster::core::challenge::Challenge { scenario: l.scenario.id.clone(), seed: l.seed as u32, score: l.score, name: "Nova".into() };
-                            app.training.challenge_code = aimjuster::core::challenge::link(&c, Some(g));
+                            // Nova leads 2 : 1, so the result shows the rematch score too.
+                            app.training.challenge_code = aimjuster::core::challenge::link(&c, Some(g)) + "&r=2-1";
                             self.log.push(format!("challenge link: {}", app.training.challenge_code));
                         }
                         self.step += 1;
@@ -1222,17 +1223,101 @@ impl Tour {
                 if f == 20 {
                     self.log.push(format!("challenge result: against {:?}", app.training.last.as_ref().and_then(|l| l.vs.as_ref().map(|c| c.name.clone()))));
                 }
-                if f > 20 {
-                    self.shoot(ctx, "99_challenge_result");
+                // First the top of the page, then the challenge card with the rematch score.
+                let card = self.log.iter().any(|l| l.starts_with("99_challenge_result"));
+                app.scroll_to_bottom = card;
+                if app.settings.profile.links.iter().all(|l| !l.url.contains("twitch")) {
+                    app.settings.profile.links.push(aimjuster::core::store::ProfileLink { label: "Twitch".into(), url: "https://www.twitch.tv/player".into() });
+                }
+                if f > 40 {
+                    self.stay = !card;
+                    self.shoot(ctx, if card { "99b_rematch" } else { "99_challenge_result" });
                 }
             }
             122 => {
+                app.scroll_to_bottom = false;
                 app.training.challenge = None;
                 app.training.rival_ghost = None;
                 app.results.open = false;
                 app.account.session = None;
                 app.friends = Default::default();
                 app.league_online = Default::default();
+                self.step += 1;
+                self.frames = 0;
+                return;
+            }
+            123..=130 => {
+                // 1.3.1: then and now, the year cards, best time of day, the warm-up offer, deleting
+                // an account, performance mode and the colour-blind targets.
+                if f == 1 {
+                    let mut p = super::training_page::sample_progress();
+                    // The same week again a month and a half ago, a little weaker.
+                    let mut old = p.history.clone();
+                    for r in &mut old {
+                        r.day -= 45;
+                        r.score *= 0.8;
+                        r.first_hit *= 0.85;
+                        r.time *= 1.15;
+                    }
+                    old.append(&mut p.history);
+                    p.history = old;
+                    app.training.progress = Some(p);
+                    app.scroll_frac = Some(0.0);
+                    use super::aimdna_ui::View;
+                    match self.step {
+                        123..=125 => {
+                            app.settings.profile.name = "Player".into();
+                            app.open_aim_dna();
+                            app.aimdna.view = [View::ThenNow, View::Year(0), View::Year(2)][self.step - 123];
+                        }
+                        126 => {
+                            app.aimdna.open = false;
+                            app.page = Page::Stats;
+                        }
+                        127 => {
+                            app.page = Page::Training;
+                            app.prematch.offer = Some(("VALORANT".into(), app.time));
+                        }
+                        128 => {
+                            app.prematch.offer = None;
+                            app.page = Page::Settings;
+                            app.account.session = Some(super::online::Session { user_id: "00000000-0000-4000-8000-000000000001".into(), username: "Player".into(), email: "you@example.com".into(), ..Default::default() });
+                            app.account.delete_confirm = Some(String::new());
+                        }
+                        129 => {
+                            app.account.session = None;
+                            app.account.delete_confirm = None;
+                            app.scroll_frac = Some(0.82);
+                        }
+                        _ => {
+                            app.page = Page::Design;
+                            app.scroll_frac = Some(0.45);
+                        }
+                    }
+                    self.round_started = Some(Instant::now());
+                }
+                if self.waiting.is_none() && self.round_started.map(|t| t.elapsed().as_secs_f64() > 0.8).unwrap_or(false) {
+                    self.shoot(ctx, ["100_then_and_now", "101_year_rounds", "102_year_improved", "103_best_time", "104_prematch", "105_delete_account", "106_performance", "107_colour_blind"][self.step - 123]);
+                    if self.waiting.is_some() {
+                        self.round_started = None;
+                    }
+                }
+            }
+            // The challenge card with the live duel, then two of the new places in German.
+            131..=133 => {
+                if f == 1 {
+                    super::i18n::set(if self.step == 131 { "en" } else { "de" });
+                    app.page = if self.step == 133 { Page::Stats } else { Page::Training };
+                    app.scroll_frac = Some(if self.step == 133 { 0.0 } else { 0.6 });
+                }
+                if f > 40 {
+                    self.shoot(ctx, ["108_live_duel", "109_live_duel_de", "110_stats_de"][self.step - 131]);
+                }
+            }
+            134 => {
+                super::i18n::set(&app.settings.layout.lang);
+                app.training.progress = None;
+                app.scroll_frac = None;
                 self.step += 1;
                 self.frames = 0;
                 return;

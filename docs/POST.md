@@ -1,4 +1,4 @@
-# Post texts for AimJuster v1.3.0
+# Post texts for AimJuster v1.3.1
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
@@ -8,11 +8,27 @@ Images to attach: `docs/media/AimJuster-1.2.1-banner.gif` (animated banner), `do
 `assets/icon-256.png` (icon), and from `docs/screenshots/`: `92_aim_dna.jpg`, `94_friends.jpg`,
 `44_ranked.jpg`, `97_daily_challenges.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.0_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.0-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.3.1_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.3.1-macos-universal.dmg
 
 ---
+
+## New in v1.3.1 (the rematch update)
+
+**TikTok, Shorts, Reels (best one: film a duel with a friend, both screens).** On screen: "Same
+targets. Same moment. I can see their crosshair." Cut to the score. Caption: *Who's faster, you or your
+duo? Send them a link, free in your browser. #valorant #cs2 #aimtraining*
+
+**X.** You vs your duo, live: the same 15 targets at the same moment, and you see each other's
+crosshair. No download, no account. Make a link: https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?duel=new
+
+**Discord.** AimJuster 1.3.1 is out ⚔️ Duel a friend live in the browser, find your best sensitivity in
+two minutes, and see your year in aim as cards. Who wants a duel? https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?duel=new
+
+**Reddit (sensitivity and mouse subs, only where tools are allowed; read the rules first).** I made a free
+page that tests five sensitivities in shuffled order and shows how sure the result is: https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?find=1
+There's also one that checks whether your mouse double-clicks by itself: https://sebastiangoldschmidt13-boop.github.io/AimJuster/mouse/
 
 ## Launch posts (v1.3.0, the challenge update)
 

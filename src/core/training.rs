@@ -508,6 +508,8 @@ pub struct Record {
     pub undershoot: f64,
     /// About how long the round took, seconds.
     pub seconds: f64,
+    /// The hour it was played, 0-23 (None: a round from before 1.3.1, which kept only the day).
+    pub hour: Option<u8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -586,7 +588,7 @@ impl Progress {
         let half = (s.radius_deg * 0.5) as f32;
         let overshoot = r.offsets.iter().filter(|o| o.0 > half).count() as f64 / n;
         let undershoot = r.offsets.iter().filter(|o| o.0 < -half).count() as f64 / n;
-        self.history.push(Record { day, scenario: s.id.clone(), name: s.name.clone(), mode: s.mode, score: sc, stars: st, time: r.time, first_hit: r.first_hit, first_error: r.first_error, on_target: r.on_target, overshoot, undershoot, seconds: s.est_seconds(r) });
+        self.history.push(Record { day, scenario: s.id.clone(), name: s.name.clone(), mode: s.mode, score: sc, stars: st, time: r.time, first_hit: r.first_hit, first_error: r.first_error, on_target: r.on_target, overshoot, undershoot, seconds: s.est_seconds(r), hour: None });
         if self.history.len() > 5000 {
             self.history.drain(0..self.history.len() - 5000);
         }

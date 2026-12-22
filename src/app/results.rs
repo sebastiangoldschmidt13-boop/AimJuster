@@ -45,6 +45,49 @@ fn days_ago(day: i64, today: i64) -> String {
     }
 }
 
+/// Every first click of the round around one target, all flicks turned to go to the right.
+fn miss_map(ui: &mut egui::Ui, offsets: &[(f32, f32)], radius: f64, acc: Color32) {
+    use super::i18n;
+    let m = aimjuster::core::insights::misses(offsets, radius);
+    card(ui, "Miss map", |ui| {
+        ui.horizontal(|ui| {
+            let h = 190.0;
+            let (rect, _) = ui.allocate_exact_size(vec2((ui.available_width() * 0.55).min(480.0), h), Sense::hover());
+            let p = ui.painter_at(rect);
+            p.rect_filled(rect, 10.0, WELL());
+            let c = rect.center();
+            // The target is a third of the height; clicks further out than the edge sit on the edge.
+            let px = h / 6.0 / radius.max(0.05) as f32;
+            p.line_segment([pos2(rect.left() + 12.0, c.y), pos2(rect.right() - 12.0, c.y)], Stroke::new(1.0, see_through(LINE(), 0.7)));
+            p.circle_filled(c, radius as f32 * px, see_through(acc, 0.22));
+            p.circle_stroke(c, radius as f32 * px, Stroke::new(2.0, acc));
+            for (along, across) in offsets {
+                let hit = along.hypot(*across) <= radius as f32;
+                let q = c + vec2((along * px).clamp(8.0 - rect.width() / 2.0, rect.width() / 2.0 - 8.0), (-across * px).clamp(8.0 - h / 2.0, h / 2.0 - 8.0));
+                if hit {
+                    p.circle_filled(q, 3.5, TEXT());
+                } else {
+                    // A cross, so a miss also reads without colour.
+                    for d in [vec2(4.0, 4.0), vec2(4.0, -4.0)] {
+                        p.line_segment([q - d, q + d], Stroke::new(2.0, WARN));
+                    }
+                }
+            }
+            p.text(pos2(rect.left() + 12.0, rect.top() + 10.0), egui::Align2::LEFT_TOP, i18n::s("short of it"), egui::FontId::proportional(11.0), FAINT());
+            p.text(pos2(rect.right() - 12.0, rect.top() + 10.0), egui::Align2::RIGHT_TOP, i18n::s("past the target"), egui::FontId::proportional(11.0), FAINT());
+            ui.add_space(16.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(format!("{} / {} {}", m.hit, offsets.len(), i18n::t("first clicks hit"))).font(strong_font(18.0)));
+                for (n, label) in [(m.past, "past the target"), (m.short, "short of it"), (m.side, "to the side")] {
+                    ui.label(RichText::new(format!("{n} {}", i18n::t(label))).size(13.5).color(if n > 0 { TEXT() } else { FAINT() }));
+                }
+                ui.add_space(4.0);
+                ui.label(RichText::new(i18n::s("Every first click, with all flicks turned to go to the right.")).size(12.0).color(DIM()));
+            });
+        });
+    });
+}
+
 impl App {
     pub fn open_results(&mut self) {
         self.results.open = true;
@@ -57,17 +100,17 @@ impl App {
         if !self.results.open {
             return false;
         }
-        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone(), l.reward.clone(), l.seed, l.vs.clone())) else {
+        let Some(last) = self.training.last.as_ref().map(|l| (l.scenario.clone(), l.score, l.stars, l.best, l.result.clone(), l.reward.clone(), l.seed, l.vs.clone(), l.tally.clone())) else {
             self.results.open = false;
             return false;
         };
-        let (s, score, stars, best, rr, reward, seed, vs) = last;
+        let (s, score, stars, best, rr, reward, seed, vs, tally) = last;
         let my_name = self.account.session.as_ref().map(|x| x.username.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| if self.settings.profile.name.is_empty() { "Player".into() } else { self.settings.profile.name.clone() });
         // Ranked matches and daily rounds can't become challenges (no rank points from codes).
         let challengeable = !s.id.starts_with("ranked-") && !s.id.starts_with("daily-") && aimjuster::core::training::Progress::find(&s.id).is_some();
         let acc = self.acc();
         let now = ctx.input(|i| i.time);
-        let still = self.settings.reduce_motion || self.tour.is_some();
+        let still = self.settings.calm() || self.tour.is_some();
         let t = if still { 10.0 } else { now - self.results.since };
         if t < 4.0 {
             ctx.request_repaint();
@@ -98,7 +141,7 @@ impl App {
                 d
             }
         };
-        let mut action: Option<u8> = None; // 1 again, 2 next, 3 back
+        let mut action: Option<u8> = None; // 1 again, 2 next, 3 back, 4 the same exercise on new targets
         if !ctx.wants_keyboard_input() {
             ctx.input(|i| {
                 if i.key_pressed(egui::Key::R) || i.key_pressed(egui::Key::Enter) {
@@ -199,6 +242,10 @@ impl App {
                             ui.add_space(8.0);
                         }
                         ui.add_space(6.0);
+                        if s.mode == Mode::Flick && rr.offsets.len() >= 3 {
+                            miss_map(ui, &rr.offsets, s.radius_deg, acc);
+                            ui.add_space(10.0);
+                        }
                         if let Some(d) = tired {
                             card(ui, "Time for a break", |ui| {
                                 ui.label(RichText::new(format!("{} {d}% {}", super::i18n::t("Your last five rounds are"), super::i18n::t("below how you started this session. A few minutes away from the screen helps more than another round."))).color(DIM()));
@@ -223,18 +270,25 @@ impl App {
                                         ui.label(RichText::new(format!("{} {:.0}", ch.name, ch.score)).font(strong_font(26.0)).color(if won { TEXT() } else { BAD }));
                                         onboard::rise(ui, k, |ui| pill(ui, if won { "YOU WIN" } else { "THEY WIN" }, if won { GOOD } else { BAD }));
                                     });
+                                    if let Some((name, (theirs, mine))) = tally.as_ref().filter(|t| t.1 .0 + t.1 .1 > 0) {
+                                        ui.label(RichText::new(format!("{}: {name} {theirs} : {mine} {}", super::i18n::t("Rematches"), super::i18n::t("You"))).font(strong_font(15.0)));
+                                    }
                                     ui.label(RichText::new(if won { format!("{} {:.0} {}", super::i18n::t("You beat their score by"), score - ch.score, super::i18n::t("points. Send them a code back:")) } else { format!("{:.0} {}", ch.score - score, super::i18n::t("points short. Try again (R) or send your own challenge:")) }).size(12.5).color(DIM()));
+                                } else if let Some((name, (theirs, mine))) = tally.as_ref().filter(|t| t.1 .0 + t.1 .1 > 0) {
+                                    ui.label(RichText::new(format!("{} {name} ({theirs} : {mine}). {}", super::i18n::t("Rematch with"), super::i18n::t("Copy the link and send them this round."))).size(12.5).color(DIM()));
                                 } else {
                                     ui.label(RichText::new(if s.plain_flick() { super::i18n::t("Send the link to a friend: they play exactly this round in their browser, no install needed, or paste it here in AimJuster.") } else { super::i18n::t("Send the link to a friend: it opens exactly this round in their AimJuster.") }).size(12.5).color(DIM()));
                                 }
                                 if challengeable {
                                     let mine = aimjuster::core::challenge::Challenge { scenario: s.id.clone(), seed: seed as u32, score, name: my_name.clone() };
                                     let code = aimjuster::core::challenge::encode(&mine);
+                                    let channel = self.settings.profile.links.iter().find_map(|l| aimjuster::core::challenge::channel_of(&l.url));
+                                    let more = aimjuster::core::challenge::extras(tally.as_ref().map(|t| t.1), channel.as_deref().filter(|_| self.settings.link_channel));
                                     ui.horizontal(|ui| {
                                         if primary(ui, "Copy challenge link", acc).clicked() {
                                             let ghost = self.training.run_ghost.as_ref().filter(|g| s.mode == aimjuster::core::training::Mode::Flick && g.targets.len() == s.targets);
                                             let dare = if ghost.is_some() { super::i18n::t("on AimJuster. Race my ghost:") } else { super::i18n::t("on AimJuster. Can you beat it?") };
-                                            ui.ctx().copy_text(format!("{} {:.0} {} {}", super::i18n::t("I hit"), score, dare, aimjuster::core::challenge::link(&mine, ghost)));
+                                            ui.ctx().copy_text(format!("{} {:.0} {} {}", super::i18n::t("I hit"), score, dare, aimjuster::core::challenge::link(&mine, ghost) + &more));
                                             self.toast(super::i18n::s("Link copied: paste it in Discord or a chat."), GOOD);
                                         }
                                         // The browser page replays the ghost and records it as a vertical MP4.
@@ -250,8 +304,20 @@ impl App {
                                             self.toast(super::i18n::s("Code copied: paste it in Discord or a chat."), GOOD);
                                         }
                                     });
+                                    if vs.is_some() && secondary(ui, "Rematch on new targets").clicked() {
+                                        action = Some(4);
+                                    }
+                                    if let Some(c) = &channel {
+                                        if ui.checkbox(&mut self.settings.link_channel, format!("{} ({})", super::i18n::t("Show my channel on the challenge page"), c.split_once(':').map(|x| x.1).unwrap_or(c))).changed() {
+                                            self.save_settings();
+                                        }
+                                    }
                                 }
                             });
+                            // The screenshot tour looks at this card too.
+                            if self.tour.is_some() && self.scroll_to_bottom {
+                                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+                            }
                             ui.add_space(10.0);
                         }
                         // Rewards: XP, level, ranked, streak, quests, badges.
@@ -382,6 +448,10 @@ impl App {
                 if let Some(n) = next {
                     self.start_scenario(n);
                 }
+            }
+            Some(4) => {
+                self.results.open = false;
+                self.start_scenario(Scenario { seed: None, ..s });
             }
             Some(3) => {
                 self.training.warmup = None;

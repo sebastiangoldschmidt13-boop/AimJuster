@@ -10,12 +10,39 @@ use super::onboard;
 use super::theme::*;
 use super::App;
 use aimjuster::core::aimdna::{self, Dna, TRAITS};
+use aimjuster::core::insights::{self, ThenNow, Year};
 use aimjuster::core::progression as pg;
 use egui::{pos2, vec2, Color32, Pos2, Rect, RichText, Shape, Stroke, Vec2};
+
+/// Which card is on the screen.
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub enum View {
+    #[default]
+    Dna,
+    ThenNow,
+    /// One card of "My year in aim".
+    Year(usize),
+}
+
+/// The year's cards: (big text, what it is, one line under it).
+fn year_cards(y: &Year) -> Vec<(String, String, String)> {
+    let t = |s: &str| super::i18n::t(s).to_string();
+    let mut v = vec![
+        (y.rounds.to_string(), t("rounds played"), format!("{:.1} h · {} {}", y.hours, y.days, t("days"))),
+        (y.streak.to_string(), t(if y.streak == 1 { "day in a row" } else { "days in a row" }), t("Your longest streak")),
+    ];
+    if let Some((name, a, b)) = &y.improved {
+        v.push((format!("+{:.0}%", (b / a - 1.0) * 100.0), t("biggest improvement"), format!("{}: {a:.0} → {b:.0}", t(name))));
+    }
+    v.push((format!("{:.0}", y.best.1), t("best score"), t(&y.best.0)));
+    v.push((format!("{}×", y.favourite.1), t("most played"), t(&y.favourite.0)));
+    v
+}
 
 #[derive(Default)]
 pub struct AimDnaUi {
     pub open: bool,
+    pub view: View,
     since: f64,
     /// Where the card is on screen (to cut it out of the screenshot).
     card: Option<Rect>,
@@ -119,8 +146,9 @@ fn clip_to(r: Rect, poly: &[Pos2]) -> Vec<Pos2> {
     out
 }
 
-/// The six-trait radar (k = how far it has grown in, 0-1).
-fn radar(c3: &Card3d, p: &egui::Painter, c: Pos2, r: f32, traits: &[f32; 6], k: f32, col: Color32) {
+/// The six-trait radar (k = how far it has grown in, 0-1), over an earlier one if given.
+#[allow(clippy::too_many_arguments)]
+fn radar(c3: &Card3d, p: &egui::Painter, c: Pos2, r: f32, traits: &[f32; 6], k: f32, col: Color32, before: Option<&[f32; 6]>) {
     let at = |i: usize, f: f32| {
         let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / 6.0;
         c + vec2(a.cos(), a.sin()) * r * f
@@ -131,6 +159,10 @@ fn radar(c3: &Card3d, p: &egui::Painter, c: Pos2, r: f32, traits: &[f32; 6], k: 
     }
     for i in 0..6 {
         c3.line(p, &[c, at(i, 1.0)], Stroke::new(1.0, Color32::from_white_alpha(24)));
+    }
+    if let Some(b) = before {
+        let old: Vec<Pos2> = (0..=6).map(|i| at(i % 6, (b[i % 6] / 100.0).max(0.04))).collect();
+        c3.line(p, &old, Stroke::new(2.5, Color32::from_white_alpha(150)));
     }
     let shape: Vec<Pos2> = (0..6).map(|i| at(i, (traits[i] / 100.0).max(0.04) * k)).collect();
     // Filled as a fan from the middle (the shape may not be convex).
@@ -151,13 +183,14 @@ fn radar(c3: &Card3d, p: &egui::Painter, c: Pos2, r: f32, traits: &[f32; 6], k: 
     }
     for (i, name) in TRAITS.iter().enumerate() {
         let q = at(i, 1.24);
-        c3.text(p, q, egui::Align2::CENTER_CENTER, format!("{}\n{:.0}", name.to_uppercase(), traits[i]), r * 0.085, false, Color32::from_white_alpha(230));
+        c3.text(p, q, egui::Align2::CENTER_CENTER, match before { Some(b) => format!("{}\n{:.0} → {:.0}", name.to_uppercase(), b[i], traits[i]), None => format!("{}\n{:.0}", name.to_uppercase(), traits[i]) }, r * 0.085, false, Color32::from_white_alpha(230));
     }
 }
 
 impl App {
     pub fn open_aim_dna(&mut self) {
         self.aimdna.open = true;
+        self.aimdna.view = View::Dna;
         self.aimdna.since = self.time;
         self.aimdna.saved = None;
     }
@@ -199,7 +232,7 @@ impl App {
         }
         let acc = self.acc();
         let now = ctx.input(|i| i.time);
-        let still = self.settings.reduce_motion || self.tour.is_some();
+        let still = self.settings.calm() || self.tour.is_some();
         let t = if still { 10.0 } else { now - self.aimdna.since };
         if !still || self.aimdna.capturing || self.aimdna.want_shot {
             ctx.request_repaint();
@@ -227,7 +260,7 @@ impl App {
                 }
                 let folder = dirs::picture_dir().unwrap_or_else(|| self.dir.clone()).join("AimJuster");
                 let _ = std::fs::create_dir_all(&folder);
-                let path = folder.join(format!("AimDNA-{}.png", aimjuster::core::store::now_stamp().replace([':', ' '], "-")));
+                let path = folder.join(format!("{}-{}.png", match self.aimdna.view { View::Dna => "AimDNA".to_string(), View::ThenNow => "AimDNA-then-and-now".into(), View::Year(i) => format!("AimJuster-year-{}", i + 1) }, aimjuster::core::store::now_stamp().replace([':', ' '], "-")));
                 if w > 0 && h > 0 && aimjuster::core::png::save_rgba(&path, w, h, &rgba) {
                     self.toast(format!("{} {}", super::i18n::t("Saved"), super::theme::show_path(&path)), GOOD);
                     super::feedback::play(&self.settings.feedback, super::feedback::Sfx::Unlock);
@@ -239,6 +272,17 @@ impl App {
         }
         let prog = self.progress().clone();
         let dna: Option<Dna> = aimdna::compute(&prog);
+        let today = aimjuster::core::training::day_of(&aimjuster::core::store::now_stamp());
+        let view = self.aimdna.view;
+        let then_now = if view == View::ThenNow { insights::then_now(&prog, today) } else { ThenNow::Wait(0) };
+        let show_year = insights::year_to_show(today);
+        let year = insights::year(&prog, show_year).map(|y| year_cards(&y)).unwrap_or_default();
+        // Is there anything on this card to save?
+        let ready = match view {
+            View::Dna => dna.is_some(),
+            View::ThenNow => matches!(then_now, ThenNow::Both(_)),
+            View::Year(_) => !year.is_empty(),
+        };
         let g = &prog.growth;
         let name = self.account.session.as_ref().map(|s| s.username.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| if self.settings.profile.name.is_empty() { super::i18n::s("Player") } else { self.settings.profile.name.clone() });
         let (top, bottom, frame, title_col, shine) = style(&self.settings.dna_style, acc);
@@ -281,20 +325,60 @@ impl App {
             c3.line(p, &ring(card), Stroke::new(3.0, frame));
             c3.line(p, &ring(card.shrink(10.0 * s)), Stroke::new(1.0, see_through(frame, 0.45)));
             let mut y = card.top() + 74.0 * s;
-            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, "MY AIM DNA", 28.0 * s, true, Color32::from_white_alpha(205));
+            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, match view { View::Dna => "MY AIM DNA".to_string(), View::ThenNow => super::i18n::s("THEN AND NOW"), View::Year(_) => format!("{} {show_year}", super::i18n::t("MY YEAR IN AIM")) }, 28.0 * s, true, Color32::from_white_alpha(205));
             y += 48.0 * s;
             // Long names shrink to stay on the card (usernames can be 20 characters).
-            let name_w = ui.fonts(|f| f.layout_no_wrap(name.clone(), strong_font(46.0 * s), Color32::WHITE).size().x);
-            let name_size = 46.0 * s * ((w - 70.0 * s) / name_w.max(1.0)).min(1.0);
-            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, &name, name_size, true, Color32::WHITE);
+            let fit = |text: &str, size: f32| {
+                let tw = ui.fonts(|f| f.layout_no_wrap(text.to_string(), strong_font(size * s), Color32::WHITE).size().x);
+                size * s * ((w - 70.0 * s) / tw.max(1.0)).min(1.0)
+            };
+            c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, &name, fit(&name, 46.0), true, Color32::WHITE);
+            let k = onboard::ease((t / 0.9) as f32);
+            let middle = |text: String| {
+                c3.text(p, card.center(), egui::Align2::CENTER_CENTER, &text, fit(&text, 24.0), false, Color32::WHITE);
+            };
             match &dna {
+                _ if view == View::ThenNow => match &then_now {
+                    ThenNow::Both(b) => {
+                        let (a, d) = &**b;
+                        // The headline: the trait that moved most.
+                        let i = (0..6).max_by(|x, y| (d.traits[*x] - a.traits[*x]).total_cmp(&(d.traits[*y] - a.traits[*y]))).unwrap_or(0);
+                        let up = d.traits[i] - a.traits[i];
+                        let head = if up >= 0.5 { format!("{} +{up:.0}", TRAITS[i].to_uppercase()) } else { super::i18n::s("HOLDING STEADY") };
+                        y += 76.0 * s;
+                        c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, &head, fit(&head, 52.0), true, title_col);
+                        y += 48.0 * s;
+                        c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, super::i18n::s("White line: a month ago. Colour: now."), 20.0 * s, false, Color32::from_white_alpha(215));
+                        radar(&c3, p, pos2(card.center().x, card.top() + h * 0.535), w * 0.27, &d.traits, k, frame, Some(&a.traits));
+                        let sy = card.top() + h * 0.80;
+                        for (i, (v, l)) in [(format!("{} → {}", a.archetype, d.archetype), super::i18n::s("AIM STYLE")), (format!("{} → {}", a.rounds, d.rounds), super::i18n::s("ROUNDS"))].iter().enumerate() {
+                            let ly = sy - 22.0 * s + i as f32 * 58.0 * s;
+                            c3.text(p, pos2(card.center().x, ly), egui::Align2::CENTER_CENTER, v, fit(v, 24.0), true, Color32::WHITE);
+                            c3.text(p, pos2(card.center().x, ly + 24.0 * s), egui::Align2::CENTER_CENTER, l, 14.0 * s, false, Color32::from_white_alpha(165));
+                        }
+                    }
+                    ThenNow::Wait(0) => middle(super::i18n::s("Play five rounds to compare with a month ago")),
+                    ThenNow::Wait(d) => middle(format!("{} {d} {}", super::i18n::t("Ready in"), super::i18n::t(if *d == 1 { "day" } else { "days" }))),
+                },
+                _ if matches!(view, View::Year(_)) => {
+                    let View::Year(i) = view else { unreachable!() };
+                    match year.get(i) {
+                        Some((big, what, line)) => {
+                            let cy = card.top() + h * 0.47;
+                            let size = fit(big, 210.0) * (0.85 + 0.15 * k);
+                            c3.text(p, pos2(card.center().x, cy), egui::Align2::CENTER_CENTER, big, size, true, title_col);
+                            c3.text(p, pos2(card.center().x, cy + 150.0 * s), egui::Align2::CENTER_CENTER, what, fit(what, 40.0), true, Color32::WHITE);
+                            c3.text(p, pos2(card.center().x, cy + 205.0 * s), egui::Align2::CENTER_CENTER, line, fit(line, 24.0), false, Color32::from_white_alpha(200));
+                        }
+                        None => middle(format!("{} {} {}", super::i18n::t("Play"), aimdna::MIN_ROUNDS, super::i18n::t("rounds to start your year"))),
+                    }
+                }
                 Some(d) => {
                     y += 76.0 * s;
                     c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, d.archetype.to_uppercase(), 52.0 * s, true, title_col);
                     y += 48.0 * s;
                     c3.text(p, pos2(card.center().x, y), egui::Align2::CENTER_CENTER, d.tagline, 20.0 * s, false, Color32::from_white_alpha(215));
-                    let k = onboard::ease((t / 0.9) as f32);
-                    radar(&c3, p, pos2(card.center().x, card.top() + h * 0.535), w * 0.27, &d.traits, k, frame);
+                    radar(&c3, p, pos2(card.center().x, card.top() + h * 0.535), w * 0.27, &d.traits, k, frame, None);
                     let sy = card.top() + h * 0.80;
                     let stats = [
                         (if g.ranked.placed() { pg::rank_name(g.ranked.step) } else { super::i18n::s("Unranked") }, super::i18n::s("RANK")),
@@ -345,9 +429,36 @@ impl App {
             ui.allocate_new_ui(egui::UiBuilder::new().max_rect(side), |ui| {
                 ui.label(RichText::new(super::i18n::s("Aim DNA")).font(strong_font(26.0)));
                 ui.label(RichText::new(super::i18n::t("Your aim style from the rounds you've played. Move your mouse over the card, then save it and post it.")).color(DIM()));
+                ui.add_space(10.0);
+                let mut to = view;
+                ui.horizontal_wrapped(|ui| {
+                    for (v, label) in [(View::Dna, "My card"), (View::ThenNow, "Then and now"), (View::Year(0), "My year")] {
+                        let on = std::mem::discriminant(&v) == std::mem::discriminant(&view);
+                        if ui.selectable_label(on, super::i18n::s(label)).clicked() && !on {
+                            to = v;
+                        }
+                    }
+                });
+                if let View::Year(i) = view {
+                    ui.horizontal(|ui| {
+                        let n = year.len();
+                        if ui.add_enabled(i > 0, egui::Button::new("◀")).clicked() {
+                            to = View::Year(i - 1);
+                        }
+                        ui.label(RichText::new(format!("{} / {n}", (i + 1).min(n))).color(DIM()));
+                        if ui.add_enabled(i + 1 < n, egui::Button::new("▶")).clicked() {
+                            to = View::Year(i + 1);
+                        }
+                    });
+                }
+                if to != view && !self.aimdna.capturing && !self.aimdna.want_shot {
+                    self.aimdna.view = to;
+                    self.aimdna.since = self.time;
+                    self.aimdna.saved = None;
+                }
                 ui.add_space(12.0);
                 let busy = self.aimdna.capturing || self.aimdna.want_shot || self.aimdna.flat;
-                if primary(ui, if busy { "Saving…" } else { "Save image" }, acc).clicked() && !busy && dna.is_some() {
+                if primary(ui, if busy { "Saving…" } else { "Save image" }, acc).clicked() && !busy && ready {
                     save = true;
                 }
                 if let Some(path) = self.aimdna.saved.clone() {
@@ -361,7 +472,7 @@ impl App {
                 ui.add_space(14.0);
                 ui.label(RichText::new(super::i18n::s("CARD STYLE")).size(11.0).strong().color(FAINT()));
                 self.dna_style_picker(ui);
-                if let Some(d) = &dna {
+                if let (Some(d), View::Dna) = (&dna, view) {
                     ui.add_space(12.0);
                     for (i, n) in TRAITS.iter().enumerate() {
                         ui.label(RichText::new(format!("{n}: {:.0}", d.traits[i])).size(13.0).color(DIM()));

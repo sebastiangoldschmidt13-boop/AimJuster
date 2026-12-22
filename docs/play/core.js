@@ -224,3 +224,78 @@ export function dna(round, res) {
   const [archetype, tagline] = max[0] - min[0] < 12 ? ["The All-rounder", "No weak spot in your flicks: all at one level."] : names[max[1]];
   return { traits, archetype, tagline };
 }
+
+// ---------------------------------------------------------------- sensitivity finder (src/core/sensfind.rs)
+
+export const FIND_LEVELS = 5, FIND_EACH = 12;
+/** Multipliers around your sensitivity, from about 30% slower to 40% faster. */
+export const findLevels = (n = FIND_LEVELS, step = 1.19) => Array.from({ length: n }, (_, i) => Math.round(step ** (i - (n - 1) / 2) * 1000) / 1000);
+/** Which level each target uses: blocks with every level once, each block shuffled. */
+export function findSchedule(levels, each, seed) {
+  const rng = new Rng(seed), out = [];
+  for (let b = 0; b < each; b++) {
+    const block = Array.from({ length: levels }, (_, i) => i);
+    for (let i = levels - 1; i > 0; i--) {
+      const j = Math.min(Math.trunc(rng.range(0, i + 1)), i);
+      [block[i], block[j]] = [block[j], block[i]];
+    }
+    out.push(...block);
+  }
+  return out;
+}
+const median = v => (v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : NaN);
+function levelStats(groups, ks) {
+  const raw = groups.map(g => [median(g.map(m => m.error)), g.reduce((a, m) => a + m.time, 0) / g.length, g.filter(m => m.hit).length / g.length]);
+  const e0 = Math.max(raw.reduce((a, r) => a + r[0], 0) / raw.length, 1e-9), t0 = Math.max(raw.reduce((a, r) => a + r[1], 0) / raw.length, 1e-9);
+  return raw.map((r, i) => ({ k: ks[i], n: groups[i].length, error: r[0], time: r[1], hitRate: r[2], score: r[0] / e0 + (0.5 * r[1]) / t0 + 0.5 * (1 - r[2]) }));
+}
+/** The lowest point of a parabola through (log k, score), or the best level if it has none inside. */
+function bestLevel(levels) {
+  const pts = levels.map(l => [Math.log(l.k), l.score]), fallback = levels.reduce((a, b) => (b.score < a.score ? b : a)).k;
+  const S = [0, 0, 0, 0, 0], R = [0, 0, 0];
+  for (const [x, y] of pts) { for (let i = 0; i < 5; i++) S[i] += x ** i; for (let i = 0; i < 3; i++) R[i] += y * x ** i; }
+  const m = [0, 1, 2].map(i => [S[i], S[i + 1], S[i + 2]]);
+  const det = a => a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+  const d = det(m);
+  if (Math.abs(d) < 1e-12) return fallback;
+  const col = i => det(m.map((r, row) => r.map((v, c) => (c === i ? R[row] : v)))) / d;
+  const b = col(1), c = col(2);
+  if (c <= 1e-9) return fallback;
+  const x = -b / (2 * c);
+  return x < pts[0][0] || x > pts.at(-1)[0] ? fallback : Math.round(Math.exp(x) * 1000) / 1000;
+}
+/** trials: [{level, error (first click's distance from the target / flick distance), time, hit}]. */
+export function findBest(ks, trials, seed) {
+  const groups = ks.map((_, i) => trials.filter(t => t.level === i));
+  if (groups.some(g => g.length < 3)) return null;
+  const levels = levelStats(groups, ks), best = bestLevel(levels);
+  const target = ks.reduce((a, k, i) => (Math.abs(Math.log(k) - Math.log(best)) < Math.abs(Math.log(ks[a]) - Math.log(best)) ? i : a), 0);
+  const rng = new Rng(seed);
+  let agree = 0;
+  for (let r = 0; r < 150; r++) {
+    const l = levelStats(groups.map(g => g.map(() => g[Math.min(Math.trunc(rng.range(0, g.length)), g.length - 1)])), ks);
+    const win = l.reduce((a, s, i) => (s.score < l[a].score ? i : a), 0);
+    if (win === target || (Math.abs(win - target) === 1 && Math.abs(Math.log(ks[win] / ks[target])) < 0.2)) agree++;
+  }
+  return { levels, best, confidence: agree / 150 };
+}
+
+// ---------------------------------------------------------------- rematches and creator links
+
+/** "2-1" in a link: wins of whoever sent it, then yours. */
+export function readTally(t) {
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec(t || "");
+  return m ? [+m[1], +m[2]] : [0, 0];
+}
+const SITES = { twitch: ["Twitch", "https://www.twitch.tv/"], youtube: ["YouTube", "https://www.youtube.com/@"], tiktok: ["TikTok", "https://www.tiktok.com/@"], kick: ["Kick", "https://kick.com/"] };
+export const CHANNELS = Object.keys(SITES);
+/** "twitch:name" → {site, name, url}; only these sites, only plain names (never a free address). */
+export function readChannel(t) {
+  const m = /^([a-z]+):([A-Za-z0-9_.-]{2,30})$/.exec(t || "");
+  return m && Object.hasOwn(SITES, m[1]) ? { id: m[1], site: SITES[m[1]][0], name: m[2], url: SITES[m[1]][1] + m[2] } : null;
+}
+/** What someone typed or pasted as their channel, for a link. */
+export const cleanChannel = (id, text) => {
+  const name = (text || "").trim().replace(/^https?:\/\/[^/]+\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  return readChannel(`${id}:${name}`) ? `${id}:${name}` : "";
+};

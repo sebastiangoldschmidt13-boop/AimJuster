@@ -184,6 +184,12 @@ pub fn download_verified(rel: &Release) -> Result<PathBuf, String> {
         return Err(format!("Couldn't get SHA256SUMS.txt (answer {code})."));
     }
     let expected = aimjuster::core::sha256::lookup(&String::from_utf8_lossy(&sums), name).ok_or(format!("SHA256SUMS.txt doesn't list {name}."))?;
+    // Already downloaded (the antivirus was still checking it last time): use that file again.
+    let dir = std::env::temp_dir().join("AimJuster-update");
+    let path = dir.join(name);
+    if std::fs::read(&path).map(|b| aimjuster::core::sha256::hex(&b) == expected).unwrap_or(false) {
+        return Ok(path);
+    }
     let (code, bytes) = fetch(url)?;
     if code != 200 {
         return Err(format!("The download failed (answer {code})."));
@@ -195,11 +201,32 @@ pub fn download_verified(rel: &Release) -> Result<PathBuf, String> {
     if bytes.len() < 1_000_000 || &bytes[..2] != b"MZ" {
         return Err("The download isn't a Windows program.".into());
     }
-    let dir = std::env::temp_dir().join("AimJuster-update");
     let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join(name);
-    std::fs::write(&path, &bytes).map_err(|e| format!("Couldn't save the update: {e}"))?;
+    std::fs::write(&path, &bytes).map_err(|e| start_problem("Couldn't save the update", &e))?;
     Ok(path)
+}
+
+/// What to say when Windows won't save or start the new version. An antivirus that is still
+/// checking an unknown program answers "access denied" (5), often only after a minute, or says it
+/// holds a virus or unwanted program (225, 226).
+pub fn start_problem(what: &str, e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(225 | 226)) {
+        super::i18n::s("Your antivirus is still checking this version. Nothing was changed: try again later, AimJuster keeps working until then.")
+    } else {
+        format!("{}: {e}", super::i18n::t(what))
+    }
+}
+
+/// Start the downloaded exe on its own thread: an antivirus can hold the start for a minute, and
+/// the window must not wait for it.
+fn start_apply(path: PathBuf) -> Receiver<Result<(), String>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let target = std::env::current_exe().unwrap_or_else(|_| super::setup::installed_exe());
+        let r = std::process::Command::new(&path).args(["--apply-update", &std::process::id().to_string()]).arg(&target).spawn();
+        let _ = tx.send(r.map(|_| ()).map_err(|e| start_problem("Couldn't start the update", &e)));
+    });
+    rx
 }
 
 /// `--apply-update <pid> <target>` in the new exe: wait for the old copy to close, copy this exe
@@ -240,13 +267,26 @@ impl App {
             if let Ok(r) = rx.try_recv() {
                 self.update_dl = None;
                 match r {
-                    Ok(path) => self.finish_update(ctx, &path),
+                    Ok(path) => self.update_start = Some(start_apply(path)),
+                    Err(e) => self.update_msg = Some(e),
+                }
+            }
+        }
+        // The new exe runs: close, it replaces this copy and starts again.
+        if let Some(rx) = &self.update_start {
+            if let Ok(r) = rx.try_recv() {
+                self.update_start = None;
+                match r {
+                    Ok(()) => {
+                        self.force_quit = true;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
                     Err(e) => self.update_msg = Some(e),
                 }
             }
         }
         let due = if self.update_checked_at < 0.0 { self.time > 3.0 } else { self.time - self.update_checked_at > 12.0 * 3600.0 };
-        if self.update_rx.is_some() || self.update_dl.is_some() {
+        if self.update_rx.is_some() || self.update_dl.is_some() || self.update_start.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(300));
         }
         if self.settings.auto_update_check && due && self.update_rx.is_none() && self.tour.is_none() && self.setup.is_none() {
@@ -263,25 +303,14 @@ impl App {
         }
     }
 
-    /// Hand over to the downloaded exe: it replaces this copy and starts again.
-    fn finish_update(&mut self, ctx: &egui::Context, path: &std::path::Path) {
-        let target = std::env::current_exe().unwrap_or_else(|_| super::setup::installed_exe());
-        match std::process::Command::new(path).args(["--apply-update", &std::process::id().to_string()]).arg(&target).spawn() {
-            Ok(_) => {
-                self.force_quit = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            Err(e) => self.update_msg = Some(format!("Couldn't start the update: {e}")),
-        }
-    }
-
     /// "Update now" / "Download" and the progress, shared by the window and the About card.
     fn update_actions(&mut self, ui: &mut egui::Ui, rel: &Release) {
         let acc = self.acc();
-        let busy = self.update_dl.is_some();
+        let starting = self.update_start.is_some();
+        let busy = self.update_dl.is_some() || starting;
         ui.horizontal_wrapped(|ui| {
             if cfg!(windows) {
-                if primary(ui, if busy { "Downloading…" } else { "Update now" }, acc).clicked() && !busy {
+                if primary(ui, if starting { "Starting…" } else if busy { "Downloading…" } else { "Update now" }, acc).clicked() && !busy {
                     let r = rel.clone();
                     let (tx, rx) = std::sync::mpsc::channel();
                     std::thread::spawn(move || {
@@ -305,6 +334,9 @@ impl App {
         });
         if busy {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        if starting {
+            ui.label(RichText::new(crate::app::i18n::s("If your antivirus checks new programs first, this can take a minute. You can keep using AimJuster.")).size(12.5).color(DIM()));
         }
         if let Some(m) = &self.update_msg {
             ui.label(RichText::new(m).size(12.5).color(WARN));
@@ -351,7 +383,7 @@ impl App {
             .show(ctx, |ui| {
                 super::changelog_ui::banner(ui, 140.0, &rel.version, super::changelog_ui::count_changes(&rel.notes), acc, self.icon.as_ref());
                 ui.label(RichText::new(format!("You have {}. What's new:", aimjuster::APP_VERSION)).color(DIM()));
-                egui::ScrollArea::vertical().id_salt("update-notes").max_height(500.0).show(ui, |ui| super::changelog_ui::render(ui, &rel.notes, acc));
+                egui::ScrollArea::vertical().id_salt("update-notes").max_height(500.0).show(ui, |ui| super::changelog_ui::render(ui, &rel.notes, acc, false));
                 ui.add_space(8.0);
                 self.update_actions(ui, &rel);
                 ui.add_space(4.0);
@@ -431,6 +463,15 @@ mod tests {
         assert!(!is_newer("v1.0.0", "1.0.0"));
         assert!(!is_newer("0.9.0", "1.0.0"));
         assert!(!is_newer("nightly", "1.0.0"));
+    }
+
+    #[test]
+    fn an_antivirus_hold_is_explained_in_plain_words() {
+        let held = start_problem("Couldn't start the update", &std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        assert!(held.contains("antivirus") && held.contains("try again later"), "{held}");
+        assert_eq!(start_problem("Couldn't start the update", &std::io::Error::from_raw_os_error(225)), held);
+        let other = start_problem("Couldn't start the update", &std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert!(other.starts_with("Couldn't start the update: "), "{other}");
     }
 
     const LOG: &str = "# Update log\n\nintro\n\n## v1.2.0 (2027-02-01)\n\n### App\n- **Faster**: quicker.\n- **Nicer**: prettier.\n\n## v1.1.0 (2027-01-01)\n\n- **Fix**: a fix that matters.\n\n## v1.0.0 (2026-11-29)\n\n- **First**: the first release.\n";

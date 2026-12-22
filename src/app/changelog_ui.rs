@@ -3,7 +3,7 @@
 //! as "What's new".
 
 use super::theme::*;
-use super::App;
+use super::{App, Page};
 use egui::{Color32, RichText};
 
 pub const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
@@ -29,9 +29,28 @@ pub fn parse_change(line: &str) -> Option<(String, String)> {
     }
 }
 
+/// Where a change's "Try it" button leads: a page of the app or an address in the browser.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Try {
+    Page(Page),
+    Web(&'static str),
+}
+
+/// The changes with a "Try it" button, by their title in the log.
+pub const TRY: &[(&str, Try)] = &[
+    ("Live duel", Try::Page(Page::Training)),
+    ("Sensitivity finder", Try::Web("https://sebastiangoldschmidt13-boop.github.io/AimJuster/play/?find=1")),
+    ("Reaction test", Try::Web("https://sebastiangoldschmidt13-boop.github.io/AimJuster/react/")),
+    ("Mouse test", Try::Web("https://sebastiangoldschmidt13-boop.github.io/AimJuster/mouse/")),
+    ("Your best time of day", Try::Page(Page::Stats)),
+    ("Performance mode", Try::Page(Page::Settings)),
+    ("Colour-blind targets", Try::Page(Page::Design)),
+];
+
 /// Draw the log: "## " versions, "### " groups, numbered changes (#1, #2, … per version) with a
-/// title and description, plain lines.
-pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
+/// title and description, plain lines. Returns the "Try it" that was pressed.
+pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32, with_try: bool) -> Option<Try> {
+    let mut hit = None;
     let mut n = 0;
     for line in md.lines() {
         let l = line.trim_end();
@@ -56,6 +75,15 @@ pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
                             ui.label(RichText::new(&title).font(strong_font(17.0)).color(TEXT()));
                         }
                         ui.label(RichText::new(&desc).size(15.0).color(DIM()));
+                        if let Some((_, t)) = TRY.iter().find(|t| with_try && t.0 == title) {
+                            if matches!(t, Try::Web(_)) || matches!(t, Try::Page(p) if p.available()) {
+                                ui.push_id(n, |ui| {
+                                    if secondary(ui, "Try it").clicked() {
+                                        hit = Some(*t);
+                                    }
+                                });
+                            }
+                        }
                     });
                 });
             });
@@ -66,23 +94,26 @@ pub fn render(ui: &mut egui::Ui, md: &str, acc: Color32) {
             ui.label(RichText::new(l).size(13.0).color(DIM()));
         }
     }
+    hit
 }
 
 /// The whole log by version: the newest open, every older version kept below, folded.
-pub fn render_versions(ui: &mut egui::Ui, md: &str, acc: Color32) {
+pub fn render_versions(ui: &mut egui::Ui, md: &str, acc: Color32) -> Option<Try> {
+    let mut hit = None;
     let sections = split_versions(md);
     for (i, sec) in sections.iter().enumerate() {
         if i == 0 {
-            render(ui, sec, acc);
+            hit = render(ui, sec, acc, true);
         } else {
             ui.add_space(8.0);
             let title = sec.lines().next().unwrap_or("").trim_start_matches("## ");
             egui::CollapsingHeader::new(RichText::new(format!("{title}  ·  {} changes  ·  earlier version", count_changes(sec))).font(strong_font(17.0)).color(acc))
                 .id_salt(("changelog-version", i))
                 .default_open(false)
-                .show(ui, |ui| render(ui, sec, acc));
+                .show(ui, |ui| render(ui, sec, acc, false));
         }
     }
+    hit
 }
 
 /// Each "## " version section of a log, newest first (the intro above them is left out).
@@ -192,6 +223,7 @@ impl App {
         }
         let acc = self.acc();
         let mut close = false;
+        let mut go = None;
         modal_backdrop(ctx);
         egui::Window::new(format!("What's new in AimJuster {}", aimjuster::APP_VERSION))
             .collapsible(false)
@@ -204,26 +236,40 @@ impl App {
                 let since = super::updates::newer_sections(CHANGELOG, &self.settings.last_seen_version);
                 let notes = if since.trim().is_empty() { latest_section().to_string() } else { since };
                 banner(ui, 170.0, aimjuster::APP_VERSION, count_changes(&notes), acc, self.icon.as_ref());
-                egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| render(ui, &notes, acc));
+                egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| go = render(ui, &notes, acc, true));
                 ui.label(RichText::new(crate::app::i18n::s("Every earlier version's update log stays on the About page.")).size(12.5).color(FAINT()));
                 ui.add_space(8.0);
                 if primary(ui, "Got it", acc).clicked() {
                     close = true;
                 }
             });
+        if go.is_some() {
+            self.follow_try(ctx, go);
+            close = true;
+        }
         if close {
             self.settings.last_seen_version = aimjuster::APP_VERSION.to_string();
             self.save_settings();
         }
     }
 
+    fn follow_try(&mut self, ctx: &egui::Context, go: Option<Try>) {
+        match go {
+            Some(Try::Page(p)) => self.page = p,
+            Some(Try::Web(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            None => {}
+        }
+    }
+
     pub fn changelog_card(&mut self, ui: &mut egui::Ui) {
         let acc = self.acc();
+        let mut go = None;
         card(ui, "Update log", |ui| {
             let sec = latest_section();
             banner(ui, 180.0, &section_version(sec), count_changes(sec), acc, self.icon.as_ref());
-            egui::ScrollArea::vertical().id_salt("changelog").max_height(720.0).show(ui, |ui| render_versions(ui, CHANGELOG, acc));
+            egui::ScrollArea::vertical().id_salt("changelog").max_height(720.0).show(ui, |ui| go = render_versions(ui, CHANGELOG, acc));
         });
+        self.follow_try(ui.ctx(), go);
     }
 }
 
@@ -237,6 +283,13 @@ mod tests {
         // The newest section is this build's version and lists its changes (the updater shows it).
         assert!(s.starts_with(&format!("## v{} ", aimjuster::APP_VERSION)), "update log has no section for v{}", aimjuster::APP_VERSION);
         assert!(super::count_changes(s) >= 1);
+    }
+
+    #[test]
+    fn every_try_button_belongs_to_a_change() {
+        for (title, _) in super::TRY {
+            assert!(super::CHANGELOG.contains(&format!("- **{title}**:")), "no change called {title}");
+        }
     }
 
     #[test]

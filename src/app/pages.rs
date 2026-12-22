@@ -1415,6 +1415,8 @@ impl App {
                     changed = true;
                 }
             });
+            changed |= ui.checkbox(&mut self.settings.performance, crate::app::i18n::s("Performance mode")).changed();
+            ui.label(RichText::new(crate::app::i18n::s("For slower PCs: no moving background, no animations, no 3D hover and no hit effects. Your choices below come back when you turn it off.")).size(12.0).color(FAINT()));
             changed |= ui.checkbox(&mut self.settings.reduce_motion, crate::app::i18n::s("Fewer animations (pages and cards appear at once)")).changed();
             changed |= ui.checkbox(&mut self.settings.layout.tilt, crate::app::i18n::s("3D hover: cards lift, charts and the banner lean toward your mouse")).changed();
             if changed {

@@ -45,6 +45,19 @@ would build first. Pick numbers; the rest stay here.
 15. **Your own hit sounds.** Drop in .wav files for hit, miss and star. Small.
 16. **Quick search.** Press Ctrl+K, type a page or exercise, jump there. Small to medium.
 
+## Added 2026-12-22 (built, in 1.3.1)
+
+17. **Sensitivity finder in the browser.** The app's finder as a web page, no download.
+18. **Reaction test page.** Your time and a card to share.
+19. **Mouse test page.** Double-click faults and how often the mouse reports.
+20. **Creator links.** A streamer's own page: their name, their round, their channel.
+21. **Live duel.** Two friends, same targets, same moment, each sees the other's crosshair.
+22. **Then and now.** Your Aim DNA from a month ago beside today's.
+23. **Your year in aim.** Rounds, best streak and biggest improvement as cards.
+24. **Your best time of day.** From your own rounds, only with enough data.
+25. **Miss map.** Every first click around the target in one picture after a round.
+26. **Pre-match button.** Offers the 3-minute warm-up when your game starts.
+
 ## Needs you, not code
 
 - **Mail for confirmation emails** (Gmail app password in Supabase). Without it only a few people

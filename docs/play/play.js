@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The browser flick test: the room, the round, the result card and the challenge link.
 import * as C from "./core.js";
+import * as D from "./duel.js";
 
 const $ = id => document.getElementById(id);
 const REL = "https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest";
@@ -20,6 +21,9 @@ const store = {
 if (phone) $("lead").textContent = "20 targets. Get your Aim DNA card and a link that lets a friend race your ghost.";
 let rounds = {}, round, seed, rival = null, ghost = null, ghostPhone = false;
 let view = { yaw: 0, pitch: 0 }, state = "intro", g = null, result = null;
+let tally = [0, 0], challenge = ""; // rematches: the other player's wins, then yours; the code played
+let find = null; // the sensitivity finder's round
+let duel = null; // a live duel
 
 // ---------------------------------------------------------------- the link that opened this page
 
@@ -27,6 +31,8 @@ const q = new URLSearchParams(location.search);
 async function open() {
   rounds = await (await fetch("rounds.json")).json();
   round = rounds[DEFAULT_ROUND];
+  if (q.get("duel")) return openDuel();
+  if (q.get("find") === "1" && !phone) return openFind();
   const code = q.get("c");
   if (code) {
     const c = C.decode(code);
@@ -42,11 +48,21 @@ async function open() {
       rival = c;
       ghost = C.unpackGhost(q.get("g"));
       ghostPhone = q.get("p") === "1";
+      challenge = code;
+      tally = C.readTally(q.get("r"));
+      if (tally[0] + tally[1]) tallyLine($("channel"), rival.name, tally);
+      const ch = C.readChannel(q.get("t"));
+      if (ch) {
+        const a = Object.assign(document.createElement("a"), { href: ch.url, target: "_blank", rel: "noopener nofollow", textContent: `${ch.name} on ${ch.site}` });
+        if (!$("channel").hidden) $("channel").append(" · ");
+        $("channel").append(a);
+        $("channel").hidden = false;
+      }
       if (ghost && ghost.length !== round.targets) ghost = null;
       $("headline").textContent = `Beat ${c.name}'s ${Math.round(c.score)}`;
       $("lead").textContent = `Same ${round.targets} targets${phone ? "" : ", at your own game sensitivity"}.` + (ghost ? ` The faint crosshair is ${c.name}'s ghost: get there first.` : "") + (ghostPhone && !phone ? ` (${c.name} played on a phone.)` : "");
       $("start").textContent = "Accept the challenge";
-      $("applink").href = "aimjuster://play/" + code + (ghost ? "?g=" + q.get("g") : "");
+      $("applink").href = "aimjuster://play/" + code + (ghost ? "?g=" + q.get("g") : "") + (tally[0] + tally[1] ? `${ghost ? "&" : "?"}r=${tally.join("-")}` : "");
       $("inapp").hidden = false;
       if (ghost && q.get("clip") === "1") {
         // Opened from the app's "Make a video": the player's own run.
@@ -60,6 +76,11 @@ async function open() {
     }
   }
 }
+/** "Nova 2 : 1 You" */
+function tallyLine(el, name, t) {
+  el.textContent = `${name} ${t[0]} : ${t[1]} You`;
+  el.hidden = false;
+}
 function problem(t) {
   $("problem").hidden = false;
   $("problem").textContent = t;
@@ -69,7 +90,12 @@ for (const [i, [name]] of GAMES.entries()) $("game").append(new Option(name, i))
 $("game").value = store.get("game", 0);
 $("sens").value = store.get("sens", GAMES[$("game").value][2]);
 $("look").value = store.get("look", 0.16);
-$("name").value = store.get("name", "");
+$("name").value = $("dname").value = q.get("name") ? C.cleanName(q.get("name")) : store.get("name", "");
+{
+  const [site, name] = store.get("channel", ":").split(":");
+  $("site").value = C.CHANNELS.includes(site) ? site : "";
+  $("chan").value = name || "";
+}
 // From the sensitivity converter (../sens/): its game and result.
 const from = { valorant: 0, cs2: 1, apex: 2, overwatch: 3, source: 4, quake: 4 }[q.get("game")];
 if (from !== undefined && +q.get("sens") > 0) {
@@ -107,24 +133,35 @@ $("setup").onsubmit = async e => {
   store.set("look", $("look").value);
   ac ??= new (window.AudioContext || window.webkitAudioContext)();
   ac.resume();
+  if (duel) return duelReady();
   await begin();
 };
 $("again").onclick = begin;
+// New targets, same score line: the friend gets a fresh round to beat.
+$("rematch").onclick = () => {
+  rival = ghost = null;
+  begin();
+};
 
 async function begin() {
   const [, yaw] = GAMES[$("game").value];
   seed = rival ? rival.seed : crypto.getRandomValues(new Uint32Array(1))[0];
-  g = { rng: new C.Rng(seed), deg: phone ? +$("look").value : yaw * (+$("sens").value || 1), started: false, times: [], first: [], offs: [], paths: [], clicks: 0, pops: [], lead: 0, combo: 0 };
+  const deg = phone ? +$("look").value : yaw * (+$("sens").value || 1);
+  if (find) find = { ks: C.findLevels(), order: C.findSchedule(C.FIND_LEVELS, C.FIND_EACH, seed ^ 0x5f1), trials: [], sens: +$("sens").value || 1 };
+  g = { rng: new C.Rng(seed), base: deg, deg, started: false, times: [], first: [], offs: [], paths: [], clicks: 0, pops: [], lead: 0, combo: 0 };
   view = { yaw: 0, pitch: 0 };
-  $("intro").hidden = $("result").hidden = true;
+  $("intro").hidden = $("result").hidden = $("found").hidden = $("duelend").hidden = true;
   $("hud").hidden = false;
   $("race").textContent = "";
   $("last").textContent = "";
-  $("ready").textContent = phone ? "Press Fire to start" : "Click to start";
+  $("ready").textContent = duel ? duelWaiting() : phone ? "Press Fire to start" : "Click to start";
   $("count").textContent = `0 / ${round.targets}`;
   document.body.classList.add("playing");
   scrollTo(0, 0);
   state = "ready";
+  await grab();
+}
+async function grab() {
   if (!phone) {
     try {
       // Raw mouse counts, like a game (no Windows acceleration) where the browser allows it.
@@ -135,10 +172,11 @@ async function begin() {
   }
 }
 function quit(msg) {
+  if (duel) duelStop();
   state = "intro";
   document.exitPointerLock?.();
   document.body.classList.remove("playing");
-  $("hud").hidden = $("result").hidden = true;
+  $("hud").hidden = $("result").hidden = $("found").hidden = $("duelend").hidden = true;
   $("intro").hidden = false;
   if (msg) problem(msg);
 }
@@ -147,6 +185,7 @@ document.addEventListener("pointerlockchange", () => {
 });
 
 function next(now) {
+  if (find) g.deg = g.base * find.ks[find.order[g.times.length]];
   g.start = { ...view };
   g.target = C.spawn(g.rng, round, view);
   g.shown = now;
@@ -155,18 +194,20 @@ function next(now) {
 }
 function fire(now = performance.now()) {
   if (state === "ready") {
+    if (duel) return;
     state = "round";
     $("ready").textContent = "";
     next(now);
     return;
   }
-  if (state !== "round") return;
+  if (state !== "round" || !g.target) return;
   g.clicks++;
   const err = C.angleBetween(view, g.target), hit = err <= round.radius;
   if (!g.clicked) {
     g.clicked = true;
     g.first.push(hit);
     g.offs.push(C.along(view, g.target, g.start));
+    if (find) find.trials.push({ level: find.order[g.times.length], error: err / Math.max(C.angleBetween(g.start, g.target), 1), hit, time: 0 });
   }
   if (!hit) {
     g.combo = 0;
@@ -174,6 +215,8 @@ function fire(now = performance.now()) {
     return;
   }
   const t = (now - g.shown) / 1000;
+  if (duel) return duelHit(now, t);
+  if (find) find.trials.at(-1).time = t;
   sample(now, true);
   g.times.push(t);
   g.paths.push({ time: t, path: g.path });
@@ -219,9 +262,11 @@ $("fire").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropa
 
 // ---------------------------------------------------------------- the result
 
+let rematchOf = null;
 function finish() {
   state = "result";
   document.exitPointerLock?.();
+  if (find) return foundIt();
   const n = g.times.length, half = round.radius * 0.5;
   const res = { hits: n, clicks: g.clicks, time: g.times.reduce((a, b) => a + b) / n, firstHit: g.first.filter(Boolean).length / n, over: g.offs.filter(o => o > half).length / n, under: g.offs.filter(o => o < -half).length / n };
   res.score = C.score(round, res);
@@ -232,6 +277,27 @@ function finish() {
   $("verdict").textContent = rival
     ? s > Math.round(rival.score) ? `You beat ${rival.name} by ${s - Math.round(rival.score)}. Send it back.` : s === Math.round(rival.score) ? `A draw with ${rival.name}. Go again.` : `${rival.name} wins by ${Math.round(rival.score) - s}. Go again.`
     : st === 3 ? "Better than par. Who can beat it?" : st === 2 ? "Right around par." : "First clicks win points: slow down, land them, then speed up.";
+  // Rematches: the first try at each challenge counts.
+  $("tally").hidden = true;
+  if (rival) {
+    const tries = store.get("tries", {});
+    if (!(challenge in tries)) {
+      const won = s - Math.round(rival.score);
+      tries[challenge] = Math.sign(won);
+      store.set("tries", Object.fromEntries(Object.entries(tries).slice(-60)));
+    }
+    result.tally = [tally[0] + (tries[challenge] < 0), tally[1] + (tries[challenge] > 0)];
+    result.against = rival.name;
+  } else if (rematchOf) {
+    result.tally = rematchOf.tally;
+    result.against = rematchOf.name;
+  }
+  if (result.tally && result.tally[0] + result.tally[1]) {
+    rematchOf = { tally: result.tally, name: result.against };
+    tallyLine($("tally"), result.against, result.tally);
+    if (rival) $("tally").textContent += " · your first try counts";
+  }
+  $("rematch").hidden = !rival;
   $("starline").innerHTML = "★".repeat(st) + (st < 3 ? `<span>${"★".repeat(3 - st)}</span>` : "");
   $("stats").replaceChildren(...[["Time per target", `${Math.round(res.time * 1000)} ms`], ["First clicks that hit", `${Math.round(res.firstHit * 100)}%`], ["Went past", `${Math.round(res.over * 100)}%`], ["Stopped short", `${Math.round(res.under * 100)}%`]].map(([k, v]) => {
     const d = document.createElement("div");
@@ -256,9 +322,18 @@ function link() {
   const u = new URL(location.pathname, location.origin);
   u.searchParams.set("c", C.encode({ id, seed: result.seed, score: result.res.score, name: $("name").value }));
   if (phone) u.searchParams.set("p", "1");
+  // In the link, whoever sends it comes first.
+  if (result.tally && result.tally[0] + result.tally[1]) u.searchParams.set("r", `${Math.min(99, result.tally[1])}-${Math.min(99, result.tally[0])}`);
+  const ch = $("site").value && C.cleanChannel($("site").value, $("chan").value);
+  if (ch) u.searchParams.set("t", ch);
   u.searchParams.set("g", result.ghost);
   return u.href;
 }
+$("site").onchange = $("chan").oninput = () => {
+  const id = $("site").value, ch = id && C.cleanChannel(id, $("chan").value);
+  store.set("channel", ch || ":");
+  $("channote").textContent = !id ? "" : ch ? `Your page will link to ${C.readChannel(ch).url.replace("https://www.", "").replace("https://", "")}. Press "Challenge a friend" to copy it.` : "Type your channel's name.";
+};
 $("name").oninput = () => { store.set("name", C.cleanName($("name").value)); drawCard(); };
 $("share").onclick = async () => {
   const url = link(), text = `I hit ${Math.round(result.res.score)} on AimJuster. Race my ghost:`;
@@ -417,7 +492,7 @@ const deco = [[-6, 9, 2.6], [17, 3, 1.7], [31, 15, 3.4], [44, -4, 1.4], [8, 21, 
 function frame(now) {
   requestAnimationFrame(frame);
   if (clip) return;
-  if (state === "result") {
+  if (state === "result" || state === "over") {
     if (!frame.still) paint(now);
     frame.still = true;
     return;
@@ -429,8 +504,9 @@ function paint(now) {
   if (state === "intro" && !calm) view = { yaw: Math.sin(now / 9000) * 7, pitch: Math.sin(now / 13000) * 2.5 };
   floor();
   if (state === "intro") for (const d of deco) ball(...d);
-  if (!g || state === "intro" || state === "result") return;
-  if (state === "round") {
+  if (!g || state === "intro" || state === "result" || state === "over") return;
+  if (duel) duelFrame(now);
+  if (state === "round" && g.target) {
     sample(now);
     const on = ball(g.target.yaw, g.target.pitch, round.radius);
     const p = project(C.dir(g.target.yaw, g.target.pitch));
@@ -444,17 +520,7 @@ function paint(now) {
     }
     if (ghost) {
       const o = C.ghostAt(ghost[g.times.length], (now - g.shown) / 1000);
-      const q2 = project(C.dir(g.target.yaw + o.x, g.target.pitch + o.y));
-      if (q2[2] > 0.02) {
-        const x = W / 2 + (q2[0] / q2[2]) * F, y = H / 2 - (q2[1] / q2[2]) * F;
-        cx.globalAlpha = o.done ? 0.9 : 0.6;
-        cx.strokeStyle = o.done ? "#ffd666" : "#bcd2ff";
-        cx.lineWidth = 2;
-        cx.beginPath();
-        cx.arc(x, y, 11, 0, 7);
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + a * 14, y + b * 14); cx.lineTo(x + a * 21, y + b * 21); }
-        cx.stroke();
-      }
+      other(g.target.yaw + o.x, g.target.pitch + o.y, o.done);
     }
   }
   g.pops = g.pops.filter(p => now - p.at < 260);
@@ -465,6 +531,25 @@ function paint(now) {
   cx.beginPath();
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(W / 2 + a * 4, H / 2 + b * 4); cx.lineTo(W / 2 + a * 12, H / 2 + b * 12); }
   cx.stroke();
+}
+/** Another player's crosshair in the room: a ghost's or, in a duel, your friend's. */
+function other(yaw, pitch, done, name) {
+  const p = project(C.dir(yaw, pitch));
+  if (p[2] <= 0.02) return;
+  const x = W / 2 + (p[0] / p[2]) * F, y = H / 2 - (p[1] / p[2]) * F;
+  cx.globalAlpha = done ? 0.9 : name ? 0.85 : 0.6;
+  cx.strokeStyle = done ? "#ffd666" : name ? "#ff9d6e" : "#bcd2ff";
+  cx.lineWidth = 2;
+  cx.beginPath();
+  cx.arc(x, y, 11, 0, 7);
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + a * 14, y + b * 14); cx.lineTo(x + a * 21, y + b * 21); }
+  cx.stroke();
+  if (name) {
+    cx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+    cx.textAlign = "center";
+    cx.fillStyle = "#ff9d6e";
+    cx.fillText(name, x, y + 40);
+  }
 }
 function floor() {
   const sky = cx.createLinearGradient(0, 0, 0, H);
@@ -619,8 +704,235 @@ $("clipclose").onclick = () => $("clipbox").close();
 $("video").onclick = () => makeClip({ path: C.unpackGhost(result.ghost), seed: result.seed, round: result.round, score: result.res.score, name: C.cleanName($("name").value) });
 $("mine").onclick = () => makeClip({ path: ghost, seed: rival.seed, round, score: rival.score, name: rival.name });
 
+// ---------------------------------------------------------------- sensitivity finder
+
+function openFind() {
+  find = {};
+  round = { ...rounds[DEFAULT_ROUND], targets: C.FIND_LEVELS * C.FIND_EACH };
+  document.title = "Find your best mouse sensitivity · AimJuster";
+  $("headline").textContent = "Find your best sensitivity";
+  $("lead").textContent = `One round of ${round.targets} targets, about two minutes. Your sensitivity changes a little from target to target, from 30% slower to 40% faster, in a shuffled order. Just aim normally: the page works out where you're most accurate and fastest.`;
+  $("start").textContent = "Start the test";
+  $("modes").hidden = true;
+}
+const fmt = x => String(+x.toFixed(x < 10 ? 3 : 2));
+function foundIt() {
+  document.body.classList.remove("playing");
+  $("hud").hidden = true;
+  $("found").hidden = false;
+  scrollTo(0, 0);
+  const r = C.findBest(find.ks, find.trials, seed), change = (r.best - 1) * 100, clear = r.confidence >= 0.5;
+  const best = Math.abs(change) < 4 || !clear ? find.sens : find.sens * r.best;
+  found = best;
+  $("bestsens").textContent = fmt(best);
+  $("bestline").textContent = !clear ? "No clear winner this time: you aimed about equally well at several. Keep the one you have, or test again."
+    : Math.abs(change) < 4 ? "The one you play with is already about the best of what you tried."
+    : `You aimed best about ${Math.abs(change).toFixed(0)}% ${change > 0 ? "faster" : "slower"} than your ${fmt(find.sens)}. When we shuffle your shots and check again, ${Math.round(r.confidence * 100)} of 100 checks agree.`;
+  const near = r.levels.reduce((a, l, i) => (Math.abs(Math.log(l.k / r.best)) < Math.abs(Math.log(r.levels[a].k / r.best)) ? i : a), 0);
+  $("levels").tBodies[0].replaceChildren(...r.levels.map((l, i) => {
+    const tr = document.createElement("tr");
+    if (clear && i === near) tr.className = "best";
+    const th = Object.assign(document.createElement("th"), { scope: "row", textContent: fmt(find.sens * l.k) + (l.k === 1 ? " (now)" : "") });
+    tr.append(th, ...[`${Math.round(l.error * 100)}%`, `${Math.round(l.time * 1000)} ms`, `${Math.round(l.hitRate * 100)}%`].map(t => Object.assign(document.createElement("td"), { textContent: t })));
+    return tr;
+  }));
+  $("convfound").href = `../sens/?from=${["valorant", "cs2", "apex", "overwatch", "source"][$("game").value]}&s=${fmt(best)}`;
+  blip(523, 0.18, 0.18);
+}
+let found = 1;
+$("usefound").onclick = () => {
+  $("sens").value = fmt(found);
+  store.set("sens", $("sens").value);
+  find = null;
+  round = rounds[DEFAULT_ROUND];
+  begin();
+};
+$("findagain").onclick = begin;
+
+// ---------------------------------------------------------------- live duel (duel.js)
+
+function openDuel() {
+  const id = q.get("duel");
+  document.title = "Live aim duel · AimJuster";
+  $("headline").textContent = "Duel a friend live";
+  $("lead").textContent = `${D.TARGETS} targets, the same for both of you, at the same moment. You see each other's crosshair. Whoever hits first gets the point.`;
+  $("modes").hidden = true;
+  $("howto").classList.remove("desk");
+  $("howto").textContent = "Your name, crosshair and hits go to your friend while you play. Nothing is stored.";
+  $("duelname").hidden = false;
+  duel = { room: null };
+  if (D.validRoom(id)) {
+    // Opened from AimJuster, which already sent the friend this duel's link.
+    if (q.get("host") !== "1") $("headline").textContent = "You're invited to a duel";
+    $("start").textContent = "Join the duel";
+    duel.id = id;
+  } else $("start").textContent = "Make a duel link";
+}
+const lobby = t => { $("lobby").hidden = false; $("lobbytext").textContent = t; };
+function duelJoin() {
+  const host = !duel.id || q.get("host") === "1";
+  duel.id ??= D.newRoom();
+  if (host) history.replaceState(null, "", `?duel=${duel.id}`);
+  store.set("name", C.cleanName($("dname").value));
+  $("start").hidden = true;
+  $("copyduel").hidden = !host;
+  lobby(host ? "Send this link to your friend and keep this page open. Waiting for them…" : "Connecting…");
+  duel.wins = [0, 0];
+  duel.room = new D.Room(duel.id, C.cleanName($("dname").value), phone, {
+    peer: (name, ph) => {
+      duel.peer = name;
+      $("copyduel").hidden = true;
+      lobby(`${name} is here${ph && !phone ? " (on a phone)" : ""}. Press Ready: it starts when you both have.`);
+      $("start").hidden = false;
+      $("start").textContent = "Ready";
+      blip(660, 0.2, 0.18);
+    },
+    full: () => { duelStop(); lobby("Two players are already in this duel. Ask for a new link."); },
+    left: () => duelGone(`${duel.peer} left the duel.`),
+    down: () => duelGone("The connection was lost. Check your internet and open the link again."),
+    msg: duelMsg,
+  });
+  if (!host) setTimeout(() => { if (duel?.room && !duel.peer) lobby("Nobody is waiting here yet. Keep this page open: it starts when your friend is back."); }, 5000);
+}
+function duelReady() {
+  if (!duel.room) return duelJoin();
+  duel.ready = true;
+  duel.room.send({ ready: 1 });
+  begin().then(duelGo);
+}
+const duelWaiting = () => `Waiting for ${duel.peer}…`;
+/** Both pressed Ready: one side picks the targets and both count down. */
+function duelGo() {
+  if (!duel?.ready || !duel.theyReady || !duel.room.first || state !== "ready") return;
+  const s = crypto.getRandomValues(new Uint32Array(1))[0];
+  duel.room.send({ go: s });
+  duelStart(s);
+}
+function duelStart(s) {
+  Object.assign(duel, { ready: false, theyReady: false, mine: {}, theirs: {}, k: -1, cross: new D.Crosshairs(), targets: D.duelTargets(s, round), at: performance.now() + 3000 });
+  g.target = null;
+}
+function duelMsg(d) {
+  if (d.bye) return duelGone(`${duel.peer} left the duel.`);
+  if (d.ready) { duel.theyReady = true; $("duelnote").textContent = `${duel.peer} wants a rematch.`; duelGo(); }
+  if (Number.isInteger(d.go) && d.go >= 0 && d.go < 2 ** 32 && duel.ready && !duel.room.first) duelStart(d.go);
+  if (!duel.targets) return;
+  if (d.c) duel.cross.got(performance.now(), d.c);
+  const now = performance.now();
+  for (const [k, t] of Object.entries(D.readHits(d.h))) {
+    if (duel.theirs[k] !== undefined) continue;
+    duel.theirs[k] = t;
+    if (+k >= duel.k && g.target) {
+      // They were first: the target goes, the next one comes for both.
+      g.pops.push({ ...g.target, at: now });
+      g.target = null;
+      duel.at = now + 700;
+      duel.k = Math.max(duel.k, +k);
+      blip(240, 0.12, 0.14);
+    }
+  }
+  duelHud();
+}
+function duelHit(now, t) {
+  duel.mine[duel.k] = Math.round(t * 1000);
+  duel.room.send({ h: duel.mine });
+  g.pops.push({ ...g.target, at: now });
+  g.target = null;
+  duel.at = now + 700;
+  blip(620, 0.12, 0.2, 1.5);
+  $("last").textContent = `${duel.mine[duel.k]} ms`;
+  duelHud();
+}
+const duelNow = () => D.duelScore(duel.mine, duel.theirs, duel.room.first);
+function duelHud() {
+  const [a, b] = duelNow(), r = $("race");
+  $("count").textContent = `${Math.min(duel.k + 1, D.TARGETS)} / ${D.TARGETS}`;
+  r.className = a >= b ? "ahead" : "behind";
+  r.textContent = `You ${a} : ${b} ${duel.peer}`;
+}
+/** Every drawn frame of a duel: countdown, next target, both crosshairs. */
+function duelFrame(now) {
+  if (!duel.targets) return;
+  const pack = duel.cross.add(now, view);
+  if (pack) duel.room.send({ c: pack, h: duel.mine });
+  const p = duel.cross.at(now);
+  if (p) other(p[0], p[1], false, duel.peer);
+  if (duel.at === null || now < duel.at) {
+    if (duel.k < 0 && duel.at !== null) $("ready").textContent = Math.ceil((duel.at - now) / 1000);
+    return;
+  }
+  if (g.target) return;
+  if (duel.k < 0) { state = "round"; $("ready").textContent = ""; }
+  duel.k++;
+  if (duel.k >= D.TARGETS) return duelOver();
+  duel.at = null;
+  g.start = { ...view };
+  g.target = duel.targets[duel.k];
+  g.shown = now;
+  g.clicked = false;
+  g.path = [];
+  duelHud();
+}
+function duelOver() {
+  const [a, b] = duelNow();
+  duel.wins = [duel.wins[0] + (a > b), duel.wins[1] + (b > a)];
+  duel.targets = null;
+  state = "over";
+  document.exitPointerLock?.();
+  document.body.classList.remove("playing");
+  $("hud").hidden = true;
+  $("duelend").hidden = false;
+  scrollTo(0, 0);
+  $("duelverdict").textContent = a > b ? `You beat ${duel.peer}` : a < b ? `${duel.peer} wins` : "A draw";
+  $("duelscore").textContent = `${a} : ${b}`;
+  $("dthem").textContent = duel.peer;
+  const v = o => Object.values(o), avg = o => (v(o).length ? `${Math.round(v(o).reduce((x, y) => x + y) / v(o).length)} ms` : "–"), fast = o => (v(o).length ? `${Math.min(...v(o))} ms` : "–");
+  $("dueltable").tBodies[0].replaceChildren(...[["Average hit", avg(duel.mine), avg(duel.theirs)], ["Fastest hit", fast(duel.mine), fast(duel.theirs)], ["Duels won", duel.wins[0], duel.wins[1]]].map(([n, x, y]) => {
+    const tr = document.createElement("tr");
+    tr.append(Object.assign(document.createElement("th"), { scope: "row", textContent: n }), ...[x, y].map(t => Object.assign(document.createElement("td"), { textContent: t })));
+    return tr;
+  }));
+  $("duelnote").textContent = duel.theyReady ? `${duel.peer} wants a rematch.` : "";
+  $("duelagain").hidden = false;
+  blip(a > b ? 523 : 330, 0.18, 0.18);
+  if (a > b) setTimeout(() => blip(784, 0.3, 0.18), 130);
+}
+$("duelagain").onclick = duelReady;
+$("duelleave").onclick = () => quit();
+/** The other player or the connection is gone. */
+function duelGone(why) {
+  if (!duel) return;
+  if (state === "over") {
+    $("duelnote").textContent = why;
+    $("duelagain").hidden = true;
+    duel.room?.close();
+    duel.room = null;
+    return;
+  }
+  quit();
+  lobby(why);
+}
+/** Leave the duel; the page is ready to open a new one. */
+function duelStop() {
+  duel.room?.close();
+  duel = { room: null };
+  $("start").hidden = false;
+  $("start").textContent = "Make a duel link";
+  $("copyduel").hidden = true;
+  $("lobby").hidden = true;
+}
+$("copyduel").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(`Duel me live on AimJuster: ${location.origin}${location.pathname}?duel=${duel.id}`);
+    lobby("Copied. Send it to your friend and keep this page open. Waiting for them…");
+  } catch {
+    prompt("Copy this link:", location.href);
+  }
+};
+addEventListener("pagehide", () => duel?.room?.close());
+
 requestAnimationFrame(frame);
 
 open().catch(() => problem("The round couldn't load. Check your connection and reload."));
 // For the page's own test (docs/play/test.mjs drives a round without a mouse).
-window.__aj = { state: () => state, round: () => ({ g, view, round, seed, ghost, rival }), fire, turnTo: (yaw, pitch) => { view.yaw = yaw; view.pitch = pitch; }, begin, link: () => link(), clip: () => makeClip.last };
+window.__aj = { state: () => state, round: () => ({ g, view, round, seed, ghost, rival, duel, find }), fire, turnTo: (yaw, pitch) => { view.yaw = yaw; view.pitch = pitch; }, begin, link: () => link(), clip: () => makeClip.last };

@@ -54,13 +54,13 @@ pub const FAQ: &[(&str, &[(&str, &str)])] = &[
     ("Accounts and privacy", &[
         ("What does AimJuster send over the internet?", "As a guest: only the update check (can be turned off on the About page) and the connection test when you press it. Signed in: your account and profile data to AimJuster's account server. No tracking, no ads."),
         ("How is my password kept?", "Only the account server sees it (stored hashed). AimJuster keeps a sign-in token, encrypted with Windows' own protection."),
-        ("How do I delete my account?", "Ask in the Discord support channel or open a GitHub issue from the account's email; it's removed with everything linked to it. A delete button in the app is coming."),
+        ("How do I delete my account?", "Settings → Account → Delete my account. Type your username to confirm: your profile, friends, messages and pictures are removed for good. Your training stays on this PC."),
     ]),
     ("Troubleshooting", &[
-        ("The app feels slow on my PC.", "Pick the Classic design (no moving background) or turn on Reduce motion in Settings. Moving backgrounds already stop after 12 seconds without input."),
+        ("The app feels slow on my PC.", "Settings → Look and feel → Performance mode turns off everything that moves on its own."),
         ("My mouse isn't recognised.", "Settings → Your devices → Look again, then move the mouse. If it's still unknown, find it in the A–Z list; everything works without it being recognised."),
         ("I hear no sounds.", "Settings → Sound, rumble and effects: check Sounds is on and the volume, and that Windows isn't muting AimJuster in the volume mixer."),
-        ("An update failed.", "Download the newest version from GitHub and run it: your settings stay in the data folder. Tell us in Discord so it gets fixed."),
+        ("An update failed.", "If your antivirus is still checking the new version, try again later. Otherwise download the newest version from GitHub and run it: your settings stay in the data folder. Tell us in Discord so it gets fixed."),
     ]),
 ];
 

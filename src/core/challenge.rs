@@ -134,6 +134,67 @@ pub fn read_shared(text: &str) -> (String, Option<crate::core::ghost::Ghost>) {
     (code, ghost)
 }
 
+/// The score between two friends in a rematch link ("r=2-1"): the sender's wins, then yours.
+pub fn read_tally(text: &str) -> (u32, u32) {
+    let part = text.find("&r=").or_else(|| text.find("?r=")).map(|i| text[i + 3..].chars().take_while(|c| c.is_ascii_digit() || *c == '-').collect::<String>()).unwrap_or_default();
+    match part.split_once('-').map(|(a, b)| (a.parse::<u32>(), b.parse::<u32>())) {
+        Some((Ok(a), Ok(b))) if a < 100 && b < 100 => (a, b),
+        _ => (0, 0),
+    }
+}
+
+/// The score after your first try at a challenge; whole points decide, a draw counts for nobody.
+pub fn tally_after(before: (u32, u32), theirs: f64, mine: f64) -> (u32, u32) {
+    let (t, m) = (theirs.round(), mine.round());
+    ((before.0 + (t > m) as u32).min(99), (before.1 + (m > t) as u32).min(99))
+}
+
+/// What a link can carry besides the round: the score between you two (as (theirs, yours)) and
+/// your channel, both only for the browser page and newer versions; older ones skip them.
+pub fn extras(tally: Option<(u32, u32)>, channel: Option<&str>) -> String {
+    let r = tally.filter(|t| t.0 + t.1 > 0).map(|(theirs, mine)| format!("&r={mine}-{theirs}")).unwrap_or_default();
+    format!("{r}{}", channel.map(|c| format!("&t={c}")).unwrap_or_default())
+}
+
+/// A profile link as a channel for the challenge page ("twitch:nova"); only plain channel links
+/// on the four sites the page knows (docs/play/core.js, readChannel).
+pub fn channel_of(url: &str) -> Option<String> {
+    let rest = url.trim().strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    let host = host.to_ascii_lowercase();
+    let (site, name) = match host.strip_prefix("www.").unwrap_or(&host) {
+        "twitch.tv" => ("twitch", path),
+        "kick.com" => ("kick", path),
+        "youtube.com" => ("youtube", path.strip_prefix('@')?),
+        "tiktok.com" => ("tiktok", path.strip_prefix('@')?),
+        _ => return None,
+    };
+    let name = name.trim_end_matches('/');
+    ((2..=30).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))).then(|| format!("{site}:{name}"))
+}
+
+/// The page of a live duel between two friends: the room both open. `host` is the one who asked.
+pub fn duel_link(room: &str, host: Option<(&str, &str, f64)>) -> String {
+    let mine = host.map(|(name, game, sens)| {
+        // The page's own game names (docs/sens uses them too); other games keep its default.
+        let game = match game {
+            "valorant" | "cs2" | "apex" | "source" => game,
+            "ow2" => "overwatch",
+            _ => "",
+        };
+        let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || "_-.".contains(*c)).take(16).collect();
+        let sens = if game.is_empty() || !(sens > 0.0) { String::new() } else { format!("&game={game}&sens={}", (sens * 1e4).round() / 1e4) };
+        format!("&host=1&name={name}{sens}")
+    });
+    format!("{PLAY_PAGE}?duel={room}{}", mine.unwrap_or_default())
+}
+
+/// A new duel's room: twelve letters nobody guesses (`random` from the system).
+pub fn duel_room(random: [u8; 12]) -> String {
+    const LETTERS: &[u8; 30] = b"23456789ABCDEFGHJKMNPQRSTVWXYZ";
+    random.iter().map(|b| LETTERS[*b as usize % 30] as char).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,6 +226,31 @@ mod tests {
             (Object(x), Object(y)) => x.len() == y.len() && x.iter().all(|(k, p)| y.get(k).is_some_and(|q| same(p, q))),
             _ => a == b,
         }
+    }
+
+    #[test]
+    fn rematch_and_channel_travel_with_the_link() {
+        let c = Challenge { scenario: "skill-flick-2".into(), seed: 77, score: 140.0, name: "Nova".into() };
+        // Nova had 2 wins, you 1, and you just beat her 140: she reads "you 2, her 2".
+        let after = tally_after((2, 1), 140.0, 151.0);
+        assert_eq!(after, (2, 2));
+        assert_eq!(tally_after((2, 1), 140.2, 139.8), (2, 1), "the same whole points are a draw");
+        let l = format!("{}{}", link(&c, None), extras(Some((2, 1)), channel_of("https://www.twitch.tv/Nova_1").as_deref()));
+        assert!(l.ends_with("&r=1-2&t=twitch:Nova_1"), "{l}");
+        assert_eq!(read_tally(&l), (1, 2));
+        assert_eq!(decode(&read_shared(&l).0, &ids()).unwrap(), c);
+        assert_eq!(extras(Some((0, 0)), None), "");
+        for (text, want) in [("", (0, 0)), ("x?r=5", (0, 0)), ("x?r=100-1", (0, 0)), ("aimjuster://play/A?r=0-3", (0, 3))] {
+            assert_eq!(read_tally(text), want, "{text}");
+        }
+        assert_eq!(channel_of("https://youtube.com/@Nova.Aim/").as_deref(), Some("youtube:Nova.Aim"));
+        for bad in ["https://youtube.com/watch?v=1", "https://evil.com/nova", "http://twitch.tv/nova", "https://twitch.tv/a/b", "https://twitch.tv/"] {
+            assert_eq!(channel_of(bad), None, "{bad}");
+        }
+        let room = duel_room([0, 29, 30, 255, 7, 8, 9, 10, 11, 12, 13, 14]);
+        assert!(room.len() == 12 && room.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+        assert_eq!(duel_link(&room, Some(("No va&x=1", "ow2", 4.5))), format!("{PLAY_PAGE}?duel={room}&host=1&name=Novax1&game=overwatch&sens=4.5"));
+        assert_eq!(duel_link(&room, None), format!("{PLAY_PAGE}?duel={room}"));
     }
 
     /// The browser test (docs/play) plays the same rounds as the app: its round list and the test
@@ -206,7 +292,22 @@ mod tests {
         let text = g.pack();
         let u = Ghost::unpack(&text).unwrap();
         let at: Vec<Value> = [(0usize, 0.0f32), (0, 0.1), (1, 0.33), (2, 0.6), (2, 0.7)].iter().map(|&(k, t)| { let ((x, y), done) = u.at(k, t).unwrap(); json!({ "k": k, "t": t, "x": x, "y": y, "done": done }) }).collect();
-        let vectors = json!({ "rng": { "seed": 4242, "values": values }, "spawn": { "seed": 4242, "round": round.id, "targets": targets }, "code": { "from": { "id": c.scenario, "seed": c.seed, "score": c.score, "name": c.name }, "code": encode(&c) }, "scores": scores, "ghost": { "text": text, "targets": 3, "at": at } });
+        // The sensitivity finder: a made-up player who aims best about 19% faster.
+        use crate::core::{analysis::TrialMetrics, profile::V2, sensfind};
+        let ks = sensfind::levels(5, 1.19, 0.0);
+        let plan = sensfind::schedule(5, 12, 9);
+        let mut rng = Rng::new(31);
+        let trials: Vec<(usize, TrialMetrics)> = plan
+            .iter()
+            .map(|&l| {
+                let err = (0.02 + 0.3 * (ks[l] / 1.19).ln().abs()) * (0.6 + 0.8 * rng.f64());
+                (l, TrialMetrics { valid: true, reject: None, reaction: 0.0, movement_time: 0.5 + 0.2 * rng.f64(), primary_time: 0.2, primary_raw: V2::ZERO, primary_screen: V2::ZERO, primary_ratio: 1.0, angle_error: 0.0, primary_error: err, corrections: 1, peak_speed: 1000.0, hit: err < 0.06, click_error: 0.0, path_ratio: 1.0 })
+            })
+            .collect();
+        let r = sensfind::analyze(&ks, &trials, 5).unwrap();
+        let shots: Vec<Value> = trials.iter().map(|(l, m)| json!([l, m.primary_error, m.movement_time, m.hit])).collect();
+        let find = json!({ "levels": ks, "planSeed": 9, "plan": plan, "trials": shots, "seed": 5, "best": r.best_k, "confidence": r.confidence, "scores": r.levels.iter().map(|l| l.score).collect::<Vec<_>>() });
+        let vectors = json!({ "find": find, "rng": { "seed": 4242, "values": values }, "spawn": { "seed": 4242, "round": round.id, "targets": targets }, "code": { "from": { "id": c.scenario, "seed": c.seed, "score": c.score, "name": c.name }, "code": encode(&c) }, "scores": scores, "ghost": { "text": text, "targets": 3, "at": at } });
         for (name, value) in [("rounds.json", Value::Object(rounds)), ("vectors.json", vectors)] {
             let f = dir.join(name);
             if write {
