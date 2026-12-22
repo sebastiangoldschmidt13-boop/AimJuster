@@ -130,7 +130,7 @@ async function begin() {
       // Raw mouse counts, like a game (no Windows acceleration) where the browser allows it.
       await room.requestPointerLock({ unadjustedMovement: true });
     } catch {
-      try { await room.requestPointerLock(); } catch { quit("Your browser didn't hand over the mouse. Click Play again."); }
+      try { await room.requestPointerLock(); } catch { quit("Your browser didn't hand over the mouse. Click the button again."); }
     }
   }
 }
@@ -516,7 +516,7 @@ async function makeClip(run) {
   tape = ac.createMediaStreamDestination();
   const stream = c.captureStream(60);
   for (const t of tape.stream.getAudioTracks()) stream.addTrack(t);
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 14e6, audioBitsPerSecond: 160e3 }), parts = [];
+  const opts = { mimeType: mime, videoBitsPerSecond: 14e6, audioBitsPerSecond: 160e3 }, rec = new MediaRecorder(stream, opts), parts = [];
   rec.ondataavailable = e => e.data.size && parts.push(e.data);
   const me = (clip = { rec, stop: false });
   const text = (t, x, y, px, w, col, align = "center", max = CW - 200) => {
@@ -568,6 +568,20 @@ async function makeClip(run) {
     }
     ({ cx, W, H, F, view } = saved);
   };
+  // The first recording of a page loses its first seconds while the video encoder starts, so a
+  // throwaway one runs until it delivers.
+  $("clipnote").textContent = "Getting the recorder ready…";
+  await new Promise(ok => {
+    const warm = new MediaRecorder(stream, opts), late = performance.now() + 6000;
+    let up = false;
+    warm.ondataavailable = e => { if (e.data.size) up = true; };
+    warm.start(200);
+    (function step() {
+      if (up || me.stop || performance.now() > late) { warm.stop(); return ok(); }
+      draw(0);
+      requestAnimationFrame(step);
+    })();
+  });
   draw(0);
   rec.start();
   const t0 = performance.now(), all = best.time + END;
