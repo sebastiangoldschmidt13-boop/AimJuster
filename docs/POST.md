@@ -1,4 +1,4 @@
-# Post texts for AimJuster v1.2.1
+# Post texts for AimJuster v1.2.2
 
 Ready to copy. Replace the link if the GitHub page ends up under a different name.
 Link: https://github.com/sebastiangoldschmidt13-boop/AimJuster
@@ -8,11 +8,19 @@ Images to attach: `docs/media/AimJuster-1.2.1-banner.gif` (animated banner), `do
 `assets/icon-256.png` (icon), and from `docs/screenshots/`: `92_aim_dna.jpg`, `94_friends.jpg`,
 `44_ranked.jpg`, `97_daily_challenges.jpg`.
 
-Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.1-windows-x64.exe ·
-Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.1_amd64.deb ·
-macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.1-macos-universal.dmg
+Direct downloads: Windows https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-windows-x64.exe ·
+Linux .deb https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/aimjuster_1.2.2_amd64.deb ·
+macOS https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest/download/AimJuster-v1.2.2-macos-universal.dmg
 
 ---
+
+## Update post (v1.2.2, the coach update)
+
+AimJuster 1.2.2 is out 🎯 A live coach now tells you what to fix while you train (overshooting,
+stopping short, clicking too early), a ghost crosshair lets you race your own best run on the daily
+challenges, and every screen is in all 25 languages. Already installed? Press Update in the app.
+Free and open source, by FrDevSpeefe.
+https://github.com/sebastiangoldschmidt13-boop/AimJuster/releases/latest
 
 ## Update post (v1.2.1, the social update)
 

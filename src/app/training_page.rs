@@ -29,6 +29,8 @@ pub struct LastRound {
 #[derive(Default)]
 pub struct TrainingUi {
     pub progress: Option<Progress>,
+    /// The ghost path of the round that just ended (kept if it beats best you).
+    pub run_ghost: Option<aimjuster::core::ghost::Ghost>,
     pub last: Option<LastRound>,
     /// The exercise window (None = closed).
     pub detail: Option<Scenario>,
@@ -304,6 +306,10 @@ impl App {
         // Seeds fit in 32 bits so a challenge code can carry them exactly.
         let seed = s.seed.unwrap_or(((self.time * 1000.0) as u64 ^ 0x7A) & 0xFFFF_FFFF);
         self.training.round_seed = seed;
+        // Ghost crosshair: only rounds with the same targets every try (dailies, rank rounds,
+        // challenge codes).
+        let ghost_on = self.settings.feedback.ghost && aimjuster::core::ghost::fixed_targets(&s.id, s.seed.is_some() || self.training.challenge.is_some());
+        let ghost = if ghost_on { aimjuster::core::ghost::load(&self.dir, &aimjuster::core::ghost::key(&s.id, seed)) } else { None };
         if self.training.challenge.as_ref().map(|c| c.scenario != s.id).unwrap_or(false) {
             self.training.challenge = None;
         }
@@ -311,6 +317,9 @@ impl App {
             Ok(mut a) => {
                 a.gun = if round_gun != 0 && self.settings.layout.gun != 0 { round_gun } else { self.settings.layout.gun };
                 a.effects = self.settings.feedback.effects;
+                a.live_coach = self.settings.feedback.live_coach;
+                a.record_ghost = ghost_on;
+                a.ghost = ghost;
                 // Minecraft rounds hold the block sword.
                 let held = if blocky && a.gun != 0 { usize::MAX } else { a.gun };
                 a.sprites = self.gun_sprites(&self.egui_ctx(), held);
@@ -457,6 +466,11 @@ impl App {
         let dir = self.dir.clone();
         let p = self.progress();
         let (score, stars, best) = p.record(&s, &rr, day);
+        if let Some(mut g) = self.training.run_ghost.take() {
+            g.score = score;
+            let _ = aimjuster::core::ghost::save_if_better(&dir, &aimjuster::core::ghost::key(&s.id, self.training.round_seed), &g);
+        }
+        let p = self.progress();
         let reward = p.growth.on_round(&aimjuster::core::progression::RoundInfo {
             id: &s.id,
             name: &s.name,

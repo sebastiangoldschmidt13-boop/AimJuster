@@ -1163,7 +1163,49 @@ impl Tour {
                     }
                 }
             }
-            119 => {
+            119 | 120 => {
+                // A round with fixed targets played twice by the simulated player: the first run is
+                // recorded and saved as the ghost, the second shows it with the live coach's tip.
+                if f == 1 {
+                    app.results.open = false;
+                    app.settings.feedback = aimjuster::core::store::FeedbackPrefs::default();
+                    let mut s = aimjuster::core::training::path_levels()[0].clone();
+                    s.seed = Some(4242);
+                    app.page = Page::Training;
+                    app.start_scenario_sim(s);
+                    self.round_started = Some(Instant::now());
+                }
+                let el = self.round_started.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+                let state = app.arena.as_ref().map(|a| a.tour_coach_ghost());
+                if self.step == 119 {
+                    if (app.arena.is_none() && f > 5) || el > 60.0 {
+                        let n = std::fs::read_dir(app.dir.join("ghosts")).map(|d| d.count()).unwrap_or(0);
+                        self.log.push(format!("ghost: first run done in {el:.1}s, {n} ghost file(s) saved"));
+                        self.step += 1;
+                        self.frames = 0;
+                    }
+                    return;
+                }
+                if self.waiting.is_none() {
+                    if let Some((ghost, Some((tip, age)))) = state {
+                        if age > 0.6 && age < 3.5 {
+                            self.log.push(format!("ghost loaded: {ghost}, coach tip: {tip:?}"));
+                            self.shoot(ctx, "98_coach_ghost");
+                        }
+                    }
+                    if self.waiting.is_none() && (el > 40.0 || (app.arena.is_none() && f > 5)) {
+                        self.log.push(format!("step 120: FAIL, no coach tip was shown (ghost {:?})", state.map(|s| s.0)));
+                        self.step += 1;
+                        self.frames = 0;
+                    }
+                }
+                return;
+            }
+            121 => {
+                if let Some(mut a) = app.arena.take() {
+                    a.release(ctx);
+                }
+                app.results.open = false;
                 app.account.session = None;
                 app.friends = Default::default();
                 app.league_online = Default::default();

@@ -172,6 +172,18 @@ pub struct Arena {
     /// Health target: health left (seconds of beam) and targets broken.
     hp_left: f64,
     pub broken: u32,
+    /// Live coach: on, the first clicks so far, when moving shots happened, the tip showing and
+    /// since when, and tracking's on-target time sampled each frame (time, on-target seconds).
+    pub live_coach: bool,
+    coach_shots: Vec<aimjuster::core::livecoach::Shot>,
+    coach_moving: Vec<f64>,
+    coach_tip: Option<(aimjuster::core::livecoach::Tip, f64)>,
+    coach_track: Vec<(f64, f64)>,
+    /// Ghost crosshair: best you on this round (replayed) and this run (recorded), on rounds with
+    /// fixed targets only.
+    pub ghost: Option<aimjuster::core::ghost::Ghost>,
+    pub run_ghost: aimjuster::core::ghost::Ghost,
+    pub record_ghost: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -248,6 +260,14 @@ impl Arena {
             moving_shots: 0,
             hp_left: 0.0,
             broken: 0,
+            live_coach: true,
+            coach_shots: Vec::new(),
+            coach_moving: Vec::new(),
+            coach_tip: None,
+            coach_track: Vec::new(),
+            ghost: None,
+            run_ghost: Default::default(),
+            record_ghost: false,
         };
         a.spawn(super::rawinput::now());
         Ok(a)
@@ -464,6 +484,7 @@ impl Arena {
                 if self.moving_round() && speed > MOVE_STILL && !self.tracking() {
                     self.clicks += 1;
                     self.moving_shots += 1;
+                    self.coach_moving.push(e.t);
                     self.combo = 0;
                     self.events.push(ArenaEvent::Miss);
                     continue;
@@ -490,6 +511,8 @@ impl Arena {
                     let along = (c.0 * v.0 + c.1 * v.1) / vl - vl;
                     let across = (v.0 * c.1 - v.1 * c.0) / vl;
                     self.offsets.push((along as f32, across as f32));
+                    let r = self.radius_deg.max(0.05);
+                    self.coach_shots.push(aimjuster::core::livecoach::Shot { along: (along / r) as f32, across: (across / r) as f32, hit });
                     if hit {
                         self.first_hits += 1;
                     }
@@ -734,6 +757,26 @@ impl Arena {
                 let r = (DIST * self.radius_deg.to_radians().tan() / z * f) as f32;
                 let tc = look.target.map(rgb).unwrap_or(acc);
                 draw_target(&p, center, r, look.shape, tc);
+                // The ghost: where best you's crosshair was relative to this target at this moment.
+                let k = if self.tracking() { 0 } else { self.times.len() };
+                let tau = (now - if self.tracking() { self.track_start } else { self.shown_at }) as f32;
+                if let Some(((gx, gy), done)) = self.ghost.as_ref().and_then(|g| g.at(k, tau)) {
+                    let gdir = dir(self.target.0 + gx as f64, self.target.1 + gy as f64).scale(DIST);
+                    let (x2, y2, z2) = cam(gdir);
+                    if z2 > 0.2 {
+                        let gp = to_screen(x2, y2, z2);
+                        let gc = Color32::from_rgba_unmultiplied(170, 200, 255, if done { 110 } else { 150 });
+                        p.circle_stroke(gp, 9.0, Stroke::new(2.0, gc));
+                        for (dx, dy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                            p.line_segment([gp + vec2(dx * 12.0, dy * 12.0), gp + vec2(dx * 18.0, dy * 18.0)], Stroke::new(2.0, gc));
+                        }
+                        if done && !self.tracking() {
+                            if let Some(bt) = self.ghost.as_ref().and_then(|g| g.time_on(k)) {
+                                p.text(gp + vec2(0.0, -26.0), egui::Align2::CENTER_BOTTOM, format!("{} {:.0} ms", crate::app::i18n::t("best"), bt * 1000.0), egui::FontId::proportional(12.0), gc);
+                            }
+                        }
+                    }
+                }
             } else {
                 // Behind or beside you: an arrow at the edge toward it.
                 let d = V2::new(x, y);
@@ -903,6 +946,30 @@ impl Arena {
         let hud = |pos: Pos2, align: egui::Align2, t: String, size: f32, col: Color32| {
             p.text(pos, align, t, egui::FontId::proportional(size), col);
         };
+        if self.started && self.result.is_none() && self.scenario.is_some() {
+            if self.record_ghost {
+                let k = if self.tracking() { 0 } else { self.times.len() };
+                let tau = (now - if self.tracking() { self.track_start } else { self.shown_at }) as f32;
+                self.run_ghost.record(k, tau, (self.yaw - self.target.0) as f32, (self.pitch - self.target.1) as f32);
+            }
+            self.coach_step(now);
+            if let Some((tip, at)) = self.coach_tip {
+                let age = (now - at) as f32;
+                if age < 4.5 {
+                    let a = (age / 0.25).min(1.0).min((4.5 - age) / 0.5).clamp(0.0, 1.0);
+                    let text = coach_text(tip);
+                    let font = egui::FontId::proportional(16.0);
+                    let g = p.layout_no_wrap(text, font, Color32::WHITE);
+                    let w = g.size().x + 64.0;
+                    let r = egui::Rect::from_center_size(pos2(rect.center().x, rect.top() + 70.0 - (1.0 - a) * 10.0), vec2(w, 36.0));
+                    let col = if tip.is_fix() { acc } else { Color32::from_rgb(110, 220, 140) };
+                    p.rect_filled(r, 18.0, Color32::from_black_alpha((170.0 * a) as u8));
+                    p.rect_stroke(r, 18.0, Stroke::new(1.5, col.gamma_multiply(a)));
+                    p.text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, crate::app::i18n::t("Coach"), egui::FontId::proportional(12.0), col.gamma_multiply(a));
+                    p.galley_with_override_text_color(r.left_center() + vec2(56.0, -g.size().y / 2.0), g, Color32::WHITE.gamma_multiply(a));
+                }
+            }
+        }
         let title = self.scenario.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| "3D flick test".into());
         if !self.started {
             p.rect_filled(egui::Rect::from_center_size(c + vec2(0.0, -46.0), vec2(760.0, 92.0)), 14.0, Color32::from_black_alpha(150));
@@ -950,6 +1017,54 @@ impl Arena {
         }
         false
     }
+}
+
+impl Arena {
+    /// Screenshot tour: a ghost is loaded, and the coach tip on screen with its age in seconds.
+    pub fn tour_coach_ghost(&self) -> (bool, Option<(aimjuster::core::livecoach::Tip, f64)>) {
+        (self.ghost.is_some(), self.coach_tip.map(|(t, at)| (t, super::rawinput::now() - at)))
+    }
+
+    /// The live coach's tip for now: changes only when the pattern does, at most every 6 s, and
+    /// repeats an unchanged tip after 20 s.
+    fn coach_step(&mut self, now: f64) {
+        use aimjuster::core::livecoach::{flick_tip, tracking_tip};
+        if !self.live_coach {
+            return;
+        }
+        let tip = if self.tracking() {
+            self.coach_track.push((now, self.on_time));
+            self.coach_track.retain(|(t, _)| now - t <= 4.0);
+            let (t0, on0) = self.coach_track.first().copied().unwrap_or((now, self.on_time));
+            let share = if now - t0 > 0.5 { (self.on_time - on0) / (now - t0) } else { 0.5 };
+            tracking_tip(share, now - self.track_start)
+        } else {
+            let moving = self.coach_moving.iter().filter(|t| now - **t < 8.0).count() as u32;
+            flick_tip(&self.coach_shots, moving)
+        };
+        let Some(tip) = tip else { return };
+        match self.coach_tip {
+            Some((cur, at)) if cur == tip && now - at < 20.0 => {}
+            Some((_, at)) if now - at < 6.0 => {}
+            _ => self.coach_tip = Some((tip, now)),
+        }
+    }
+}
+
+/// The coach tip's text in the app's language.
+fn coach_text(tip: aimjuster::core::livecoach::Tip) -> String {
+    use aimjuster::core::livecoach::Tip;
+    match tip {
+        Tip::StopFirst => crate::app::i18n::t("Stop moving, then shoot: shots while sliding don't count."),
+        Tip::Overshoot => crate::app::i18n::t("You flick past the target: slow down near the end."),
+        Tip::Undershoot => crate::app::i18n::t("You stop short: carry the flick all the way."),
+        Tip::Sideways => crate::app::i18n::t("Your flicks drift to the side: keep the line straight."),
+        Tip::SettleFirst => crate::app::i18n::t("Clicking too early: let the crosshair land, then click."),
+        Tip::GoFaster => crate::app::i18n::t("Clean first clicks: now go a bit faster."),
+        Tip::MatchSpeed => crate::app::i18n::t("Match the target's speed: smooth, small corrections."),
+        Tip::LockedOn => crate::app::i18n::t("Locked on: keep that smooth follow."),
+    }
+    .to_string()
 }
 
 impl App {

@@ -332,6 +332,10 @@ pub struct FeedbackPrefs {
     pub rumble_strength: f32,
     /// Hit marker, target pop, combo counter and score pop-ups in the 3D room.
     pub effects: bool,
+    /// The live coach: one short tip during training rounds, from your last shots.
+    pub live_coach: bool,
+    /// The ghost crosshair: best you replayed on rounds with fixed targets.
+    pub ghost: bool,
     /// Use the whole app with a controller (stick = pointer, A = click, B = back, LB/RB = pages).
     pub controller_nav: bool,
     /// Pointer speed for the controller stick, 0.3-3.
@@ -345,7 +349,7 @@ pub struct FeedbackPrefs {
 
 impl Default for FeedbackPrefs {
     fn default() -> Self {
-        FeedbackPrefs { sounds: true, volume: 0.6, hit_sound: HitSound::Pop, combo_pitch: true, ui_sounds: false, rumble: true, rumble_strength: 0.6, effects: true, controller_nav: true, controller_speed: 1.0, tutorial_sounds: true, tutorial_dim: 0.62, levels: SoundLevels::default() }
+        FeedbackPrefs { sounds: true, volume: 0.6, hit_sound: HitSound::Pop, combo_pitch: true, ui_sounds: false, rumble: true, rumble_strength: 0.6, effects: true, live_coach: true, ghost: true, controller_nav: true, controller_speed: 1.0, tutorial_sounds: true, tutorial_dim: 0.62, levels: SoundLevels::default() }
     }
 }
 

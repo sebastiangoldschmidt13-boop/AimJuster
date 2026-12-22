@@ -2316,12 +2316,23 @@ impl App {
             };
             let mut rules_changed = false;
             let mut remove: Option<usize> = None;
+            // Only the games you gave a preset (and your own programs) show; the rest wait behind
+            // "Show all games" or the "Add a game" list, so the page stays short.
+            let all_id = egui::Id::new("game-mode-all");
+            let show_all = ui.ctx().data(|d| d.get_temp::<bool>(all_id)).unwrap_or(false);
+            let hidden: Vec<usize> = rules.iter().enumerate().filter(|(_, r)| r.preset.is_empty() && game_names.contains(&r.label)).map(|(i, _)| i).collect();
+            if rules.iter().all(|r| r.preset.is_empty()) && !show_all {
+                ui.label(RichText::new(crate::app::i18n::s("No game has a preset yet: add your game below.")).color(DIM()));
+            }
             egui::Grid::new("live-rules").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                 for h in ["Game", "Program", "Preset", ""] {
                     ui.label(RichText::new(h).size(12.0).color(FAINT()));
                 }
                 ui.end_row();
                 for (i, r) in rules.iter_mut().enumerate() {
+                    if !show_all && hidden.contains(&i) {
+                        continue;
+                    }
                     ui.label(if r.label.is_empty() { "Custom" } else { r.label.as_str() });
                     ui.label(RichText::new(r.exes.join(", ")).size(12.0).color(DIM()));
                     if combo(ui, format!("rule-{i}"), &mut r.preset, "Don't switch") {
@@ -2347,6 +2358,29 @@ impl App {
                 rules_changed = true;
             }
             ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if !hidden.is_empty() && !show_all {
+                    let mut pick: Option<usize> = None;
+                    egui::ComboBox::from_id_salt("game-mode-add").width(240.0).selected_text(crate::app::i18n::s("+ Add a game")).show_ui(ui, |ui| {
+                        for &i in &hidden {
+                            if ui.selectable_label(false, &rules[i].label).clicked() {
+                                pick = Some(i);
+                            }
+                        }
+                    });
+                    if let Some(i) = pick {
+                        rules[i].preset = self.active.name.clone();
+                        rules_changed = true;
+                    }
+                }
+                if !hidden.is_empty() {
+                    let label = if show_all { crate::app::i18n::s("Show only my games") } else { format!("{} ({})", crate::app::i18n::t("Show all games"), hidden.len()) };
+                    if ui.link(label).clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp(all_id, !show_all));
+                    }
+                }
+            });
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(crate::app::i18n::s("Add a program")).color(DIM()));
                 let r = ui.add(egui::TextEdit::singleline(&mut self.live_new_exe).desired_width(220.0).hint_text("e.g. TheFinals.exe"));

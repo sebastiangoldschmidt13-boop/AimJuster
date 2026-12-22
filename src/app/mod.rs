@@ -1960,7 +1960,10 @@ impl eframe::App for App {
                     match a.scenario.take() {
                         // A training round: scored, saved and shown on the page it came from
                         // (Esc before the end gives no result and no stars).
-                        Some(s) => self.training_round_finished(s, a.result.clone()),
+                        Some(s) => {
+                            self.training.run_ghost = (a.record_ghost && a.result.is_some()).then(|| std::mem::take(&mut a.run_ghost));
+                            self.training_round_finished(s, a.result.clone())
+                        }
                         None => {
                             if a.result.is_some() {
                                 self.arena_last = a.result.clone();

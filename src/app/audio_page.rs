@@ -234,86 +234,8 @@ impl App {
             }
         }
 
-        // ---------------------------------------------------------------- the microphone
-        card(ui, "Your clean microphone", |ui| {
-            if cable.is_none() {
-                egui::Frame::none().fill(see_through(WARN, 0.12)).rounding(8.0).inner_margin(10.0).show(ui, |ui| {
-                    ui.label(RichText::new(super::i18n::t("For games and Discord to hear your clean voice, Windows needs a virtual microphone: VB-CABLE (free, used by most streamers). AimJuster can install it for you: it uses a copy in your Downloads if you have one, or gets the newest one from vb-audio.com, checks it's signed by VB-Audio, and opens VB-Audio's installer (press Install Driver). Then restart your PC.")).color(TEXT()));
-                    ui.horizontal(|ui| {
-                        let busy = self.audio.vb_install.is_some();
-                        if primary(ui, if busy { "Installing… (answer Windows' prompt)" } else { "Install VB-CABLE for me" }, acc).clicked() && !busy {
-                            let (tx, rx) = std::sync::mpsc::channel();
-                            std::thread::spawn(move || {
-                                let _ = tx.send(super::tools::install_vbcable());
-                            });
-                            self.audio.vb_install = Some(rx);
-                        }
-                        if secondary(ui, "Official site").clicked() {
-                            ui.ctx().open_url(egui::OpenUrl::new_tab(VB_CABLE_URL));
-                        }
-                        if secondary(ui, "Look again").clicked() {
-                            self.audio.devices = None;
-                        }
-                    });
-                    ui.label(RichText::new(super::i18n::t("Until then you can still use the mic check and the voice changer on your headphones.")).size(12.0).color(DIM()));
-                });
-                ui.add_space(8.0);
-            }
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(super::i18n::s("Microphone")).color(DIM()));
-                combo(ui, "mic-in", &mut v.input, &ins, "Windows default");
-            });
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(super::i18n::s("Send my clean voice to")).color(DIM()));
-                combo(ui, "mic-out", &mut v.output, &outs, "");
-                if let Some((_, sink)) = &cable {
-                    if v.output != *sink && ui.small_button(super::i18n::s("Use the virtual cable")).clicked() {
-                        v.output = sink.clone();
-                    }
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(super::i18n::s("Hear it on (monitor)")).color(DIM()));
-                combo(ui, "mic-mon", &mut v.monitor_device, &outs, "Windows default");
-            });
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if !running {
-                    if primary(ui, "Start my clean microphone", acc).clicked() {
-                        self.audio_start(&mut v);
-                    }
-                } else if secondary(ui, "Stop").clicked() {
-                    self.audio.engine = None;
-                    v.enabled = false;
-                    self.audio.msg = Some((super::i18n::s("Stopped."), DIM()));
-                }
-                if running && v.input != self.audio.engine.as_ref().map(|e| e.input_name.clone()).unwrap_or_default() && !v.input.is_empty() && ui.small_button(super::i18n::s("Restart with the new devices")).clicked() {
-                    self.audio_start(&mut v);
-                }
-            });
-            if let Some((m, c)) = &self.audio.msg {
-                ui.label(RichText::new(m).size(12.5).color(*c));
-            }
-            if running {
-                ui.add_space(6.0);
-                meter(ui, "Mic in", st.in_peak, acc);
-                meter(ui, "Clean out", st.out_peak, GOOD);
-                ui.horizontal(|ui| {
-                    let talking = st.voice > v.gate_open;
-                    let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 5.0, if talking { GOOD } else { see_through(TEXT(), 0.2) });
-                    ui.label(RichText::new(format!("{} {:.0}%  ·  {} {:+.0} dB  ·  {} {:.0} dB", super::i18n::t("voice"), st.voice * 100.0, super::i18n::t("auto-gain"), st.agc_db, super::i18n::t("compressor"), -st.comp_db)).size(12.0).color(DIM()));
-                });
-                if let Some((mic, _)) = &cable {
-                    ui.label(RichText::new(format!("{} \"{mic}\"", super::i18n::t("In Discord and your games, pick this as the microphone:"))).size(12.5).color(acc));
-                }
-                ui.label(RichText::new(super::i18n::t("Keeps running while AimJuster is open or in the tray, and starts again when AimJuster starts.")).size(11.5).color(FAINT()));
-            }
-        });
-        ui.add_space(12.0);
-
         // ---------------------------------------------------------------- automatic setup
-        card(ui, "Set it up for me", |ui| {
+        card(ui, "Clean microphone in one click", |ui| {
             ui.label(RichText::new(super::i18n::t("Finds your devices, checks the virtual cable end to end with test tones, measures your room (stay quiet 3 s) and your voice (talk 5 s), then tunes the gate and the level for you.")).color(DIM()));
             ui.add_space(4.0);
             match self.audio.step {
@@ -333,7 +255,7 @@ impl App {
                             self.audio.verified = None;
                             self.audio.step = SetupStep::Verifying;
                         } else {
-                            self.audio.msg = Some((super::i18n::s("Install VB-CABLE first (link above), restart, then run the setup."), WARN));
+                            self.audio.msg = Some((super::i18n::s("Install VB-CABLE first (button below), restart, then run the setup."), WARN));
                         }
                     }
                 }
@@ -395,6 +317,89 @@ impl App {
                         }
                     }
                 }
+            }
+        });
+        ui.add_space(12.0);
+
+        // ---------------------------------------------------------------- the microphone
+        card(ui, "Your clean microphone", |ui| {
+            if cable.is_none() {
+                egui::Frame::none().fill(see_through(WARN, 0.12)).rounding(8.0).inner_margin(10.0).show(ui, |ui| {
+                    ui.label(RichText::new(super::i18n::t("For games and Discord to hear your clean voice, Windows needs a virtual microphone: VB-CABLE (free, used by most streamers). AimJuster can install it for you: it uses a copy in your Downloads if you have one, or gets the newest one from vb-audio.com, checks it's signed by VB-Audio, and opens VB-Audio's installer (press Install Driver). Then restart your PC.")).color(TEXT()));
+                    ui.horizontal(|ui| {
+                        let busy = self.audio.vb_install.is_some();
+                        if primary(ui, if busy { "Installing… (answer Windows' prompt)" } else { "Install VB-CABLE for me" }, acc).clicked() && !busy {
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            std::thread::spawn(move || {
+                                let _ = tx.send(super::tools::install_vbcable());
+                            });
+                            self.audio.vb_install = Some(rx);
+                        }
+                        if secondary(ui, "Official site").clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(VB_CABLE_URL));
+                        }
+                        if secondary(ui, "Look again").clicked() {
+                            self.audio.devices = None;
+                        }
+                    });
+                    ui.label(RichText::new(super::i18n::t("Until then you can still use the mic check and the voice changer on your headphones.")).size(12.0).color(DIM()));
+                });
+                ui.add_space(8.0);
+            }
+            // The devices: picked by the setup above; open this to choose them yourself.
+            let shown = |n: &str| if n.is_empty() { super::i18n::s("Windows default") } else { n.to_string() };
+            ui.label(RichText::new(format!("{} {}  →  {}", super::i18n::t("Microphone:"), shown(&v.input), if v.output.is_empty() { super::i18n::s("not set") } else { v.output.clone() })).size(12.5).color(DIM()));
+            egui::CollapsingHeader::new(super::i18n::s("Choose devices yourself")).id_salt("mic-devices").default_open(false).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(super::i18n::s("Microphone")).color(DIM()));
+                combo(ui, "mic-in", &mut v.input, &ins, "Windows default");
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(super::i18n::s("Send my clean voice to")).color(DIM()));
+                combo(ui, "mic-out", &mut v.output, &outs, "");
+                if let Some((_, sink)) = &cable {
+                    if v.output != *sink && ui.small_button(super::i18n::s("Use the virtual cable")).clicked() {
+                        v.output = sink.clone();
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(super::i18n::s("Hear it on (monitor)")).color(DIM()));
+                combo(ui, "mic-mon", &mut v.monitor_device, &outs, "Windows default");
+            });
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if !running {
+                    if primary(ui, "Start my clean microphone", acc).clicked() {
+                        self.audio_start(&mut v);
+                    }
+                } else if secondary(ui, "Stop").clicked() {
+                    self.audio.engine = None;
+                    v.enabled = false;
+                    self.audio.msg = Some((super::i18n::s("Stopped."), DIM()));
+                }
+                if running && v.input != self.audio.engine.as_ref().map(|e| e.input_name.clone()).unwrap_or_default() && !v.input.is_empty() && ui.small_button(super::i18n::s("Restart with the new devices")).clicked() {
+                    self.audio_start(&mut v);
+                }
+            });
+            if let Some((m, c)) = &self.audio.msg {
+                ui.label(RichText::new(m).size(12.5).color(*c));
+            }
+            if running {
+                ui.add_space(6.0);
+                meter(ui, "Mic in", st.in_peak, acc);
+                meter(ui, "Clean out", st.out_peak, GOOD);
+                ui.horizontal(|ui| {
+                    let talking = st.voice > v.gate_open;
+                    let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 5.0, if talking { GOOD } else { see_through(TEXT(), 0.2) });
+                    ui.label(RichText::new(format!("{} {:.0}%  ·  {} {:+.0} dB  ·  {} {:.0} dB", super::i18n::t("voice"), st.voice * 100.0, super::i18n::t("auto-gain"), st.agc_db, super::i18n::t("compressor"), -st.comp_db)).size(12.0).color(DIM()));
+                });
+                if let Some((mic, _)) = &cable {
+                    ui.label(RichText::new(format!("{} \"{mic}\"", super::i18n::t("In Discord and your games, pick this as the microphone:"))).size(12.5).color(acc));
+                }
+                ui.label(RichText::new(super::i18n::t("Keeps running while AimJuster is open or in the tray, and starts again when AimJuster starts.")).size(11.5).color(FAINT()));
             }
         });
         ui.add_space(12.0);

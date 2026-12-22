@@ -293,6 +293,8 @@ impl App {
             changed |= ui.checkbox(&mut f.ui_sounds, crate::app::i18n::s("Soft tick when you change page")).changed();
             ui.add_space(6.0);
             changed |= ui.checkbox(&mut f.effects, crate::app::i18n::s("Hit effects in the 3D room (hit marker, target pop, combo counter)")).changed();
+            changed |= ui.checkbox(&mut f.live_coach, crate::app::i18n::s("Live coach: a short tip during training rounds, from your last shots")).changed();
+            changed |= ui.checkbox(&mut f.ghost, crate::app::i18n::s("Ghost crosshair: race your best run on daily challenges, challenge codes and rank rounds")).changed();
             ui.add_space(6.0);
             changed |= ui.checkbox(&mut f.rumble, crate::app::i18n::s("Controller rumble on hits and finished rounds")).changed();
             ui.add_enabled_ui(f.rumble, |ui| {

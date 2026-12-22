@@ -2,6 +2,21 @@
 
 Every change has a number, a title and what it does. Newest version first.
 
+## v1.2.2 (2026-12-21)
+
+The coach update: a live coach in every round, a ghost of your best run, simpler audio and game pages, and every new screen in all 25 languages.
+
+### Training
+- **Live coach**: one short tip during training rounds, read from your last shots: flicking past or short of the target, drifting to the side, clicking too early, shooting while still moving, or tracking too slowly. It only changes when your pattern does, and praises clean rounds. Turn it off in Settings.
+- **Ghost crosshair**: on daily challenges, challenge codes and rank rounds, a faint crosshair replays your best run on each target, so you can race yourself; "best 312 ms" shows where best you was faster. Turn it off in Settings.
+
+### Simpler pages
+- **Audio**: "Clean microphone in one click" comes first; the device lists fold away under "Choose devices yourself" with a one-line summary.
+- **Game mode**: only the games you gave a preset show; add one from "+ Add a game" or show all.
+
+### Languages
+- **Every 1.2.1 and 1.2.2 screen translated** into all 24 other languages (friends, chat, ranked, daily challenges, Aim DNA, soundboard, video tour, coach and more), made by machine and not yet checked by native speakers.
+
 ## v1.2.1 (2026-12-05)
 
 The social update: friends and chat, ranked from Iron to Grandmaster, five daily challenges, your Aim DNA card in 3D, a soundboard and a video tour inside the app.
